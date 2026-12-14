@@ -418,6 +418,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int[] enemyFractureTurns = new int[2];
     private int markedEnemy = -1;
     private bool bossAttackCharged;
+    private readonly HashSet<int> bossChargeActorsNeeded = new HashSet<int>();
     private GameObject bossChargeVisual;
     private Transform bossChargeOuter;
     private Transform bossChargeInner;
@@ -2700,6 +2701,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Array.Clear(enemyDragTurns,0,enemyDragTurns.Length); Array.Clear(enemyFractureTurns,0,enemyFractureTurns.Length);
         markedEnemy=-1;
         bossAttackCharged=false;
+        bossChargeActorsNeeded.Clear();
         ClearBossChargeVisual();
         foreach(int id in Roster.Select(h=>h.id)) wardPoints[id]=0;
         wardSources.Clear();
@@ -3087,6 +3089,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             notice=hero.skill+" recarrega por mais "+skillCooldown[heroId]+" rodada(s)."; RenderPage(); return;
         }
+        bossChargeActorsNeeded.Remove(heroId);
         if(special && hero.role==Role.Guardiao)
         {
             PlaySfx("skill-shell-ward-v01");
@@ -3799,6 +3802,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(campaignWave>=3){WinBattle();return;}
         campaignWave++;
         bossAttackCharged=false;
+        bossChargeActorsNeeded.Clear();
         ClearBossChargeVisual();
         enemyHp=GetWaveEnemyHealth(campaignWave);
         Array.Clear(enemyDragTurns,0,enemyDragTurns.Length); Array.Clear(enemyFractureTurns,0,enemyFractureTurns.Length);
@@ -3833,6 +3837,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(!bossAttackCharged)
             {
                 bossAttackCharged=true;
+                bossChargeActorsNeeded.Clear();
+                foreach(int heroId in alive) bossChargeActorsNeeded.Add(heroId);
                 ShowBossChargeVisual(enemyIndex,region);
                 notice=EnemyName(enemyIndex)+" concentra energia. "+region.bossTelegraphText;
                 PlaySfx("skill-current-burst-v01");
@@ -3843,7 +3849,20 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 yield break;
             }
 
+            foreach(int heroId in bossChargeActorsNeeded.Where(id=>!heroHp.ContainsKey(id) || heroHp[id]<=0).ToArray())
+                bossChargeActorsNeeded.Remove(heroId);
+            if(bossChargeActorsNeeded.Count>0)
+            {
+                notice=EnemyName(enemyIndex)+" sustenta a carga; a tripulação ainda pode agir antes da descarga.";
+                RenderPage();
+                yield return new WaitForSeconds(.35f);
+                enemyPhase=false;
+                AdvanceTurn();
+                yield break;
+            }
+
             bossAttackCharged=false;
+            bossChargeActorsNeeded.Clear();
             ClearBossChargeVisual();
             int totalDamage=0;
             foreach(int heroId in alive)
