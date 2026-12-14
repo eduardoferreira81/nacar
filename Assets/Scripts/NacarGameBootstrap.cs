@@ -1174,28 +1174,26 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             floorMaterial=new Material(Resources.Load<Material>("NacarStandard"));
             floorMaterial.name="Nacre shellstone arena base";
             floorMaterial.mainTexture=shellstone;
-            floorMaterial.color=new Color(.72f,.72f,.69f);
-            floorMaterial.mainTextureScale=new Vector2(10f,14f);
+            floorMaterial.color=new Color(.64f,.73f,.77f);
+            floorMaterial.mainTextureScale=new Vector2(8f,11f);
             floorMaterial.SetFloat("_Glossiness",.24f);
             arenaFloor.GetComponent<Renderer>().sharedMaterial=floorMaterial;
-            Color[] stoneTints={new Color(.67f,.70f,.69f),new Color(.59f,.63f,.62f),new Color(.72f,.71f,.66f),new Color(.63f,.66f,.65f)};
+            Color[] stoneTints={new Color(.69f,.77f,.80f),new Color(.63f,.72f,.76f),new Color(.73f,.78f,.77f),new Color(.60f,.69f,.74f)};
             Material[] stoneMaterials=new Material[stoneTints.Length];
+            Material[] seamMaterials=new Material[stoneTints.Length];
             for(int i=0;i<stoneTints.Length;i++)
             {
                 stoneMaterials[i]=new Material(floorMaterial);
-                stoneMaterials[i].name="Nacre hall slab "+i;
+                stoneMaterials[i].name="Nacre irregular paver "+i;
                 stoneMaterials[i].color=stoneTints[i];
                 stoneMaterials[i].mainTextureScale=Vector2.one;
+                seamMaterials[i]=new Material(floorMaterial);
+                seamMaterials[i].name="Nacre paver edge "+i;
+                seamMaterials[i].color=Color.Lerp(stoneTints[i],new Color(.13f,.19f,.22f),.54f);
+                seamMaterials[i].mainTextureScale=Vector2.one;
+                seamMaterials[i].SetFloat("_Glossiness",.12f);
             }
-            for(int row=0;row<12;row++)
-            for(int col=0;col<6;col++)
-            {
-                float x=-8.625f+col*3.45f+(row%2)*.18f;
-                float z=-13.25f+row*2.6f;
-                var slab=Primitive(PrimitiveType.Cube,"Cut shellstone hall slab",arenaWorld.transform,new Vector3(x,.027f,z),new Vector3(3.30f,.045f,2.45f),Color.white,.36f);
-                slab.GetComponent<Renderer>().sharedMaterial=stoneMaterials[(row*3+col*5)%stoneMaterials.Length];
-                if((row+col)%4==0) slab.transform.rotation=Quaternion.Euler(0,(row*7+col*11)%5-2,0);
-            }
+            BuildIrregularHallPavers(stoneMaterials,seamMaterials,-10.9f,10.9f,-14.5f,16.5f);
         }
         for(int side=-1;side<=1;side+=2)
         {
@@ -1248,6 +1246,126 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
 
         BuildRegionalArenaDressing();
+    }
+
+    private void BuildIrregularHallPavers(Material[] stoneMaterials,Material[] seamMaterials,float minX,float maxX,float minZ,float maxZ)
+    {
+        var random=new System.Random(48271);
+        var sites=new List<Vector2>();
+        var mergedVertices=new List<Vector3>();
+        var mergedUvs=new List<Vector2>();
+        var mergedTriangles=new List<int>[stoneMaterials.Length*2];
+        for(int i=0;i<mergedTriangles.Length;i++) mergedTriangles[i]=new List<int>();
+        for(int row=0;row<12;row++)
+        for(int col=0;col<8;col++)
+        {
+            float x=minX+1.36f+col*2.72f+((float)random.NextDouble()-.5f)*.84f;
+            float z=minZ+1.34f+row*2.67f+((float)random.NextDouble()-.5f)*.92f;
+            sites.Add(new Vector2(Mathf.Clamp(x,minX+.15f,maxX-.15f),Mathf.Clamp(z,minZ+.15f,maxZ-.15f)));
+        }
+
+        for(int siteIndex=0;siteIndex<sites.Count;siteIndex++)
+        {
+            Vector2 site=sites[siteIndex];
+            var cell=new List<Vector2>{new Vector2(minX,minZ),new Vector2(maxX,minZ),new Vector2(maxX,maxZ),new Vector2(minX,maxZ)};
+            for(int otherIndex=0;otherIndex<sites.Count && cell.Count>=3;otherIndex++)
+            {
+                if(otherIndex==siteIndex) continue;
+                Vector2 other=sites[otherIndex];
+                Vector2 normal=2f*(other-site);
+                float limit=Vector2.Dot(other,other)-Vector2.Dot(site,site);
+                cell=ClipVoronoiCell(cell,normal,limit);
+            }
+            if(cell.Count<3) continue;
+
+            Vector2 center=Vector2.zero;
+            foreach(Vector2 point in cell) center+=point;
+            center/=cell.Count;
+            float inset=.955f+(float)random.NextDouble()*.018f;
+            for(int i=0;i<cell.Count;i++) cell[i]=center+(cell[i]-center)*inset;
+            float topY=.043f+(float)random.NextDouble()*.009f;
+            float bottomY=.010f;
+
+            var vertices=new List<Vector3>();
+            var uvs=new List<Vector2>();
+            var topTriangles=new List<int>();
+            var edgeTriangles=new List<int>();
+            for(int i=0;i<cell.Count;i++)
+            {
+                Vector2 point=cell[i]-center;
+                vertices.Add(new Vector3(point.x,topY,point.y));
+                uvs.Add(new Vector2(point.x*.30f+.5f,point.y*.30f+.5f));
+            }
+            int centerIndex=vertices.Count;
+            vertices.Add(new Vector3(0f,topY,0f));
+            uvs.Add(new Vector2(.5f,.5f));
+            for(int i=0;i<cell.Count;i++)
+            {
+                int next=(i+1)%cell.Count;
+                topTriangles.Add(centerIndex); topTriangles.Add(next); topTriangles.Add(i);
+
+                Vector2 a=cell[i]-center, b=cell[next]-center;
+                int edgeStart=vertices.Count;
+                vertices.Add(new Vector3(a.x,topY,a.y));
+                vertices.Add(new Vector3(b.x,topY,b.y));
+                vertices.Add(new Vector3(b.x,bottomY,b.y));
+                vertices.Add(new Vector3(a.x,bottomY,a.y));
+                uvs.Add(Vector2.zero); uvs.Add(Vector2.right); uvs.Add(Vector2.one); uvs.Add(Vector2.up);
+                edgeTriangles.Add(edgeStart); edgeTriangles.Add(edgeStart+1); edgeTriangles.Add(edgeStart+2);
+                edgeTriangles.Add(edgeStart); edgeTriangles.Add(edgeStart+2); edgeTriangles.Add(edgeStart+3);
+            }
+
+            int materialIndex=random.Next(stoneMaterials.Length);
+            int vertexOffset=mergedVertices.Count;
+            Vector3 paverOffset=new Vector3(center.x,0f,center.y);
+            for(int i=0;i<vertices.Count;i++) mergedVertices.Add(vertices[i]+paverOffset);
+            mergedUvs.AddRange(uvs);
+            for(int i=0;i<topTriangles.Count;i++) mergedTriangles[materialIndex*2].Add(vertexOffset+topTriangles[i]);
+            for(int i=0;i<edgeTriangles.Count;i++) mergedTriangles[materialIndex*2+1].Add(vertexOffset+edgeTriangles[i]);
+        }
+
+        var combinedMesh=new Mesh();
+        combinedMesh.name="Combined irregular shellstone arena floor";
+        combinedMesh.SetVertices(mergedVertices); combinedMesh.SetUVs(0,mergedUvs);
+        combinedMesh.subMeshCount=mergedTriangles.Length;
+        for(int i=0;i<mergedTriangles.Length;i++) combinedMesh.SetTriangles(mergedTriangles[i],i,false);
+        combinedMesh.RecalculateNormals(); combinedMesh.RecalculateBounds();
+        var pavers=new GameObject("Weathered irregular shellstone paving",typeof(MeshFilter),typeof(MeshRenderer));
+        pavers.transform.SetParent(arenaWorld.transform,false);
+        pavers.GetComponent<MeshFilter>().sharedMesh=combinedMesh;
+        var materials=new Material[mergedTriangles.Length];
+        for(int i=0;i<stoneMaterials.Length;i++)
+        {
+            materials[i*2]=stoneMaterials[i];
+            materials[i*2+1]=seamMaterials[i];
+        }
+        pavers.GetComponent<MeshRenderer>().sharedMaterials=materials;
+        Debug.Log("Arena floor generated as "+sites.Count+" irregular stone cells in one combined mesh.");
+    }
+
+    private static List<Vector2> ClipVoronoiCell(List<Vector2> polygon,Vector2 normal,float limit)
+    {
+        var clipped=new List<Vector2>();
+        if(polygon.Count==0) return clipped;
+        Vector2 previous=polygon[polygon.Count-1];
+        float previousDistance=Vector2.Dot(normal,previous)-limit;
+        for(int i=0;i<polygon.Count;i++)
+        {
+            Vector2 current=polygon[i];
+            float currentDistance=Vector2.Dot(normal,current)-limit;
+            bool previousInside=previousDistance<=0f;
+            bool currentInside=currentDistance<=0f;
+            if(previousInside!=currentInside)
+            {
+                float denominator=previousDistance-currentDistance;
+                float t=Mathf.Abs(denominator)<.000001f?0f:previousDistance/denominator;
+                clipped.Add(Vector2.LerpUnclamped(previous,current,t));
+            }
+            if(currentInside) clipped.Add(current);
+            previous=current;
+            previousDistance=currentDistance;
+        }
+        return clipped;
     }
 
     private GameObject NewRegionalArenaSet(string key)
