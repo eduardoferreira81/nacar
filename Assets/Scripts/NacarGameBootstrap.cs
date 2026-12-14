@@ -13,10 +13,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private enum Page { Bastion, Crew, Summon, Armory, Expedition, Codex, Journey, Settings }
     private enum Role { Vanguarda, Vigia, Tecela, Guardiao }
     private enum AutomaticTargetPolicy { Brecha, MenorVida, ProximoTurno }
+#if UNITY_EDITOR
     private static readonly HashSet<string> ValidSkillProfiles = new HashSet<string>(StringComparer.Ordinal)
     {
         "strike", "barrier", "heal-single", "heal-team", "sweep", "double-strike", "drag-strike", "recoil-strike", "fracture-strike", "mark-strike", "heavy-strike"
     };
+    private static readonly HashSet<string> ValidRarities = new HashSet<string>(StringComparer.Ordinal) { "Vela", "Cardume", "Maré", "Aurora" };
+    private static readonly HashSet<string> ValidAffinities = new HashSet<string>(StringComparer.Ordinal) { "Bruma", "Nácar", "Aurora", "Vento" };
+#endif
 
     private sealed class Hero
     {
@@ -144,6 +148,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         var errors = new List<string>();
         var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenSkills = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenPortraits = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenBattleArt = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < Roster.Length; i++)
         {
             Hero hero = Roster[i];
@@ -158,17 +165,27 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if (string.IsNullOrEmpty(normalizedName)) errors.Add("Nome ausente na posição " + i + ".");
             else if (!seenNames.Add(normalizedName)) errors.Add("Nome duplicado no elenco: " + hero.name + ".");
 
+            string normalizedSkill = NormalizeRosterName(hero.skill);
+            if (string.IsNullOrEmpty(normalizedSkill)) errors.Add(hero.name + ": habilidade ausente.");
+            else if (!seenSkills.Add(normalizedSkill)) errors.Add("Nome de habilidade duplicado: " + hero.skill + ".");
             if (string.IsNullOrWhiteSpace(hero.title)) errors.Add(hero.name + ": título ausente.");
-            if (string.IsNullOrWhiteSpace(hero.rarity)) errors.Add(hero.name + ": raridade ausente.");
+            if (string.IsNullOrWhiteSpace(hero.rarity) || !ValidRarities.Contains(hero.rarity)) errors.Add(hero.name + ": raridade ausente ou fora do catálogo.");
             if (string.IsNullOrWhiteSpace(hero.faction)) errors.Add(hero.name + ": facção ausente.");
-            if (string.IsNullOrWhiteSpace(hero.affinity)) errors.Add(hero.name + ": afinidade ausente.");
-            if (string.IsNullOrWhiteSpace(hero.skill)) errors.Add(hero.name + ": habilidade ausente.");
+            if (string.IsNullOrWhiteSpace(hero.affinity) || !ValidAffinities.Contains(hero.affinity)) errors.Add(hero.name + ": afinidade ausente ou fora do catálogo.");
             if (string.IsNullOrWhiteSpace(hero.biography)) errors.Add(hero.name + ": biografia ausente.");
             if (hero.hp <= 0 || hero.attack <= 0 || hero.speed <= 0) errors.Add(hero.name + ": atributos devem ser maiores que zero.");
             if (string.IsNullOrWhiteSpace(hero.skillProfile) || !ValidSkillProfiles.Contains(hero.skillProfile)) errors.Add(hero.name + ": perfil de habilidade inválido.");
+            if (hero.role == Role.Guardiao && hero.skillProfile != "barrier") errors.Add(hero.name + ": Guardião deve usar o perfil de barreira nesta versão.");
+            if (hero.skillProfile == "barrier" && hero.role != Role.Guardiao) errors.Add(hero.name + ": perfil de barreira exige a função Guardião.");
+            if (hero.role == Role.Tecela && hero.skillProfile != "heal-single" && hero.skillProfile != "heal-team") errors.Add(hero.name + ": Tecelã deve usar um perfil de cura nesta versão.");
+            if ((hero.skillProfile == "heal-single" || hero.skillProfile == "heal-team") && hero.role != Role.Tecela) errors.Add(hero.name + ": perfil de cura exige a função Tecelã.");
             if (hero.barrierBonus < 0) errors.Add(hero.name + ": bônus de barreira não pode ser negativo.");
+            if (hero.barrierBonus > 0 && hero.role != Role.Guardiao) errors.Add(hero.name + ": bônus de barreira exige a função Guardião.");
+            if (hero.color.r < 0 || hero.color.r > 1 || hero.color.g < 0 || hero.color.g > 1 || hero.color.b < 0 || hero.color.b > 1 || hero.color.a < 0 || hero.color.a > 1) errors.Add(hero.name + ": cor deve usar valores entre 0 e 1.");
             if (string.IsNullOrWhiteSpace(hero.portraitResource) || Resources.Load<Texture2D>(hero.portraitResource) == null) errors.Add(hero.name + ": retrato ausente ou não encontrado em Resources.");
+            else if (!seenPortraits.Add(hero.portraitResource)) errors.Add("Retrato reutilizado por mais de um navegante: " + hero.portraitResource + ".");
             if (string.IsNullOrWhiteSpace(hero.battleArtResource) || Resources.Load<Texture2D>(hero.battleArtResource) == null) errors.Add(hero.name + ": arte de combate ausente ou não encontrada em Resources.");
+            else if (!seenBattleArt.Add(hero.battleArtResource)) errors.Add("Arte de combate reutilizada por mais de um navegante: " + hero.battleArtResource + ".");
         }
 
         if (errors.Count > 0)
