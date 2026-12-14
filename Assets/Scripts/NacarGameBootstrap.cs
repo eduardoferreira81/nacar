@@ -148,6 +148,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private static RarityRecord[] rarityRates;
     private static CampaignRegionRecord[] campaignRegions;
     private static GameObject eshiraRiggedPrefab;
+    private static GameObject nemiRiggedPrefab;
     private static string GuaranteeRarityLabel
     {
         get { return rarityRates==null?string.Empty:string.Join("+",rarityRates.Where(rate=>rate!=null && rate.guaranteeEligible).Select(rate=>rate.name)); }
@@ -279,6 +280,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         foreach(RarityRecord rarity in rarityRates)
             if(rarity!=null && rarity.guaranteeEligible && !presentRarities.Contains(rarity.name)) errors.Add("A raridade garantida " + rarity.name + " não tem navegantes cadastrados.");
         ValidateCampaignRegions(errors);
+        ValidateRiggedNemiAsset(errors);
         ValidateRiggedEshiraAsset(errors);
 
         if (errors.Count > 0)
@@ -306,6 +308,24 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var states=controller.layers.SelectMany(layer=>layer.stateMachine.states).Select(item=>item.state).ToArray();
         if(!states.Any(state=>state.name=="Idle" && state.motion!=null)) errors.Add("Animação Idle de Eshira ausente.");
         if(!states.Any(state=>state.name=="Cast" && state.motion!=null)) errors.Add("Animação Cast de Eshira ausente.");
+    }
+
+    private static void ValidateRiggedNemiAsset(List<string> errors)
+    {
+        const string path="Assets/Resources/Characters/Models/NemiRigged.prefab";
+        var prefab=UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        if(prefab==null) { errors.Add("Prefab 3D rigado de Nemi ausente: "+path+"."); return; }
+        var animator=prefab.GetComponentInChildren<Animator>(true);
+        if(animator==null || animator.avatar==null || !animator.avatar.isValid) errors.Add("Avatar/Animator 3D de Nemi inválido.");
+        var skin=prefab.GetComponentInChildren<SkinnedMeshRenderer>(true);
+        if(skin==null || skin.sharedMesh==null || skin.bones==null || skin.bones.Length<15) errors.Add("Malha 3D de Nemi sem rig esquelético suficiente.");
+        else if(skin.sharedMesh.boneWeights==null || skin.sharedMesh.boneWeights.Length==0 || !skin.sharedMesh.boneWeights.Any(weight=>weight.weight0>0f || weight.weight1>0f || weight.weight2>0f || weight.weight3>0f)) errors.Add("Malha 3D de Nemi não tem pesos de skinning.");
+        var controller=animator==null?null:animator.runtimeAnimatorController as UnityEditor.Animations.AnimatorController;
+        if(controller==null) { errors.Add("Controller de animação de Nemi ausente."); return; }
+        if(!controller.parameters.Any(parameter=>parameter.name=="Cast" && parameter.type==UnityEngine.AnimatorControllerParameterType.Trigger)) errors.Add("Controller de Nemi sem gatilho de habilidade Cast.");
+        var states=controller.layers.SelectMany(layer=>layer.stateMachine.states).Select(item=>item.state).ToArray();
+        if(!states.Any(state=>state.name=="Idle" && state.motion!=null)) errors.Add("Animação Idle de Nemi ausente.");
+        if(!states.Any(state=>state.name=="Cast" && state.motion!=null)) errors.Add("Animação Cast de Nemi ausente.");
     }
 
     private static void ValidateCampaignRegions(List<string> errors)
@@ -1452,10 +1472,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 else
                 {
                     gameCamera.orthographic = orthographicCameraPreview;
-                    gameCamera.fieldOfView = 28f;
+                    // The battle camera stays slightly above the formation,
+                    // with a restrained diagonal and enough distance to read
+                    // both teams and the continuous arena floor in perspective.
+                    gameCamera.fieldOfView = 36f;
                     gameCamera.orthographicSize = 6.5f;
-                    gameCamera.transform.position = new Vector3(6.75f,6.5f,-11.34f);
-                    gameCamera.transform.LookAt(new Vector3(0,.65f,1.15f));
+                    gameCamera.transform.position = new Vector3(2.2f,7.1f,-12.6f);
+                    gameCamera.transform.LookAt(new Vector3(0f,.7f,1.15f));
                 }
             }
             else
@@ -2857,6 +2880,23 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private VisualActor BuildHeroModel(int id,Vector3 position,bool preview)
     {
         Hero h=Roster[id];
+        if(id==0)
+        {
+            if(nemiRiggedPrefab==null) nemiRiggedPrefab=Resources.Load<GameObject>("Characters/Models/NemiRigged");
+            if(nemiRiggedPrefab!=null)
+            {
+                GameObject instance=Instantiate(nemiRiggedPrefab,arenaWorld.transform,false);
+                Transform riggedRoot=instance.transform;
+                riggedRoot.name="Navegante 3D rigada - "+h.name;
+                riggedRoot.localPosition=position;
+                riggedRoot.localRotation=Quaternion.identity;
+                riggedRoot.localScale=Vector3.one*1.5f;
+                Animator animator=riggedRoot.GetComponentInChildren<Animator>(true);
+                if(animator!=null) animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
+                return new VisualActor{root=riggedRoot,home=position,baseScale=riggedRoot.localScale,baseRotation=riggedRoot.rotation,phase=id*.85f,id=id,enemy=false,billboard=false};
+            }
+            Debug.LogWarning("Prefab 3D rigado de Nemi ausente; usando arte 2.5D de reserva.");
+        }
         if(id==14)
         {
             if(eshiraRiggedPrefab==null) eshiraRiggedPrefab=Resources.Load<GameObject>("Characters/Models/EshiraRigged");
@@ -3407,7 +3447,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void PlayHeroSkillAnimation(int heroId)
     {
-        if(heroId!=14) return;
+        if(heroId!=0 && heroId!=14) return;
         VisualActor actor=actors.FirstOrDefault(item=>item.id==heroId && !item.enemy);
         if(actor==null || actor.root==null) return;
         Animator animator=actor.root.GetComponentInChildren<Animator>(true);

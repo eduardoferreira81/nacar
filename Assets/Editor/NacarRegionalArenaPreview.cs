@@ -33,10 +33,14 @@ public static class NacarRegionalArenaPreview
             for(int i=0;i<stages.Length;i++)
                 RenderRegion(stages[i],names[i],new[]{0,1,2},target,pixels,outputDirectory);
             RenderRegion(1,"eshira-rigged",new[]{14,0,1},target,pixels,outputDirectory);
+            RenderRegion(1,"nemi-rigged",new[]{0,14,1},target,pixels,outputDirectory);
             RenderRegion(1,"camera-raid-candidate",new[]{14,0,1},target,pixels,outputDirectory,1);
             RenderRegion(1,"camera-raid-diagonal",new[]{14,0,1},target,pixels,outputDirectory,2);
             RenderRegion(1,"camera-raid-closer",new[]{14,0,1},target,pixels,outputDirectory,3);
             RenderRegion(1,"camera-raid-opposite-diagonal",new[]{14,0,1},target,pixels,outputDirectory,4);
+            RenderRegion(1,"camera-raid-balanced",new[]{14,0,1},target,pixels,outputDirectory,5);
+            RenderRegion(1,"camera-raid-low",new[]{14,0,1},target,pixels,outputDirectory,6);
+            RenderRegion(1,"camera-raid-left",new[]{14,0,1},target,pixels,outputDirectory,7);
             Debug.Log("Regional 3D arena previews written to "+outputDirectory);
             if(exitAfterRender) EditorApplication.Exit(0);
         }
@@ -119,6 +123,24 @@ public static class NacarRegionalArenaPreview
                 camera.transform.position=new Vector3(6.75f,6.5f,-11.34f);
                 camera.transform.LookAt(new Vector3(0f,.7f,1.15f));
             }
+            else if(cameraVariant==5)
+            {
+                camera.fieldOfView=36f;
+                camera.transform.position=new Vector3(2.2f,7.1f,-12.6f);
+                camera.transform.LookAt(new Vector3(0f,.7f,1.15f));
+            }
+            else if(cameraVariant==6)
+            {
+                camera.fieldOfView=38f;
+                camera.transform.position=new Vector3(1.2f,6.0f,-11.0f);
+                camera.transform.LookAt(new Vector3(0f,.7f,1.15f));
+            }
+            else if(cameraVariant==7)
+            {
+                camera.fieldOfView=36f;
+                camera.transform.position=new Vector3(-2.2f,7.1f,-12.6f);
+                camera.transform.LookAt(new Vector3(0f,.7f,1.15f));
+            }
             camera.aspect=16f/9f;
             camera.targetTexture=target;
             camera.Render();
@@ -126,39 +148,41 @@ public static class NacarRegionalArenaPreview
             pixels.ReadPixels(new Rect(0,0,target.width,target.height),0,0);
             pixels.Apply();
             File.WriteAllBytes(Path.Combine(outputDirectory,"nacar-arena-"+key+"-preview.png"),pixels.EncodeToPNG());
-            if(key=="eshira-rigged")
+            if(key=="eshira-rigged" || key=="nemi-rigged")
             {
+                string logPrefix=key=="nemi-rigged"?"NEMI":"ESHIRA";
                 var animator=host.GetComponentInChildren<Animator>(true);
-                if(animator==null || animator.runtimeAnimatorController==null) throw new InvalidOperationException("Animator/controller de Eshira não encontrado na prévia.");
-                var eshiraRenderer=host.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(renderer=>renderer.name=="Eshira_SkinnedMesh");
-                Debug.Log("ESHIRA_AVATAR "+animator.name+" animatorPath="+HierarchyPath(animator.transform,host.transform)+" avatar="+(animator.avatar==null?"none":animator.avatar.name)+" valid="+(animator.avatar!=null && animator.avatar.isValid)+" human="+(animator.avatar!=null && animator.avatar.isHuman));
+                if(animator==null || animator.runtimeAnimatorController==null) throw new InvalidOperationException("Animator/controller 3D não encontrado na prévia "+key+".");
+                string expectedMesh=key=="nemi-rigged"?"Nemi_SkinnedMesh":"Eshira_SkinnedMesh";
+                var riggedRenderer=host.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(renderer=>renderer.name==expectedMesh);
+                if(riggedRenderer==null) throw new InvalidOperationException("SkinnedMeshRenderer não encontrado: "+expectedMesh);
+                Debug.Log(logPrefix+"_AVATAR "+animator.name+" animatorPath="+HierarchyPath(animator.transform,host.transform)+" avatar="+(animator.avatar==null?"none":animator.avatar.name)+" valid="+(animator.avatar!=null && animator.avatar.isValid)+" human="+(animator.avatar!=null && animator.avatar.isHuman));
                 animator.Play("Base Layer.Cast",0,.56f);
                 animator.Update(.56f);
-                Debug.Log("ESHIRA_CAST_STATE "+animator.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Cast")+" "+animator.GetCurrentAnimatorStateInfo(0).normalizedTime);
-                if(eshiraRenderer==null) throw new InvalidOperationException("SkinnedMeshRenderer de Eshira não encontrado na prévia.");
+                Debug.Log(logPrefix+"_CAST_STATE "+animator.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Cast")+" "+animator.GetCurrentAnimatorStateInfo(0).normalizedTime);
                 var baked=new Mesh();
-                eshiraRenderer.BakeMesh(baked);
-                var sourceVertices=eshiraRenderer.sharedMesh.vertices;
+                riggedRenderer.BakeMesh(baked);
+                var sourceVertices=riggedRenderer.sharedMesh.vertices;
                 var bakedVertices=baked.vertices;
                 float deformation=0f;
                 for(int i=0;i<Mathf.Min(sourceVertices.Length,bakedVertices.Length);i++) deformation+=Vector3.Distance(sourceVertices[i],bakedVertices[i]);
-                Debug.Log("ESHIRA_CAST_BAKE deformationMean="+(deformation/Mathf.Max(1,sourceVertices.Length)));
-                eshiraRenderer.enabled=false;
-                var castPose=new GameObject("Eshira cast pose - preview only");
+                Debug.Log(logPrefix+"_CAST_BAKE deformationMean="+(deformation/Mathf.Max(1,sourceVertices.Length)));
+                riggedRenderer.enabled=false;
+                var castPose=new GameObject(key+" cast pose - preview only");
                 castPose.transform.SetParent(host.transform,false);
-                castPose.transform.position=eshiraRenderer.transform.position;
-                castPose.transform.rotation=eshiraRenderer.transform.rotation;
+                castPose.transform.position=riggedRenderer.transform.position;
+                castPose.transform.rotation=riggedRenderer.transform.rotation;
                 castPose.transform.localScale=Vector3.one;
                 castPose.AddComponent<MeshFilter>().sharedMesh=baked;
-                castPose.AddComponent<MeshRenderer>().sharedMaterials=eshiraRenderer.sharedMaterials;
+                castPose.AddComponent<MeshRenderer>().sharedMaterials=riggedRenderer.sharedMaterials;
                 camera.Render();
                 RenderTexture.active=target;
                 pixels.ReadPixels(new Rect(0,0,target.width,target.height),0,0);
                 pixels.Apply();
-                File.WriteAllBytes(Path.Combine(outputDirectory,"nacar-eshira-cast-pose-preview.png"),pixels.EncodeToPNG());
+                File.WriteAllBytes(Path.Combine(outputDirectory,"nacar-"+key+"-cast-pose-preview.png"),pixels.EncodeToPNG());
                 UnityEngine.Object.DestroyImmediate(castPose);
                 UnityEngine.Object.DestroyImmediate(baked);
-                eshiraRenderer.enabled=true;
+                riggedRenderer.enabled=true;
             }
         }
         finally

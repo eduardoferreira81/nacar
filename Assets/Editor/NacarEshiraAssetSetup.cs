@@ -15,6 +15,74 @@ public static class NacarEshiraAssetSetup
         Debug.Log("ESHIRA_PIPELINE_COMPLETE");
     }
 
+    public static void BuildNemiPipelineFromCommandLine()
+    {
+        PrepareNemiCharacterFromCommandLine();
+        NacarRegionalArenaPreview.RenderForPipeline();
+        NacarGameBootstrap.ValidateRosterForProduction();
+        Debug.Log("NEMI_PIPELINE_COMPLETE");
+    }
+
+    public static void PrepareNemiCharacterFromCommandLine()
+    {
+        const string fbxPath="Assets/Resources/Characters/Models/nemi-rigged-v01.fbx";
+        AssetDatabase.ImportAsset(fbxPath,ImportAssetOptions.ForceUpdate);
+        var importer=AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+        if(importer==null) throw new System.InvalidOperationException("ModelImporter ausente para "+fbxPath);
+        importer.animationType=ModelImporterAnimationType.Generic;
+        importer.importAnimation=true;
+        importer.avatarSetup=ModelImporterAvatarSetup.CreateFromThisModel;
+        importer.optimizeGameObjects=false;
+        var clips=importer.defaultClipAnimations;
+        foreach(var clip in clips)
+        {
+            if(clip.name.IndexOf("Idle",System.StringComparison.OrdinalIgnoreCase)>=0)
+            {
+                clip.name="Idle"; clip.loopTime=true; clip.loopPose=true;
+            }
+            else if(clip.name.IndexOf("Cast",System.StringComparison.OrdinalIgnoreCase)>=0)
+            {
+                clip.name="Cast"; clip.loopTime=false; clip.loopPose=false;
+            }
+        }
+        importer.clipAnimations=clips;
+        importer.SaveAndReimport();
+
+        var importedClips=AssetDatabase.LoadAllAssetsAtPath(fbxPath).OfType<AnimationClip>()
+            .Where(clip=>!clip.name.StartsWith("__preview__",System.StringComparison.Ordinal)).ToArray();
+        var idleClip=importedClips.FirstOrDefault(clip=>clip.name.IndexOf("Idle",System.StringComparison.OrdinalIgnoreCase)>=0);
+        var castClip=importedClips.FirstOrDefault(clip=>clip.name.IndexOf("Cast",System.StringComparison.OrdinalIgnoreCase)>=0);
+        if(idleClip==null || castClip==null) throw new System.InvalidOperationException("FBX de Nemi precisa conter os clips Idle e Cast.");
+
+        const string controllerPath="Assets/Resources/Characters/Models/Nemi.controller";
+        AssetDatabase.DeleteAsset(controllerPath);
+        var controller=AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
+        controller.AddParameter("Cast",AnimatorControllerParameterType.Trigger);
+        var machine=controller.layers[0].stateMachine;
+        var idle=machine.AddState("Idle",new Vector3(230,45)); idle.motion=idleClip; machine.defaultState=idle;
+        var cast=machine.AddState("Cast",new Vector3(450,45)); cast.motion=castClip;
+        var toCast=idle.AddTransition(cast); toCast.hasExitTime=false; toCast.duration=.12f;
+        toCast.AddCondition(AnimatorConditionMode.If,0,"Cast");
+        var toIdle=cast.AddTransition(idle); toIdle.hasExitTime=true; toIdle.exitTime=.92f; toIdle.duration=.16f;
+
+        GameObject importedRoot=AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+        GameObject instance=PrefabUtility.InstantiatePrefab(importedRoot) as GameObject;
+        if(instance==null) throw new System.InvalidOperationException("Não foi possível instanciar o FBX de Nemi.");
+        try
+        {
+            var animator=instance.GetComponentInChildren<Animator>(true);
+            if(animator==null) animator=instance.AddComponent<Animator>();
+            animator.runtimeAnimatorController=controller; animator.applyRootMotion=false;
+            animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
+            PrefabUtility.SaveAsPrefabAsset(instance,"Assets/Resources/Characters/Models/NemiRigged.prefab");
+        }
+        finally { Object.DestroyImmediate(instance); }
+        AssetDatabase.SaveAssets(); AssetDatabase.Refresh();
+        Debug.Log("NEMI_PREFAB_READY avatar="+(importedRoot.GetComponentInChildren<Animator>(true)?.avatar!=null)+
+            " mesh="+importedRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length+
+            " idleLoop="+importer.clipAnimations.First(clip=>clip.name=="Idle").loopTime);
+    }
+
     public static void InspectFbxFromCommandLine()
     {
         AssetDatabase.ImportAsset(FbxPath,ImportAssetOptions.ForceUpdate);

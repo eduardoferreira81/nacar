@@ -16,3 +16,4 @@
 *.opendb
 *.VC.db
 *.tmp
+__pycache__/
