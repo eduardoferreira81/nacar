@@ -43,6 +43,12 @@ public static class NacarRegionalArenaPreview
             RenderRegion(1,"camera-raid-low",new[]{14,0,1},target,pixels,outputDirectory,6);
             RenderRegion(1,"camera-raid-left",new[]{14,0,1},target,pixels,outputDirectory,7);
             RenderRegion(1,"camera-raid-raised-target",new[]{14,0,1},target,pixels,outputDirectory,8);
+            if(exitAfterRender)
+            {
+                RenderRegion(1,"vigilia-wave-1",new[]{14,0,1},target,pixels,outputDirectory,0,1);
+                RenderRegion(1,"vigilia-wave-2",new[]{14,0,1},target,pixels,outputDirectory,0,2);
+                RenderRegion(1,"vigilia-wave-3",new[]{14,0,1},target,pixels,outputDirectory,0,3);
+            }
             Debug.Log("Regional 3D arena previews written to "+outputDirectory);
             if(exitAfterRender) EditorApplication.Exit(0);
         }
@@ -59,7 +65,7 @@ public static class NacarRegionalArenaPreview
         }
     }
 
-    private static void RenderRegion(int stage,string key,int[] heroIds,RenderTexture target,Texture2D pixels,string outputDirectory,int cameraVariant=0)
+    private static void RenderRegion(int stage,string key,int[] heroIds,RenderTexture target,Texture2D pixels,string outputDirectory,int cameraVariant=0,int wave=3)
     {
         GameObject host=null;
         GameObject cameraObject=null;
@@ -87,7 +93,7 @@ public static class NacarRegionalArenaPreview
             crew.Clear(); crew.AddRange(heroIds);
             var owned=(System.Collections.Generic.List<int>)GetField(bootstrap,"owned");
             owned.Clear(); owned.AddRange(new[]{0,1,2});
-            SetField(bootstrap,"campaignWave",3);
+            SetField(bootstrap,"campaignWave",wave);
             SetField(bootstrap,"enemyHp",new[]{145,220});
             Invoke(bootstrap,"CreateWorld");
 
@@ -101,53 +107,56 @@ public static class NacarRegionalArenaPreview
 
             Invoke(bootstrap,"SetWorldMode",true,false);
             Invoke(bootstrap,"CreateBattleActors");
+            float pathOffset=(float)typeof(NacarGameBootstrap)
+                .GetMethod("CampaignPathOffset",BindingFlags.Instance|BindingFlags.NonPublic)
+                .Invoke(bootstrap,null);
             if(cameraVariant==1)
             {
                 camera.fieldOfView=35f;
-                camera.transform.position=new Vector3(2.5f,8.8f,-18f);
-                camera.transform.LookAt(new Vector3(0f,.7f,1.15f));
+                camera.transform.position=new Vector3(2.5f,8.8f,-18f+pathOffset);
+                camera.transform.LookAt(new Vector3(0f,.7f,1.15f+pathOffset));
             }
             else if(cameraVariant==2)
             {
                 camera.fieldOfView=34f;
-                camera.transform.position=new Vector3(-10f,10f,-17.5f);
-                camera.transform.LookAt(new Vector3(0f,.7f,1.15f));
+                camera.transform.position=new Vector3(-10f,10f,-17.5f+pathOffset);
+                camera.transform.LookAt(new Vector3(0f,.7f,1.15f+pathOffset));
             }
             else if(cameraVariant==3)
             {
                 camera.fieldOfView=28f;
-                camera.transform.position=new Vector3(-9f,11f,-15.5f);
-                camera.transform.LookAt(new Vector3(0f,.7f,1.15f));
+                camera.transform.position=new Vector3(-9f,11f,-15.5f+pathOffset);
+                camera.transform.LookAt(new Vector3(0f,.7f,1.15f+pathOffset));
             }
             else if(cameraVariant==4)
             {
                 camera.fieldOfView=28f;
-                camera.transform.position=new Vector3(6.75f,6.5f,-11.34f);
-                camera.transform.LookAt(new Vector3(0f,.7f,1.15f));
+                camera.transform.position=new Vector3(6.75f,6.5f,-11.34f+pathOffset);
+                camera.transform.LookAt(new Vector3(0f,.7f,1.15f+pathOffset));
             }
             else if(cameraVariant==5)
             {
                 camera.fieldOfView=36f;
-                camera.transform.position=new Vector3(2.2f,7.1f,-12.6f);
-                camera.transform.LookAt(new Vector3(0f,.7f,1.15f));
+                camera.transform.position=new Vector3(2.2f,7.1f,-12.6f+pathOffset);
+                camera.transform.LookAt(new Vector3(0f,.7f,1.15f+pathOffset));
             }
             else if(cameraVariant==6)
             {
                 camera.fieldOfView=38f;
-                camera.transform.position=new Vector3(1.2f,6.0f,-11.0f);
-                camera.transform.LookAt(new Vector3(0f,.7f,1.15f));
+                camera.transform.position=new Vector3(1.2f,6.0f,-11.0f+pathOffset);
+                camera.transform.LookAt(new Vector3(0f,.7f,1.15f+pathOffset));
             }
             else if(cameraVariant==7)
             {
                 camera.fieldOfView=36f;
-                camera.transform.position=new Vector3(-2.2f,7.1f,-12.6f);
-                camera.transform.LookAt(new Vector3(0f,.7f,1.15f));
+                camera.transform.position=new Vector3(-2.2f,7.1f,-12.6f+pathOffset);
+                camera.transform.LookAt(new Vector3(0f,.7f,1.15f+pathOffset));
             }
             else if(cameraVariant==8)
             {
                 camera.fieldOfView=36f;
-                camera.transform.position=new Vector3(2.2f,7.1f,-12.6f);
-                camera.transform.LookAt(new Vector3(0f,1.35f,1.15f));
+                camera.transform.position=new Vector3(2.2f,7.1f,-12.6f+pathOffset);
+                camera.transform.LookAt(new Vector3(0f,1.35f,1.15f+pathOffset));
             }
             camera.aspect=16f/9f;
             camera.targetTexture=target;

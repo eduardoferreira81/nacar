@@ -75,6 +75,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public string name;
         public string shortName;
         public string backdropResource;
+        public string arenaPrefabResource;
+        public float waveAdvanceDistance;
         public string enemy0Name;
         public string enemy0Affinity;
         public string enemy0SkillName;
@@ -360,6 +362,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(string.IsNullOrWhiteSpace(region.key) || !keys.Add(region.key)) errors.Add("Chave de região ausente ou duplicada: " + region.key + ".");
             if(string.IsNullOrWhiteSpace(region.name) || !names.Add(region.name)) errors.Add("Nome de região ausente ou duplicado: " + region.name + ".");
             if(string.IsNullOrWhiteSpace(region.shortName)) errors.Add(region.name + ": nome curto ausente.");
+            if(!string.IsNullOrWhiteSpace(region.arenaPrefabResource) && Resources.Load<GameObject>(region.arenaPrefabResource)==null) errors.Add(region.name + ": prefab 3D de arena não encontrado em Resources/"+region.arenaPrefabResource+".");
+            if(region.waveAdvanceDistance<=0f) errors.Add(region.name + ": distância de avanço entre ondas inválida.");
             if(string.IsNullOrWhiteSpace(region.enemy0Name) || string.IsNullOrWhiteSpace(region.enemy1Name) || string.IsNullOrWhiteSpace(region.enemy1BossName)) errors.Add(region.name + ": nomes de inimigos ou chefe ausentes.");
             if(!ValidAffinities.Contains(region.enemy0Affinity) || !ValidAffinities.Contains(region.enemy1Affinity) || !ValidAffinities.Contains(region.enemyBossAffinity)) errors.Add(region.name + ": afinidade ausente ou fora do catálogo para um inimigo.");
             if(string.IsNullOrWhiteSpace(region.enemy0SkillName) || (region.enemy0SkillType!="pierce" && region.enemy0SkillType!="delay" && region.enemy0SkillType!="sweep") || region.enemy0SkillDamage<=0) errors.Add(region.name + ": técnica do primeiro inimigo inválida.");
@@ -419,6 +423,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private Transform hubCrewRoot;
     private GameObject arenaWorld;
     private readonly Dictionary<string,GameObject> regionalArenaDressing=new Dictionary<string,GameObject>(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string,GameObject> regionalArenaModels=new Dictionary<string,GameObject>(StringComparer.OrdinalIgnoreCase);
+    private GameObject sharedArenaFallback;
     private GameObject summonAltarRoot;
     private Transform summonAltarSpin;
     private Transform summonAltarOrbit;
@@ -833,6 +839,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private string BattleRegionName() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null?"Corrente desconhecida":region.name; }
     private string BattleRegionShortName() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null?BattleRegionName():region.shortName; }
     private string BattleBackdropPath() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null?string.Empty:region.backdropResource; }
+    private float WaveAdvanceDistance() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null || region.waveAdvanceDistance<=0f?3.6f:region.waveAdvanceDistance; }
+    private float CampaignPathOffset() { return Mathf.Max(0,campaignWave-1)*WaveAdvanceDistance(); }
     private string EnemyName(int id)
     {
         CampaignRegionRecord region=CurrentBattleRegion();
@@ -1183,9 +1191,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void BuildArena()
     {
-        // A continuous stone hall replaces the floating battle board and sky card.
-        Primitive(PrimitiveType.Cube,"Hall foundation",arenaWorld.transform,new Vector3(0,-.64f,1f),new Vector3(23.2f,1.25f,33f),new Color(.12f,.17f,.18f),.16f);
-        var arenaFloor=Primitive(PrimitiveType.Cube,"Nacre hall floor",arenaWorld.transform,new Vector3(0,-.035f,1f),new Vector3(22.6f,.12f,32f),new Color(.64f,.66f,.63f),.35f);
+        sharedArenaFallback=new GameObject("Shared arena blockout - replaceable 3D fallback");
+        sharedArenaFallback.transform.SetParent(arenaWorld.transform,false);
+        // Regions may replace this shared blockout with a purpose-built
+        // Resources prefab. The fallback keeps the campaign playable while
+        // those original 3D environments are authored incrementally.
+        Primitive(PrimitiveType.Cube,"Hall foundation",sharedArenaFallback.transform,new Vector3(0,-.64f,1f),new Vector3(23.2f,1.25f,33f),new Color(.12f,.17f,.18f),.16f);
+        var arenaFloor=Primitive(PrimitiveType.Cube,"Nacre hall floor",sharedArenaFallback.transform,new Vector3(0,-.035f,1f),new Vector3(22.6f,.12f,32f),new Color(.64f,.66f,.63f),.35f);
 
         Texture2D shellstone=Resources.Load<Texture2D>("Environments/nacre-shellstone-albedo-v01");
         Material floorMaterial=null;
@@ -1213,26 +1225,26 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 seamMaterials[i].mainTextureScale=Vector2.one;
                 seamMaterials[i].SetFloat("_Glossiness",.12f);
             }
-            BuildIrregularHallPavers(stoneMaterials,seamMaterials,-10.9f,10.9f,-14.5f,16.5f);
+            BuildIrregularHallPavers(sharedArenaFallback.transform,stoneMaterials,seamMaterials,-10.9f,10.9f,-14.5f,16.5f);
         }
         for(int side=-1;side<=1;side+=2)
         {
-            Primitive(PrimitiveType.Cube,"Hall side wall",arenaWorld.transform,new Vector3(side*11.15f,4.2f,1f),new Vector3(.65f,8.4f,32f),new Color(.35f,.40f,.40f),.3f);
+            Primitive(PrimitiveType.Cube,"Hall side wall",sharedArenaFallback.transform,new Vector3(side*11.15f,4.2f,1f),new Vector3(.65f,8.4f,32f),new Color(.35f,.40f,.40f),.3f);
             for(int i=0;i<7;i++)
             {
                 float z=-11f+i*3.8f;
-                Primitive(PrimitiveType.Cube,"Hall wall pier",arenaWorld.transform,new Vector3(side*10.72f,3.15f,z),new Vector3(.75f,6.3f,.92f),new Color(.55f,.56f,.52f),.4f);
-                Primitive(PrimitiveType.Cube,"Hall pier capital",arenaWorld.transform,new Vector3(side*10.72f,6.15f,z),new Vector3(1.12f,.38f,1.18f),new Color(.72f,.62f,.46f),.72f);
-                Primitive(PrimitiveType.Cube,"Hall pier base",arenaWorld.transform,new Vector3(side*10.72f,.38f,z),new Vector3(1.08f,.72f,1.15f),new Color(.63f,.55f,.43f),.68f);
-                var lamp=Primitive(PrimitiveType.Sphere,"Hall sea-glass sconce",arenaWorld.transform,new Vector3(side*10.25f,4.5f,z),new Vector3(.2f,.37f,.2f),new Color(.38f,.88f,.79f),.94f);
+                Primitive(PrimitiveType.Cube,"Hall wall pier",sharedArenaFallback.transform,new Vector3(side*10.72f,3.15f,z),new Vector3(.75f,6.3f,.92f),new Color(.55f,.56f,.52f),.4f);
+                Primitive(PrimitiveType.Cube,"Hall pier capital",sharedArenaFallback.transform,new Vector3(side*10.72f,6.15f,z),new Vector3(1.12f,.38f,1.18f),new Color(.72f,.62f,.46f),.72f);
+                Primitive(PrimitiveType.Cube,"Hall pier base",sharedArenaFallback.transform,new Vector3(side*10.72f,.38f,z),new Vector3(1.08f,.72f,1.15f),new Color(.63f,.55f,.43f),.68f);
+                var lamp=Primitive(PrimitiveType.Sphere,"Hall sea-glass sconce",sharedArenaFallback.transform,new Vector3(side*10.25f,4.5f,z),new Vector3(.2f,.37f,.2f),new Color(.38f,.88f,.79f),.94f);
                 AddWorldGlow(lamp.GetComponent<Renderer>(),new Color(.18f,.68f,.60f));
             }
         }
-        Primitive(PrimitiveType.Cube,"Hall far wall",arenaWorld.transform,new Vector3(0,4.2f,15.0f),new Vector3(22.4f,8.4f,.65f),new Color(.34f,.39f,.39f),.3f);
+        Primitive(PrimitiveType.Cube,"Hall far wall",sharedArenaFallback.transform,new Vector3(0,4.2f,15.0f),new Vector3(22.4f,8.4f,.65f),new Color(.34f,.39f,.39f),.3f);
         for(int i=-3;i<=3;i++)
         {
             float x=i*3.05f;
-            Primitive(PrimitiveType.Cube,"Far wall pilaster",arenaWorld.transform,new Vector3(x,3.2f,14.5f),new Vector3(.68f,6.4f,1.1f),new Color(.56f,.56f,.51f),.42f);
+            Primitive(PrimitiveType.Cube,"Far wall pilaster",sharedArenaFallback.transform,new Vector3(x,3.2f,14.5f),new Vector3(.68f,6.4f,1.1f),new Color(.56f,.56f,.51f),.42f);
         }
 
         for(int side=-1;side<=1;side+=2)
@@ -1240,10 +1252,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             for(int row=0;row<3;row++)
             {
                 float z=-3.9f+row*3.1f;
-                Primitive(PrimitiveType.Cylinder,"Carved boundary pillar",arenaWorld.transform,new Vector3(side*9.45f,.95f,z),new Vector3(.42f,1.9f,.42f),new Color(.48f,.54f,.52f),.38f);
-                Primitive(PrimitiveType.Cylinder,"Pillar lower brass ring",arenaWorld.transform,new Vector3(side*9.45f,.31f,z),new Vector3(.58f,.09f,.58f),new Color(.77f,.58f,.35f),.78f);
-                Primitive(PrimitiveType.Cylinder,"Pillar cap",arenaWorld.transform,new Vector3(side*9.45f,1.92f,z),new Vector3(.68f,.16f,.68f),new Color(.77f,.62f,.42f),.72f);
-                var lamp=Primitive(PrimitiveType.Sphere,"Sea-glass boundary lamp",arenaWorld.transform,new Vector3(side*9.45f,2.18f,z),new Vector3(.24f,.30f,.24f),new Color(.49f,.93f,.84f),.92f);
+                Primitive(PrimitiveType.Cylinder,"Carved boundary pillar",sharedArenaFallback.transform,new Vector3(side*9.45f,.95f,z),new Vector3(.42f,1.9f,.42f),new Color(.48f,.54f,.52f),.38f);
+                Primitive(PrimitiveType.Cylinder,"Pillar lower brass ring",sharedArenaFallback.transform,new Vector3(side*9.45f,.31f,z),new Vector3(.58f,.09f,.58f),new Color(.77f,.58f,.35f),.78f);
+                Primitive(PrimitiveType.Cylinder,"Pillar cap",sharedArenaFallback.transform,new Vector3(side*9.45f,1.92f,z),new Vector3(.68f,.16f,.68f),new Color(.77f,.62f,.42f),.72f);
+                var lamp=Primitive(PrimitiveType.Sphere,"Sea-glass boundary lamp",sharedArenaFallback.transform,new Vector3(side*9.45f,2.18f,z),new Vector3(.24f,.30f,.24f),new Color(.49f,.93f,.84f),.92f);
                 AddWorldGlow(lamp.GetComponent<Renderer>(),new Color(.24f,.79f,.70f));
             }
         }
@@ -1256,19 +1268,20 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             float halfWidth=i==1?2.50f:1.85f;
             float height=i==1?3.45f:2.75f;
             float z=10.2f+(i==1?.25f:0f);
-            CreateArchMesh("Broken nacre arcade",arenaWorld.transform,new Vector3(x,.08f,z),halfWidth,height,.19f,new Color(.67f,.68f,.61f),.58f);
-            Primitive(PrimitiveType.Cylinder,"Arcade foot - left",arenaWorld.transform,new Vector3(x-halfWidth,.75f,z),new Vector3(.46f,1.48f,.48f),new Color(.59f,.62f,.56f),.47f);
-            Primitive(PrimitiveType.Cylinder,"Arcade foot - right",arenaWorld.transform,new Vector3(x+halfWidth,.75f,z),new Vector3(.46f,1.48f,.48f),new Color(.59f,.62f,.56f),.47f);
-            Primitive(PrimitiveType.Cylinder,"Arcade brass foot - left",arenaWorld.transform,new Vector3(x-halfWidth,.14f,z),new Vector3(.66f,.10f,.66f),new Color(.79f,.62f,.39f),.82f);
-            Primitive(PrimitiveType.Cylinder,"Arcade brass foot - right",arenaWorld.transform,new Vector3(x+halfWidth,.14f,z),new Vector3(.66f,.10f,.66f),new Color(.79f,.62f,.39f),.82f);
-            var keystone=Primitive(PrimitiveType.Sphere,"Arcade sea-glass keystone",arenaWorld.transform,new Vector3(x,height+.16f,z),new Vector3(.24f,.31f,.20f),new Color(.42f,.92f,.82f),.9f);
+            CreateArchMesh("Broken nacre arcade",sharedArenaFallback.transform,new Vector3(x,.08f,z),halfWidth,height,.19f,new Color(.67f,.68f,.61f),.58f);
+            Primitive(PrimitiveType.Cylinder,"Arcade foot - left",sharedArenaFallback.transform,new Vector3(x-halfWidth,.75f,z),new Vector3(.46f,1.48f,.48f),new Color(.59f,.62f,.56f),.47f);
+            Primitive(PrimitiveType.Cylinder,"Arcade foot - right",sharedArenaFallback.transform,new Vector3(x+halfWidth,.75f,z),new Vector3(.46f,1.48f,.48f),new Color(.59f,.62f,.56f),.47f);
+            Primitive(PrimitiveType.Cylinder,"Arcade brass foot - left",sharedArenaFallback.transform,new Vector3(x-halfWidth,.14f,z),new Vector3(.66f,.10f,.66f),new Color(.79f,.62f,.39f),.82f);
+            Primitive(PrimitiveType.Cylinder,"Arcade brass foot - right",sharedArenaFallback.transform,new Vector3(x+halfWidth,.14f,z),new Vector3(.66f,.10f,.66f),new Color(.79f,.62f,.39f),.82f);
+            var keystone=Primitive(PrimitiveType.Sphere,"Arcade sea-glass keystone",sharedArenaFallback.transform,new Vector3(x,height+.16f,z),new Vector3(.24f,.31f,.20f),new Color(.42f,.92f,.82f),.9f);
             AddWorldGlow(keystone.GetComponent<Renderer>(),new Color(.21f,.73f,.68f));
         }
 
         BuildRegionalArenaDressing();
+        LoadRegionalArenaModels();
     }
 
-    private void BuildIrregularHallPavers(Material[] stoneMaterials,Material[] seamMaterials,float minX,float maxX,float minZ,float maxZ)
+    private void BuildIrregularHallPavers(Transform parent,Material[] stoneMaterials,Material[] seamMaterials,float minX,float maxX,float minZ,float maxZ)
     {
         var random=new System.Random(48271);
         var sites=new List<Vector2>();
@@ -1364,7 +1377,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         for(int i=0;i<mergedTriangles.Length;i++) combinedMesh.SetTriangles(mergedTriangles[i],i,false);
         combinedMesh.RecalculateNormals(); combinedMesh.RecalculateBounds();
         var pavers=new GameObject("Weathered irregular shellstone paving",typeof(MeshFilter),typeof(MeshRenderer));
-        pavers.transform.SetParent(arenaWorld.transform,false);
+        pavers.transform.SetParent(parent,false);
         pavers.GetComponent<MeshFilter>().sharedMesh=combinedMesh;
         var materials=new Material[mergedTriangles.Length];
         for(int i=0;i<stoneMaterials.Length;i++)
@@ -1408,6 +1421,28 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         root.transform.localPosition=new Vector3(0f,0f,2f);
         regionalArenaDressing[key]=root;
         return root;
+    }
+
+    private void LoadRegionalArenaModels()
+    {
+        regionalArenaModels.Clear();
+        foreach(CampaignRegionRecord region in CampaignRegions)
+        {
+            if(region==null || string.IsNullOrWhiteSpace(region.arenaPrefabResource)) continue;
+            GameObject prefab=Resources.Load<GameObject>(region.arenaPrefabResource);
+            if(prefab==null)
+            {
+                Debug.LogWarning("Arena 3D de "+region.name+" não encontrada em Resources/"+region.arenaPrefabResource+". Usando o blockout compartilhado.");
+                continue;
+            }
+            GameObject instance=Instantiate(prefab,arenaWorld.transform,false);
+            instance.name="Ambiente 3D da região - "+region.key;
+            instance.transform.localPosition=Vector3.zero;
+            instance.transform.localRotation=Quaternion.identity;
+            instance.transform.localScale=Vector3.one;
+            instance.SetActive(false);
+            regionalArenaModels[region.key]=instance;
+        }
     }
 
     private void BuildRegionalArenaDressing()
@@ -1483,8 +1518,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void RefreshRegionalArenaDressing(bool battleVisible)
     {
         CampaignRegionRecord region=CurrentBattleRegion();
+        bool summonSet=page==Page.Summon;
+        bool hasDedicatedArena=region!=null && regionalArenaModels.ContainsKey(region.key);
+        if(sharedArenaFallback!=null) sharedArenaFallback.SetActive(battleVisible && (summonSet || !hasDedicatedArena));
         foreach(var pair in regionalArenaDressing)
-            pair.Value.SetActive(battleVisible && page!=Page.Summon && region!=null && string.Equals(pair.Key,region.key,StringComparison.OrdinalIgnoreCase));
+            pair.Value.SetActive(battleVisible && !summonSet && !hasDedicatedArena && region!=null && string.Equals(pair.Key,region.key,StringComparison.OrdinalIgnoreCase));
+        foreach(var pair in regionalArenaModels)
+            pair.Value.SetActive(battleVisible && !summonSet && region!=null && string.Equals(pair.Key,region.key,StringComparison.OrdinalIgnoreCase));
     }
 
     private GameObject CreateArchMesh(string label,Transform parent,Vector3 position,float halfWidth,float height,float tube,Color color,float gloss)
@@ -1602,6 +1642,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             bool summonSet=page==Page.Summon;
             foreach(Transform piece in arenaWorld.transform)
                 if(IsSummonSetDressing(piece.name)) piece.gameObject.SetActive(!summonSet);
+            if(sharedArenaFallback!=null)
+                foreach(Transform piece in sharedArenaFallback.transform)
+                    if(IsSummonSetDressing(piece.name)) piece.gameObject.SetActive(!summonSet);
         }
         if (hubBackdrop != null) hubBackdrop.SetActive(!battle && harborVisible);
         RefreshBattleBackdrop();
@@ -1628,8 +1671,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     // both teams and the continuous arena floor in perspective.
                     gameCamera.fieldOfView = 36f;
                     gameCamera.orthographicSize = 6.5f;
-                    gameCamera.transform.position = new Vector3(2.2f,7.1f,-12.6f);
-                    gameCamera.transform.LookAt(new Vector3(0f,1.35f,1.15f));
+                    float pathOffset=CampaignPathOffset();
+                    gameCamera.transform.position = new Vector3(2.2f,7.1f,-12.6f+pathOffset);
+                    gameCamera.transform.LookAt(new Vector3(0f,1.35f,1.15f+pathOffset));
                 }
             }
             else
@@ -3016,12 +3060,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         for(int i=0;i<crew.Count && i<3;i++)
         {
             int id=crew[i];
-            Vector3 pos=new Vector3(-3.9f+i*2.35f,0f,-1.4f+(i%2)*.25f);
+            Vector3 pos=new Vector3(-3.9f+i*2.35f,0f,-1.4f+(i%2)*.25f+CampaignPathOffset());
             actors.Add(BuildHeroModel(id,pos,false));
         }
         for(int i=0;i<2;i++)
         {
-            Vector3 pos=new Vector3(-1.55f+i*3.1f,0f,3.1f);
+            Vector3 pos=new Vector3(-1.55f+i*3.1f,0f,3.1f+CampaignPathOffset());
             actors.Add(BuildEnemyModel(i,pos));
         }
         foreach(var actor in actors) if(actor.root!=null) actor.root.gameObject.SetActive(true);
@@ -4154,7 +4198,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void AdvanceTurn()
     {
         if(activeTurnActor!=int.MinValue) actorsThisRound.Add(activeTurnActor);
-        if(enemiesAlive<=0){CompleteCurrentWave();return;}
+        if(enemiesAlive<=0){StartCoroutine(CompleteCurrentWave());return;}
         if(crew.All(id=>!heroHp.ContainsKey(id) || heroHp[id]<=0))
         {
             enemyPhase=false;
@@ -4197,10 +4241,39 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         return baseHealth[index].Select(h=>Mathf.RoundToInt(h*chapterScale)).ToArray();
     }
 
-    private void CompleteCurrentWave()
+    private IEnumerator CompleteCurrentWave()
     {
         enemyPhase=false;
-        if(campaignWave>=3){WinBattle();return;}
+        if(campaignWave>=3){WinBattle();yield break;}
+
+        // RAID advances the battle camera as the next enemy round is revealed.
+        // Keep the team moving through one continuous environment instead of
+        // respawning every wave on the same patch of floor.
+        if(cameraShakeRoutine!=null)
+        {
+            StopCoroutine(cameraShakeRoutine);
+            cameraShakeRoutine=null;
+        }
+        float travel=WaveAdvanceDistance();
+        Vector3 cameraStart=gameCamera==null?Vector3.zero:gameCamera.transform.position;
+        var actorStarts=actors.Where(actor=>actor.root!=null)
+            .Select(actor=>new KeyValuePair<Transform,Vector3>(actor.root,actor.root.localPosition)).ToList();
+        notice="A tripulação avança pela corrente para a próxima área.";
+        enemyPhase=true;
+        RenderPage();
+        const float travelDuration=1.25f;
+        float elapsed=0f;
+        while(elapsed<travelDuration)
+        {
+            elapsed+=Time.deltaTime;
+            float progress=Mathf.SmoothStep(0f,1f,Mathf.Clamp01(elapsed/travelDuration));
+            Vector3 offset=Vector3.forward*(travel*progress);
+            if(gameCamera!=null) gameCamera.transform.position=cameraStart+offset;
+            foreach(var actorStart in actorStarts)
+                if(actorStart.Key!=null) actorStart.Key.localPosition=actorStart.Value+offset;
+            yield return null;
+        }
+
         campaignWave++;
         bossAttackCharged=false;
         bossChargeActorsNeeded.Clear();
