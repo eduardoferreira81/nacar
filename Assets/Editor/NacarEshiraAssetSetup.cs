@@ -23,6 +23,75 @@ public static class NacarEshiraAssetSetup
         Debug.Log("NEMI_PIPELINE_COMPLETE");
     }
 
+    public static void BuildSalineGuardianPipelineFromCommandLine()
+    {
+        PrepareSalineGuardianFromCommandLine();
+        NacarRegionalArenaPreview.RenderForPipeline();
+        NacarGameBootstrap.ValidateRosterForProduction();
+        Debug.Log("SALINE_GUARDIAN_PIPELINE_COMPLETE");
+    }
+
+    public static void PrepareSalineGuardianFromCommandLine()
+    {
+        const string fbxPath="Assets/Resources/Characters/Models/saline-guardian-rigged-v01.fbx";
+        AssetDatabase.ImportAsset(fbxPath,ImportAssetOptions.ForceUpdate);
+        var importer=AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+        if(importer==null) throw new System.InvalidOperationException("ModelImporter ausente para "+fbxPath);
+        importer.animationType=ModelImporterAnimationType.Generic;
+        importer.importAnimation=true;
+        importer.avatarSetup=ModelImporterAvatarSetup.CreateFromThisModel;
+        importer.optimizeGameObjects=false;
+        var clips=importer.defaultClipAnimations;
+        foreach(var clip in clips)
+        {
+            if(clip.name.IndexOf("Idle",System.StringComparison.OrdinalIgnoreCase)>=0)
+            {
+                clip.name="Idle"; clip.loopTime=true; clip.loopPose=true;
+            }
+            else if(clip.name.IndexOf("Attack",System.StringComparison.OrdinalIgnoreCase)>=0)
+            {
+                clip.name="Attack"; clip.loopTime=false; clip.loopPose=false;
+            }
+        }
+        importer.clipAnimations=clips;
+        importer.SaveAndReimport();
+
+        var importedClips=AssetDatabase.LoadAllAssetsAtPath(fbxPath).OfType<AnimationClip>()
+            .Where(clip=>!clip.name.StartsWith("__preview__",System.StringComparison.Ordinal)).ToArray();
+        var idleClip=importedClips.FirstOrDefault(clip=>clip.name.IndexOf("Idle",System.StringComparison.OrdinalIgnoreCase)>=0);
+        var attackClip=importedClips.FirstOrDefault(clip=>clip.name.IndexOf("Attack",System.StringComparison.OrdinalIgnoreCase)>=0);
+        if(idleClip==null || attackClip==null) throw new System.InvalidOperationException("FBX do Guardião de Sal precisa conter Idle e Attack.");
+
+        const string controllerPath="Assets/Resources/Characters/Models/SalineGuardian.controller";
+        AssetDatabase.DeleteAsset(controllerPath);
+        var controller=AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
+        controller.AddParameter("Attack",AnimatorControllerParameterType.Trigger);
+        var machine=controller.layers[0].stateMachine;
+        var idle=machine.AddState("Idle",new Vector3(230,45)); idle.motion=idleClip; machine.defaultState=idle;
+        var attack=machine.AddState("Attack",new Vector3(450,45)); attack.motion=attackClip;
+        var toAttack=idle.AddTransition(attack); toAttack.hasExitTime=false; toAttack.duration=.08f;
+        toAttack.AddCondition(AnimatorConditionMode.If,0,"Attack");
+        var toIdle=attack.AddTransition(idle); toIdle.hasExitTime=true; toIdle.exitTime=.92f; toIdle.duration=.13f;
+
+        GameObject importedRoot=AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+        GameObject instance=PrefabUtility.InstantiatePrefab(importedRoot) as GameObject;
+        if(instance==null) throw new System.InvalidOperationException("Não foi possível instanciar o FBX do Guardião de Sal.");
+        try
+        {
+            var animator=instance.GetComponentInChildren<Animator>(true);
+            if(animator==null) animator=instance.AddComponent<Animator>();
+            animator.runtimeAnimatorController=controller; animator.applyRootMotion=false;
+            animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
+            PrefabUtility.SaveAsPrefabAsset(instance,"Assets/Resources/Characters/Models/SalineGuardianRigged.prefab");
+        }
+        finally { Object.DestroyImmediate(instance); }
+        AssetDatabase.SaveAssets(); AssetDatabase.Refresh();
+        Debug.Log("SALINE_GUARDIAN_PREFAB_READY avatar="+
+            (importedRoot.GetComponentInChildren<Animator>(true)?.avatar!=null)+
+            " mesh="+importedRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length+
+            " idleLoop="+importer.clipAnimations.First(clip=>clip.name=="Idle").loopTime);
+    }
+
     public static void PrepareNemiCharacterFromCommandLine()
     {
         const string fbxPath="Assets/Resources/Characters/Models/nemi-rigged-v01.fbx";

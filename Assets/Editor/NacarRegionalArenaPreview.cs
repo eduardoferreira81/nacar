@@ -34,6 +34,7 @@ public static class NacarRegionalArenaPreview
                 RenderRegion(stages[i],names[i],new[]{0,1,2},target,pixels,outputDirectory);
             RenderRegion(1,"eshira-rigged",new[]{14,0,1},target,pixels,outputDirectory);
             RenderRegion(1,"nemi-rigged",new[]{0,14,1},target,pixels,outputDirectory);
+            RenderRegion(1,"enemy-3d",new[]{0,14,1},target,pixels,outputDirectory);
             RenderRegion(1,"camera-raid-candidate",new[]{14,0,1},target,pixels,outputDirectory,1);
             RenderRegion(1,"camera-raid-diagonal",new[]{14,0,1},target,pixels,outputDirectory,2);
             RenderRegion(1,"camera-raid-closer",new[]{14,0,1},target,pixels,outputDirectory,3);
@@ -190,6 +191,42 @@ public static class NacarRegionalArenaPreview
                 UnityEngine.Object.DestroyImmediate(castPose);
                 UnityEngine.Object.DestroyImmediate(baked);
                 riggedRenderer.enabled=true;
+            }
+            if(key=="enemy-3d")
+            {
+                var animator=host.GetComponentsInChildren<Animator>(true)
+                    .FirstOrDefault(item=>item.gameObject.name.StartsWith("Enemy 3D rigged"));
+                if(animator==null || animator.runtimeAnimatorController==null) throw new InvalidOperationException("Animator 3D do inimigo não encontrado.");
+                var renderer=animator.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                if(renderer==null) throw new InvalidOperationException("SkinnedMeshRenderer do Guardião de Sal não encontrado.");
+                animator.SetTrigger("Attack");
+                animator.Update(.26f);
+                bool attackState=animator.GetCurrentAnimatorStateInfo(0).shortNameHash==Animator.StringToHash("Attack");
+                var baked=new Mesh();
+                renderer.BakeMesh(baked);
+                var sourceVertices=renderer.sharedMesh.vertices;
+                var bakedVertices=baked.vertices;
+                float deformation=0f;
+                for(int i=0;i<Mathf.Min(sourceVertices.Length,bakedVertices.Length);i++) deformation+=Vector3.Distance(sourceVertices[i],bakedVertices[i]);
+                float deformationMean=deformation/Mathf.Max(1,sourceVertices.Length);
+                bool attackExecuted=attackState || deformationMean>.0001f;
+                Debug.Log("SALINE_GUARDIAN_ATTACK_STATE "+attackExecuted+" state="+attackState+" deformationMean="+deformationMean);
+                if(!attackExecuted) throw new InvalidOperationException("Animação de ataque do Guardião de Sal não deformou a malha.");
+                renderer.enabled=false;
+                var pose=new GameObject("saline guardian attack pose - preview only");
+                pose.transform.SetParent(host.transform,false);
+                pose.transform.position=renderer.transform.position;
+                pose.transform.rotation=renderer.transform.rotation;
+                pose.AddComponent<MeshFilter>().sharedMesh=baked;
+                pose.AddComponent<MeshRenderer>().sharedMaterials=renderer.sharedMaterials;
+                camera.Render();
+                RenderTexture.active=target;
+                pixels.ReadPixels(new Rect(0,0,target.width,target.height),0,0);
+                pixels.Apply();
+                File.WriteAllBytes(Path.Combine(outputDirectory,"nacar-enemy-3d-attack-preview.png"),pixels.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(pose);
+                UnityEngine.Object.DestroyImmediate(baked);
+                renderer.enabled=true;
             }
         }
         finally

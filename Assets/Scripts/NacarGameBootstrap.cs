@@ -149,6 +149,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private static CampaignRegionRecord[] campaignRegions;
     private static GameObject eshiraRiggedPrefab;
     private static GameObject nemiRiggedPrefab;
+    private static GameObject salineGuardianPrefab;
     private static string GuaranteeRarityLabel
     {
         get { return rarityRates==null?string.Empty:string.Join("+",rarityRates.Where(rate=>rate!=null && rate.guaranteeEligible).Select(rate=>rate.name)); }
@@ -282,6 +283,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         ValidateCampaignRegions(errors);
         ValidateRiggedNemiAsset(errors);
         ValidateRiggedEshiraAsset(errors);
+        ValidateRiggedSalineGuardianAsset(errors);
 
         if (errors.Count > 0)
         {
@@ -326,6 +328,24 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var states=controller.layers.SelectMany(layer=>layer.stateMachine.states).Select(item=>item.state).ToArray();
         if(!states.Any(state=>state.name=="Idle" && state.motion!=null)) errors.Add("Animação Idle de Nemi ausente.");
         if(!states.Any(state=>state.name=="Cast" && state.motion!=null)) errors.Add("Animação Cast de Nemi ausente.");
+    }
+
+    private static void ValidateRiggedSalineGuardianAsset(List<string> errors)
+    {
+        const string path="Assets/Resources/Characters/Models/SalineGuardianRigged.prefab";
+        var prefab=UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        if(prefab==null) { errors.Add("Prefab 3D rigado do Guardião de Sal ausente: "+path+"."); return; }
+        var animator=prefab.GetComponentInChildren<Animator>(true);
+        if(animator==null || animator.avatar==null || !animator.avatar.isValid) errors.Add("Avatar/Animator 3D do Guardião de Sal inválido.");
+        var skin=prefab.GetComponentInChildren<SkinnedMeshRenderer>(true);
+        if(skin==null || skin.sharedMesh==null || skin.bones==null || skin.bones.Length<15) errors.Add("Malha 3D do Guardião de Sal sem rig esquelético suficiente.");
+        else if(skin.sharedMesh.boneWeights==null || skin.sharedMesh.boneWeights.Length==0 || !skin.sharedMesh.boneWeights.Any(weight=>weight.weight0>0f || weight.weight1>0f || weight.weight2>0f || weight.weight3>0f)) errors.Add("Malha 3D do Guardião de Sal não tem pesos de skinning.");
+        var controller=animator==null?null:animator.runtimeAnimatorController as UnityEditor.Animations.AnimatorController;
+        if(controller==null) { errors.Add("Controller de animação do Guardião de Sal ausente."); return; }
+        if(!controller.parameters.Any(parameter=>parameter.name=="Attack" && parameter.type==UnityEngine.AnimatorControllerParameterType.Trigger)) errors.Add("Controller do Guardião de Sal sem gatilho Attack.");
+        var states=controller.layers.SelectMany(layer=>layer.stateMachine.states).Select(item=>item.state).ToArray();
+        if(!states.Any(state=>state.name=="Idle" && state.motion!=null)) errors.Add("Animação Idle do Guardião de Sal ausente.");
+        if(!states.Any(state=>state.name=="Attack" && state.motion!=null)) errors.Add("Animação Attack do Guardião de Sal ausente.");
     }
 
     private static void ValidateCampaignRegions(List<string> errors)
@@ -3224,6 +3244,23 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         CampaignRegionRecord region=CurrentBattleRegion();
         bool boss=id==1 && campaignWave>=3;
+        if(id==0 && region!=null && region.key=="vigilia")
+        {
+            if(salineGuardianPrefab==null) salineGuardianPrefab=Resources.Load<GameObject>("Characters/Models/SalineGuardianRigged");
+            if(salineGuardianPrefab!=null)
+            {
+                GameObject instance=Instantiate(salineGuardianPrefab,arenaWorld.transform,false);
+                Transform riggedRoot=instance.transform;
+                riggedRoot.name="Enemy 3D rigged - Guardião de Sal";
+                riggedRoot.localPosition=position;
+                riggedRoot.localRotation=Quaternion.identity;
+                riggedRoot.localScale=Vector3.one*1.60f;
+                Animator animator=riggedRoot.GetComponentInChildren<Animator>(true);
+                if(animator!=null) animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
+                return new VisualActor{root=riggedRoot,home=position,baseScale=riggedRoot.localScale,baseRotation=riggedRoot.rotation,phase=id*1.6f,id=id,enemy=true,billboard=false};
+            }
+            Debug.LogWarning("Prefab 3D rigado do Guardião de Sal ausente; usando arte 2.5D de reserva.");
+        }
         string artPath=region==null?string.Empty:id==0?region.enemy0ArtResource:region.enemy1ArtResource;
         Texture2D fullBody=Resources.Load<Texture2D>(artPath);
         float illustratedScale=region==null?1f:id==0?region.enemy0Scale:boss?region.enemyBossScale:region.enemy1Scale;
@@ -3570,6 +3607,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(actor==null || actor.root==null) return;
         Animator animator=actor.root.GetComponentInChildren<Animator>(true);
         if(animator!=null && animator.runtimeAnimatorController!=null) animator.SetTrigger("Cast");
+    }
+
+    private void PlayEnemyAttackAnimation(int enemyId)
+    {
+        if(enemyId!=0 || CurrentBattleRegion()==null || CurrentBattleRegion().key!="vigilia") return;
+        VisualActor actor=actors.FirstOrDefault(item=>item.id==enemyId && item.enemy);
+        if(actor==null || actor.root==null) return;
+        Animator animator=actor.root.GetComponentInChildren<Animator>(true);
+        if(animator!=null && animator.runtimeAnimatorController!=null) animator.SetTrigger("Attack");
     }
 
     private void ToggleAutoBattle()
@@ -4253,6 +4299,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         SyncWardVisual(target);
         PlaySfx("combat-shell-impact-v01");
         notice=absorbed>0?Roster[target].name+" é protegido pela barreira de "+protector+" ("+absorbed+" absorvido).":Roster[target].name+" sofre "+damage+" de dano.";
+        PlayEnemyAttackAnimation(enemyIndex);
         StartCoroutine(LungeActor(enemyIndex,true));
         if(enemyDragTurns[enemyIndex]>0) enemyDragTurns[enemyIndex]--;
         if(enemyFractureTurns[enemyIndex]>0) enemyFractureTurns[enemyIndex]--;
@@ -4266,6 +4313,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         enemy0SkillCooldown=3;
         Color tint=BossChargeColor(region);
+        PlayEnemyAttackAnimation(0);
         StartCoroutine(LungeActor(0,true));
         PlaySfx("skill-current-burst-v01");
 
