@@ -9,10 +9,15 @@ public static class NacarRegionalArenaPreview
 {
     public static void RenderFromCommandLine()
     {
-        EditorApplication.delayCall += Render;
+        EditorApplication.delayCall += () => Render(true);
     }
 
-    private static void Render()
+    public static void RenderForPipeline()
+    {
+        Render(false);
+    }
+
+    private static void Render(bool exitAfterRender)
     {
         RenderTexture target=null;
         Texture2D pixels=null;
@@ -29,12 +34,13 @@ public static class NacarRegionalArenaPreview
                 RenderRegion(stages[i],names[i],new[]{0,1,2},target,pixels,outputDirectory);
             RenderRegion(1,"eshira-rigged",new[]{14,0,1},target,pixels,outputDirectory);
             Debug.Log("Regional 3D arena previews written to "+outputDirectory);
-            EditorApplication.Exit(0);
+            if(exitAfterRender) EditorApplication.Exit(0);
         }
         catch(Exception exception)
         {
             Debug.LogException(exception);
-            EditorApplication.Exit(1);
+            if(exitAfterRender) EditorApplication.Exit(1);
+            else throw;
         }
         finally
         {

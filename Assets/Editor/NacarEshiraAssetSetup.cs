@@ -7,6 +7,14 @@ public static class NacarEshiraAssetSetup
 {
     private const string FbxPath="Assets/Resources/Characters/Models/eshira-rigged-v01.fbx";
 
+    public static void BuildEshiraPipelineFromCommandLine()
+    {
+        PrepareEshiraCharacterFromCommandLine();
+        NacarRegionalArenaPreview.RenderForPipeline();
+        NacarGameBootstrap.ValidateRosterForProduction();
+        Debug.Log("ESHIRA_PIPELINE_COMPLETE");
+    }
+
     public static void InspectFbxFromCommandLine()
     {
         AssetDatabase.ImportAsset(FbxPath,ImportAssetOptions.ForceUpdate);

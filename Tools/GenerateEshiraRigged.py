@@ -449,6 +449,8 @@ def setup_preview(arm):
 
 def main():
     reset_scene()
+    # Iteration should replace the source asset, not leave Blender .blend1 backups in Assets.
+    bpy.context.preferences.filepaths.save_version = 0
     arm=build_character()
     setup_preview(arm)
     blend_path=os.path.join(SOURCE_DIR,"eshira-rigged-source-v01.blend")
