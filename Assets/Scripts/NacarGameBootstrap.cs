@@ -18,7 +18,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         "strike", "barrier", "heal-single", "heal-team", "sweep", "double-strike", "drag-strike", "recoil-strike", "fracture-strike", "mark-strike", "heavy-strike"
     };
-    private static readonly HashSet<string> ValidRarities = new HashSet<string>(StringComparer.Ordinal) { "Vela", "Cardume", "Maré", "Aurora" };
     private static readonly HashSet<string> ValidAffinities = new HashSet<string>(StringComparer.Ordinal) { "Bruma", "Nácar", "Aurora", "Vento" };
 #endif
 
@@ -52,6 +51,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private sealed class HeroCatalog
     {
         public HeroRecord[] heroes;
+        public RarityRecord[] rarities;
+    }
+
+    [Serializable]
+    private sealed class RarityRecord
+    {
+        public string name;
+        public float chance;
+        public bool guaranteeEligible;
     }
 
     [Serializable]
@@ -103,6 +111,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     }
 
     private static Hero[] roster;
+    private static RarityRecord[] rarityRates;
+    private static string GuaranteeRarityLabel
+    {
+        get { return rarityRates==null?string.Empty:string.Join("+",rarityRates.Where(rate=>rate!=null && rate.guaranteeEligible).Select(rate=>rate.name)); }
+    }
     private static Hero[] Roster
     {
         get
@@ -127,6 +140,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             Debug.LogError("Catálogo de navegantes inválido: campo 'heroes' ausente ou JSON malformado.");
             return new Hero[0];
         }
+
+        rarityRates = catalog.rarities ?? new RarityRecord[0];
 
         var heroes = new List<Hero>(catalog.heroes.Length);
         foreach (HeroRecord record in catalog.heroes)
@@ -170,7 +185,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if (string.IsNullOrEmpty(normalizedSkill)) errors.Add(hero.name + ": habilidade ausente.");
             else if (!seenSkills.Add(normalizedSkill)) errors.Add("Nome de habilidade duplicado: " + hero.skill + ".");
             if (string.IsNullOrWhiteSpace(hero.title)) errors.Add(hero.name + ": título ausente.");
-            if (string.IsNullOrWhiteSpace(hero.rarity) || !ValidRarities.Contains(hero.rarity)) errors.Add(hero.name + ": raridade ausente ou fora do catálogo.");
+            if (string.IsNullOrWhiteSpace(hero.rarity) || !rarityRates.Any(rate=>rate!=null && rate.name==hero.rarity)) errors.Add(hero.name + ": raridade ausente ou fora do catálogo.");
             else presentRarities.Add(hero.rarity);
             if (string.IsNullOrWhiteSpace(hero.faction)) errors.Add(hero.name + ": facção ausente.");
             if (string.IsNullOrWhiteSpace(hero.affinity) || !ValidAffinities.Contains(hero.affinity)) errors.Add(hero.name + ": afinidade ausente ou fora do catálogo.");
@@ -190,8 +205,20 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             else if (!seenBattleArt.Add(hero.battleArtResource)) errors.Add("Arte de combate reutilizada por mais de um navegante: " + hero.battleArtResource + ".");
         }
 
-        foreach(string rarity in new[]{"Vela","Cardume","Maré","Aurora"})
-            if(GetRarityChance(rarity)>0f && !presentRarities.Contains(rarity)) errors.Add("A raridade " + rarity + " tem chance publicada, mas nenhum navegante cadastrado.");
+        if(rarityRates.Length==0) errors.Add("O catálogo de chances de raridade está ausente.");
+        if(Mathf.Abs(rarityRates.Where(rate=>rate!=null).Sum(rate=>rate.chance)-1f)>.0001f) errors.Add("As chances das raridades devem somar 100%.");
+        if(!rarityRates.Any(rate=>rate!=null && rate.guaranteeEligible)) errors.Add("Configure pelo menos uma raridade elegível à garantia.");
+        var seenRarities=new HashSet<string>(StringComparer.Ordinal);
+        foreach(RarityRecord rate in rarityRates)
+        {
+            if(rate==null || string.IsNullOrWhiteSpace(rate.name)) { errors.Add("Há uma configuração de raridade sem nome."); continue; }
+            if(!seenRarities.Add(rate.name)) errors.Add("Raridade configurada mais de uma vez: " + rate.name + ".");
+            if(rate.chance<0f || rate.chance>1f) errors.Add("Chance fora do intervalo 0–1 para " + rate.name + ".");
+            if(rate.guaranteeEligible && rate.chance<=0f) errors.Add("Raridade elegível à garantia precisa ter chance maior que zero: " + rate.name + ".");
+            if(rate.chance>0f && !presentRarities.Contains(rate.name)) errors.Add("A raridade " + rate.name + " tem chance publicada, mas nenhum navegante cadastrado.");
+        }
+        foreach(RarityRecord rarity in rarityRates)
+            if(rarity!=null && rarity.guaranteeEligible && !presentRarities.Contains(rarity.name)) errors.Add("A raridade garantida " + rarity.name + " não tem navegantes cadastrados.");
 
         if (errors.Count > 0)
         {
@@ -1900,7 +1927,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(heading.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(72,-132),new Vector2(-72,-90));
         var sub=MakeText(left.transform,"Summon description",16,muted,TextAnchor.UpperLeft,FontStyle.Normal); sub.text="A bússola de nácar encontra navegantes perdidos nas correntes do céu.";
         Position(sub.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(72,-188),new Vector2(-72,-138));
-        var odds=MakeText(left.transform,"Summon odds",15,ink,TextAnchor.UpperLeft,FontStyle.Normal); odds.text="CHANCES DE PERSONAGEM\n56%  ·  Vela     30%  ·  Cardume\n12%  ·  Maré      2%  ·  Aurora\n\nA cada 10 chamadas: Maré+ garantida.\nInéditos priorizados na raridade sorteada.\n\nCAIXA DE RELÍQUIAS\nMesmas chances. Lente, Casco ou Selo;\nbônus para quem equipa.";
+        var odds=MakeText(left.transform,"Summon odds",15,ink,TextAnchor.UpperLeft,FontStyle.Normal);
+        var chanceLines=rarityRates.Select((rate,index)=>new {rate,index}).GroupBy(item=>item.index/2).Select(row=>string.Join("     ",row.Select(item=>item.rate.chance.ToString("0.##%",CultureInfo.GetCultureInfo("pt-BR"))+"  ·  "+item.rate.name)));
+        string guaranteeRarities=GuaranteeRarityLabel;
+        odds.text="CHANCES DE PERSONAGEM\n"+string.Join("\n",chanceLines)+"\n\nA cada 10 chamadas: "+(string.IsNullOrEmpty(guaranteeRarities)?"sem garantia de raridade alta":guaranteeRarities+" garantida")+".\nInéditos priorizados na raridade sorteada.\n\nCAIXA DE RELÍQUIAS\nMesmas chances. Lente, Casco ou Selo;\nbônus para quem equipa.";
         Position(odds.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(22,-364),new Vector2(-20,-174));
         var summon=MakeButton(left.transform,"CONVOCAR   ·   200 CONCHAS",new Color(.68f,.43f,.24f),Color.white,17,OpenCrewPack);
         Position(summon.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(72,16),new Vector2(-72,76));
@@ -1908,12 +1938,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(itemPack.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(22,86),new Vector2(-22,138));
         var bundle=MakeButton(content,"10 ROTAS   ·   1.800 CONCHAS   /   −10%",new Color(.63f,.39f,.24f),Color.white,16,OpenCrewBundle);
         Position(bundle.GetComponent<RectTransform>(),new Vector2(.52f,.30f),new Vector2(.95f,.37f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
-        var pearlPack=MakeButton(content,"GARANTIR MARÉ+   ·   60 PÉROLAS",new Color(.34f,.25f,.44f),Color.white,14,OpenPearlRoute);
+        var pearlPack=MakeButton(content,"GARANTIR "+GuaranteeRarityLabel+"   ·   60 PÉROLAS",new Color(.34f,.25f,.44f),Color.white,14,OpenPearlRoute);
         Position(pearlPack.GetComponent<RectTransform>(),new Vector2(.52f,.22f),new Vector2(.95f,.29f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         RenderAltar();
         int callsUntilGuarantee=10-(summons%10);
         var small=MakeText(content,"Summon guarantee counter",12,gold,TextAnchor.MiddleRight,FontStyle.Bold);
-        small.text="PRÓXIMA GARANTIA MARÉ+ EM "+callsUntilGuarantee+" "+(callsUntilGuarantee==1?"CHAMADA":"CHAMADAS")+"   ·   CONTADOR "+(summons%10)+" / 10";
+        small.text="PRÓXIMA GARANTIA "+GuaranteeRarityLabel+" EM "+callsUntilGuarantee+" "+(callsUntilGuarantee==1?"CHAMADA":"CHAMADAS")+"   ·   CONTADOR "+(summons%10)+" / 10";
         Position(small.rectTransform,new Vector2(.48f,.17f),new Vector2(.95f,.21f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
         var purchaseNote=MakeText(content,"Purchase note",10,muted,TextAnchor.MiddleRight,FontStyle.Normal); purchaseNote.text="Protótipo: compras reais desativadas; moedas vêm de batalhas.";
         Position(purchaseNote.rectTransform,new Vector2(.48f,.13f),new Vector2(.95f,.17f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
@@ -2042,9 +2072,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(pearls<cost){notice="A rota garantida requer 60 Pérolas de Maré.";RenderPage();return;}
         revealBatchIds.Clear(); revealBatchDuplicates.Clear();
         PlaySfx("ui-recruit-reveal-v01");
-        int[] rareRoutes={4,11,5};
-        int[] undiscovered=rareRoutes.Where(id=>!owned.Contains(id)).ToArray();
-        int id=undiscovered.Length>0?undiscovered[UnityEngine.Random.Range(0,undiscovered.Length)]:rareRoutes[UnityEngine.Random.Range(0,rareRoutes.Length)];
+        int id=PickGuaranteedHighHero();
         pearls-=cost;
         bool duplicate=owned.Contains(id);
         if(!duplicate) owned.Add(id);
@@ -2188,7 +2216,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int callsUntilGuarantee=10-(summons%10);
         guarantee.text=revealFromPearlExchange
             ?"TROCA DE 60 PÉROLAS   /   FORA DA GARANTIA POR CHAMADAS"
-            :"PRÓXIMA GARANTIA DE MARÉ   /   "+callsUntilGuarantee+" CHAMADA"+(callsUntilGuarantee==1?"":"S");
+            :"PRÓXIMA GARANTIA "+GuaranteeRarityLabel+"   /   "+callsUntilGuarantee+" CHAMADA"+(callsUntilGuarantee==1?"":"S");
         Position(guarantee.rectTransform,new Vector2(.52f,.15f),new Vector2(.95f,.20f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var close=MakeButton(card.transform,revealDuplicate?"CONTINUAR":"VER NA TRIPULAÇÃO",new Color(.66f,.42f,.25f),Color.white,16,DismissCrewReveal);
         Position(close.GetComponent<RectTransform>(),new Vector2(.52f,.06f),new Vector2(.95f,.145f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
@@ -2388,24 +2416,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(summons%10==0) return PickGuaranteedHighHero();
         float roll=UnityEngine.Random.value;
         float cumulative=0f;
-        foreach(string rarity in new[]{"Vela","Cardume","Maré","Aurora"})
+        foreach(RarityRecord rarity in rarityRates)
         {
-            cumulative+=GetRarityChance(rarity);
-            if(roll<cumulative) return PickHeroFromRarity(rarity);
+            cumulative+=rarity.chance;
+            if(roll<cumulative) return PickHeroFromRarity(rarity.name);
         }
-        return PickHeroFromRarity("Aurora");
-    }
-
-    private static float GetRarityChance(string rarity)
-    {
-        switch(rarity)
-        {
-            case "Vela": return .56f;
-            case "Cardume": return .30f;
-            case "Maré": return .12f;
-            case "Aurora": return .02f;
-            default: return 0f;
-        }
+        return PickHeroFromRarity(rarityRates[rarityRates.Length-1].name);
     }
 
     private int PickHeroFromRarity(string rarity)
@@ -2423,19 +2439,18 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private int PickGuaranteedHighHero()
     {
-        string[] highRarities={"Maré","Aurora"};
-        string[] available=highRarities.Where(rarity=>Roster.Any(hero=>hero.rarity==rarity)).ToArray();
-        if(available.Length==0) return PickHeroFromRarity("Vela");
+        RarityRecord[] available=rarityRates.Where(rarity=>rarity.guaranteeEligible && Roster.Any(hero=>hero.rarity==rarity.name)).ToArray();
+        if(available.Length==0) return PickHeroFromRarity(rarityRates[0].name);
 
-        // Preserve the 12:2 Maré/Aurora split whenever both tiers exist.
-        float total=available.Sum(GetRarityChance);
+        // Preserve relative configured chances among guarantee-eligible rarities.
+        float total=available.Sum(rarity=>rarity.chance);
         float roll=UnityEngine.Random.value*total;
-        foreach(string rarity in available)
+        foreach(RarityRecord rarity in available)
         {
-            roll-=GetRarityChance(rarity);
-            if(roll<0f) return PickHeroFromRarity(rarity);
+            roll-=rarity.chance;
+            if(roll<0f) return PickHeroFromRarity(rarity.name);
         }
-        return PickHeroFromRarity(available[available.Length-1]);
+        return PickHeroFromRarity(available[available.Length-1].name);
     }
 
     private void OpenRelicPack()

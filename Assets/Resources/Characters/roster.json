@@ -1,4 +1,10 @@
 {
+  "rarities": [
+    { "name": "Vela", "chance": 0.56, "guaranteeEligible": false },
+    { "name": "Cardume", "chance": 0.30, "guaranteeEligible": false },
+    { "name": "Maré", "chance": 0.12, "guaranteeEligible": true },
+    { "name": "Aurora", "chance": 0.02, "guaranteeEligible": true }
+  ],
   "heroes": [
     {
       "id": 0,
