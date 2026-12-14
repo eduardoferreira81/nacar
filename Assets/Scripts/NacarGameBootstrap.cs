@@ -13,6 +13,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private enum Page { Bastion, Crew, Summon, Armory, Expedition, Codex, Journey, Settings }
     private enum Role { Vanguarda, Vigia, Tecela, Guardiao }
     private enum AutomaticTargetPolicy { Brecha, MenorVida, ProximoTurno }
+    private static readonly HashSet<string> ValidSkillProfiles = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "strike", "barrier", "heal-single", "heal-team", "sweep", "double-strike", "drag-strike", "recoil-strike", "fracture-strike", "mark-strike", "heavy-strike"
+    };
 
     private sealed class Hero
     {
@@ -24,15 +28,19 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public string faction;
         public string affinity;
         public Color color;
+        public string portraitResource;
+        public string battleArtResource;
+        public string skillProfile;
+        public int barrierBonus;
         public string skill;
         public string biography;
         public int hp;
         public int attack;
         public int speed;
-        public Hero(int id, string name, string title, string rarity, Role role, string faction, string affinity, Color color, string skill, string biography, int hp, int attack, int speed)
+        public Hero(int id, string name, string title, string rarity, Role role, string faction, string affinity, Color color, string portraitResource, string battleArtResource, string skillProfile, int barrierBonus, string skill, string biography, int hp, int attack, int speed)
         {
             this.id = id; this.name = name; this.title = title; this.rarity = rarity; this.role = role; this.faction = faction; this.affinity = affinity;
-            this.color = color; this.skill = skill; this.biography = biography; this.hp = hp; this.attack = attack; this.speed = speed;
+            this.color = color; this.portraitResource = portraitResource; this.battleArtResource = battleArtResource; this.skillProfile = skillProfile; this.barrierBonus = barrierBonus; this.skill = skill; this.biography = biography; this.hp = hp; this.attack = attack; this.speed = speed;
         }
     }
 
@@ -53,6 +61,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public string faction;
         public string affinity;
         public Color color;
+        public string portraitResource;
+        public string battleArtResource;
+        public string skillProfile;
+        public int barrierBonus;
         public string skill;
         public string biography;
         public int hp;
@@ -121,7 +133,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 Debug.LogError("Função inválida no catálogo de navegantes para " + (record == null ? "entrada vazia" : record.name) + ".");
                 continue;
             }
-            heroes.Add(new Hero(record.id, record.name, record.title, record.rarity, role, record.faction, record.affinity, record.color, record.skill, record.biography, record.hp, record.attack, record.speed));
+            heroes.Add(new Hero(record.id, record.name, record.title, record.rarity, role, record.faction, record.affinity, record.color, record.portraitResource, record.battleArtResource, record.skillProfile, record.barrierBonus, record.skill, record.biography, record.hp, record.attack, record.speed));
         }
         return heroes.ToArray();
     }
@@ -153,6 +165,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if (string.IsNullOrWhiteSpace(hero.skill)) errors.Add(hero.name + ": habilidade ausente.");
             if (string.IsNullOrWhiteSpace(hero.biography)) errors.Add(hero.name + ": biografia ausente.");
             if (hero.hp <= 0 || hero.attack <= 0 || hero.speed <= 0) errors.Add(hero.name + ": atributos devem ser maiores que zero.");
+            if (string.IsNullOrWhiteSpace(hero.skillProfile) || !ValidSkillProfiles.Contains(hero.skillProfile)) errors.Add(hero.name + ": perfil de habilidade inválido.");
+            if (hero.barrierBonus < 0) errors.Add(hero.name + ": bônus de barreira não pode ser negativo.");
+            if (string.IsNullOrWhiteSpace(hero.portraitResource) || Resources.Load<Texture2D>(hero.portraitResource) == null) errors.Add(hero.name + ": retrato ausente ou não encontrado em Resources.");
+            if (string.IsNullOrWhiteSpace(hero.battleArtResource) || Resources.Load<Texture2D>(hero.battleArtResource) == null) errors.Add(hero.name + ": arte de combate ausente ou não encontrada em Resources.");
         }
 
         if (errors.Count > 0)
@@ -1841,9 +1857,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Texture2D texture;
         if(!heroPortraits.TryGetValue(hero.id,out texture))
         {
-            string[] paths={"Portraits/nemi-tide-cartographer-v01","Portraits/orun-shell-guardian-v01","Portraits/tavi-windspear-v01","Portraits/eloa-skyglass-v01","Portraits/veyra-mistweaver-v01","Portraits/kallun-wandering-beacon-v01","Portraits/saelu-wind-scout-v01","Portraits/maela-wake-lancer-v01","Portraits/yori-bellweaver-v01","Portraits/amaru-shellwarden-v01","Portraits/ruun-skyforge-v01","Portraits/iara-glasswatch-v01","Portraits/sovel-wakecutter-v01"};
-            string path=hero.id>=0 && hero.id<paths.Length?paths[hero.id]:null;
-            texture=string.IsNullOrEmpty(path)?null:Resources.Load<Texture2D>(path);
+            texture=string.IsNullOrEmpty(hero.portraitResource)?null:Resources.Load<Texture2D>(hero.portraitResource);
             heroPortraits[hero.id]=texture;
         }
         if(texture==null) return false;
@@ -2690,22 +2704,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         Texture2D art;
         if(heroBattleArt.TryGetValue(id,out art)) return art;
-        string[] paths={
-            "Characters/Battle/nemi-fullbody-v01",
-            "Characters/Battle/orun-fullbody-v01",
-            "Characters/Battle/tavi-fullbody-v01",
-            "Characters/Battle/eloa-fullbody-v01",
-            "Characters/Battle/veyra-fullbody-v01",
-            "Characters/Battle/kallun-fullbody-v01",
-            "Characters/Battle/saelu-fullbody-v01",
-            "Characters/Battle/maela-fullbody-v01",
-            "Characters/Battle/yori-fullbody-v01",
-            "Characters/Battle/amaru-fullbody-v01",
-            "Characters/Battle/ruun-fullbody-v01",
-            "Characters/Battle/iara-fullbody-v01",
-            "Characters/Battle/sovel-fullbody-v01"
-        };
-        string path=id>=0 && id<paths.Length?paths[id]:null;
+        string path=id>=0 && id<Roster.Length?Roster[id].battleArtResource:null;
         art=string.IsNullOrEmpty(path)?null:Resources.Load<Texture2D>(path);
         heroBattleArt[id]=art;
         return art;
@@ -2964,14 +2963,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(special && hero.role==Role.Guardiao)
         {
             PlaySfx("skill-shell-ward-v01");
-            int ward=24+(skillRanks[heroId]-1)*6+(hero.id==9?12:0);
+            int ward=24+(skillRanks[heroId]-1)*6+hero.barrierBonus;
             foreach(int id in crew) if(heroHp[id]>0){wardPoints[id]+=ward;wardSources[id]=heroId;}
             PlayTeamSupportEffect(heroId,new Color(.44f,.76f,.96f),true);
             foreach(int id in crew) if(heroHp[id]>0) SyncWardVisual(id);
             notice=hero.name+" ergue "+hero.skill+"; a equipe recebe "+ward+" de proteção.";
             skillCooldown[heroId]=2;
         }
-        else if(special && hero.id==0)
+        else if(special && hero.skillProfile=="heal-single")
         {
             PlaySfx("skill-nacre-heal-v01");
             PlayTeamSupportEffect(heroId,new Color(.45f,.91f,.86f),false);
@@ -2982,7 +2981,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             notice=hero.name+" entoa "+hero.skill+" e envia uma corrente de cura pela tripulação.";
             skillCooldown[heroId]=2;
         }
-        else if(special && hero.id==8)
+        else if(special && hero.skillProfile=="heal-team")
         {
             PlaySfx("skill-nacre-heal-v01");
             PlayTeamSupportEffect(heroId,new Color(.55f,.94f,.78f),false);
@@ -3007,14 +3006,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int damage=Mathf.Max(8,HeroAttack(heroId)+(skillRanks[heroId]-1)*2);
             Color strikeColor=Color.Lerp(hero.color,new Color(1f,.84f,.52f),special?.42f:.12f);
             StartCoroutine(LungeActor(heroId,false));
-            if(special && hero.id==7)
+            if(special && hero.skillProfile=="sweep")
             {
                 int total=0;
                 for(int i=0;i<enemyHp.Length;i++) if(enemyHp[i]>0){QueueStrikeEffect(heroId,i,strikeColor,true);total+=DealHeroDamage(i,Mathf.RoundToInt(damage*1.25f));}
                 notice=hero.name+" gira "+hero.skill+" e atinge a linha inimiga · "+total+" de dano.";
                 skillCooldown[heroId]=2;
             }
-            else if(special && hero.id==6)
+            else if(special && hero.skillProfile=="double-strike")
             {
                 QueueStrikeEffect(heroId,target,strikeColor,true);
                 int first=DealHeroDamage(target,Mathf.RoundToInt(damage*.82f));
@@ -3024,7 +3023,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 notice=hero.name+" dispara "+hero.skill+" · dois impactos, "+(first+second)+" de dano.";
                 skillCooldown[heroId]=2;
             }
-            else if(special && hero.id==3)
+            else if(special && hero.skillProfile=="drag-strike")
             {
                 QueueStrikeEffect(heroId,target,strikeColor,true);
                 int total=DealHeroDamage(target,Mathf.RoundToInt(damage*1.22f));
@@ -3045,7 +3044,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 else notice=hero.name+" refrata "+hero.skill+" · "+total+" de dano.";
                 skillCooldown[heroId]=2;
             }
-            else if(special && hero.id==12)
+            else if(special && hero.skillProfile=="recoil-strike")
             {
                 PlaySfx("skill-nacre-heal-v01");
                 QueueStrikeEffect(heroId,target,strikeColor,true);
@@ -3065,11 +3064,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             }
             else
             {
-                float multiplier=special?(hero.id==10?2.35f:hero.id==11?1.7f:1.85f):1f;
+                float multiplier=special?(hero.skillProfile=="fracture-strike"?2.35f:hero.skillProfile=="mark-strike"?1.7f:hero.skillProfile=="heavy-strike"?2.15f:1.85f):1f;
                 QueueStrikeEffect(heroId,target,strikeColor,special);
                 int total=DealHeroDamage(target,Mathf.RoundToInt(damage*multiplier));
-                if(special){skillCooldown[heroId]=2; if(hero.id==11 && enemyHp[target]>0) markedEnemy=target;}
-                if(hero.id==10 && special && enemyHp[target]>0)
+                if(special){skillCooldown[heroId]=2; if(hero.skillProfile=="mark-strike" && enemyHp[target]>0) markedEnemy=target;}
+                if(hero.skillProfile=="fracture-strike" && special && enemyHp[target]>0)
                 {
                     enemyFractureTurns[target]=Mathf.Max(enemyFractureTurns[target],2);
                     VisualActor targetActor=actors.FirstOrDefault(x=>x.id==target && x.enemy);
@@ -3081,7 +3080,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     }
                     notice=hero.name+" rompe o casco com "+hero.skill+" · "+total+" de dano; o alvo recebe 25% a mais por 2 ações.";
                 }
-                else if(hero.id==11 && special) notice=hero.name+" revela a brecha com "+hero.skill+" · "+total+" de dano; o próximo golpe contra o alvo será ampliado.";
+                else if(hero.skillProfile=="mark-strike" && special) notice=hero.name+" revela a brecha com "+hero.skill+" · "+total+" de dano; o próximo golpe contra o alvo será ampliado.";
                 else notice=special?hero.name+" ativa "+hero.skill+" · "+total+" de dano!":hero.name+" ataca · "+total+" de dano.";
             }
         }
