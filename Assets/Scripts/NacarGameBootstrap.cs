@@ -16,7 +16,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 #if UNITY_EDITOR
     private static readonly HashSet<string> ValidSkillProfiles = new HashSet<string>(StringComparer.Ordinal)
     {
-        "strike", "barrier", "heal-single", "heal-team", "sweep", "double-strike", "drag-strike", "recoil-strike", "fracture-strike", "mark-strike", "heavy-strike", "resonance-strike"
+        "strike", "barrier", "heal-single", "heal-team", "relay-heal", "sweep", "double-strike", "drag-strike", "recoil-strike", "fracture-strike", "mark-strike", "heavy-strike", "resonance-strike"
     };
     private static readonly HashSet<string> ValidAffinities = new HashSet<string>(StringComparer.Ordinal) { "Bruma", "Nácar", "Aurora", "Vento" };
 #endif
@@ -252,7 +252,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if (string.IsNullOrWhiteSpace(hero.skillProfile) || !ValidSkillProfiles.Contains(hero.skillProfile)) errors.Add(hero.name + ": perfil de habilidade inválido.");
             if (hero.role == Role.Guardiao && hero.skillProfile != "barrier") errors.Add(hero.name + ": Guardião deve usar o perfil de barreira nesta versão.");
             if (hero.skillProfile == "barrier" && hero.role != Role.Guardiao) errors.Add(hero.name + ": perfil de barreira exige a função Guardião.");
-            if (hero.role == Role.Tecela && hero.skillProfile != "heal-single" && hero.skillProfile != "heal-team") errors.Add(hero.name + ": Tecelã deve usar um perfil de cura nesta versão.");
+            if (hero.role == Role.Tecela && hero.skillProfile != "heal-single" && hero.skillProfile != "heal-team" && hero.skillProfile != "relay-heal") errors.Add(hero.name + ": Tecelã deve usar um perfil de cura nesta versão.");
             if ((hero.skillProfile == "heal-single" || hero.skillProfile == "heal-team") && hero.role != Role.Tecela) errors.Add(hero.name + ": perfil de cura exige a função Tecelã.");
             if (hero.barrierBonus < 0) errors.Add(hero.name + ": bônus de barreira não pode ser negativo.");
             if (hero.barrierBonus > 0 && hero.role != Role.Guardiao) errors.Add(hero.name + ": bônus de barreira exige a função Guardião.");
@@ -1294,6 +1294,28 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             coil.transform.localRotation=Quaternion.Euler(0,0,side*25f);
             var core=Primitive(PrimitiveType.Sphere,"Tormentas - conductor core",tormentas.transform,new Vector3(x,3.06f,6.15f),new Vector3(.29f,.43f,.29f),new Color(.57f,.82f,1f),.96f);
             AddWorldGlow(core.GetComponent<Renderer>(),new Color(.31f,.55f,1f));
+        }
+
+        GameObject espiral=NewRegionalArenaSet("espiral");
+        CreateArchMesh("Espiral - observatory shell gate",espiral.transform,new Vector3(0,.12f,8.55f),4.25f,3.65f,.24f,new Color(.75f,.72f,.62f),.86f);
+        var zenith=CreateTorus("Espiral - zenith instrument",espiral.transform,new Vector3(0,3.28f,8.38f),2.28f,.10f,88,new Color(.44f,.91f,.86f),.96f,true);
+        zenith.transform.localRotation=Quaternion.Euler(0,0,-17f);
+        for(int i=0;i<5;i++)
+        {
+            float angle=Mathf.PI*(.16f+i*.17f);
+            float x=Mathf.Cos(angle)*3.58f;
+            float y=.62f+Mathf.Sin(angle)*2.65f;
+            var shell=Primitive(PrimitiveType.Sphere,"Espiral - orbiting shell lens",espiral.transform,new Vector3(x,y,8.15f),new Vector3(.34f,.48f,.23f),i%2==0?new Color(.54f,.92f,.84f):new Color(.91f,.72f,.44f),.94f);
+            shell.transform.localRotation=Quaternion.Euler(0,0,-(angle*Mathf.Rad2Deg+35f));
+            AddWorldGlow(shell.GetComponent<Renderer>(),i%2==0?new Color(.19f,.73f,.68f):new Color(.78f,.49f,.22f));
+        }
+        for(int side=-1;side<=1;side+=2)
+        {
+            float x=side*5.75f;
+            var instrument=CreateTorus("Espiral - lateral measuring ring",espiral.transform,new Vector3(x,2.02f,7.75f),.88f,.075f,48,new Color(.78f,.61f,.38f),.9f,true);
+            instrument.transform.localRotation=Quaternion.Euler(0,0,side*24f);
+            var lens=Primitive(PrimitiveType.Sphere,"Espiral - tide lens",espiral.transform,new Vector3(x,2.02f,7.78f),new Vector3(.21f,.21f,.17f),new Color(.42f,.94f,.89f),.98f);
+            AddWorldGlow(lens.GetComponent<Renderer>(),new Color(.2f,.77f,.7f));
         }
         foreach(GameObject root in regionalArenaDressing.Values) root.SetActive(false);
     }
@@ -3237,6 +3259,29 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             foreach(int id in crew) if(heroHp[id]>0) heroHp[id]=Math.Min(HeroMaxHp(id),heroHp[id]+healed);
             notice=hero.name+" toca "+hero.skill+" e restaura toda a equipe.";
             skillCooldown[heroId]=2;
+        }
+        else if(special && hero.skillProfile=="relay-heal")
+        {
+            PlaySfx("skill-nacre-heal-v01");
+            PlayTeamSupportEffect(heroId,new Color(.43f,.93f,.86f),false);
+            int healed=18+(skillRanks[heroId]-1)*4;
+            int advanced=0;
+            foreach(int allyId in crew.Where(id=>heroHp.ContainsKey(id) && heroHp[id]>0))
+            {
+                heroHp[allyId]=Math.Min(HeroMaxHp(allyId),heroHp[allyId]+healed);
+                if(allyId==heroId) continue;
+                combatTurnMeters[allyId]=Mathf.Min(100f,(combatTurnMeters.ContainsKey(allyId)?combatTurnMeters[allyId]:0f)+24f);
+                VisualActor ally=actors.FirstOrDefault(actor=>actor.id==allyId && !actor.enemy);
+                if(ally!=null && ally.root!=null)
+                {
+                    Vector3 point=ally.root.position+Vector3.up*(ally.billboard?1.02f:.92f);
+                    SpawnGroundRipple(point,new Color(.36f,.91f,.84f),.86f);
+                    SpawnOrbitHalo(point,new Color(.52f,.96f,.88f),.9f);
+                }
+                advanced++;
+            }
+            notice=hero.name+" usa "+hero.skill+" · a tripulação recupera "+healed+" de vida e "+advanced+" aliado(s) avançam 24 pontos no Ritmo.";
+            skillCooldown[heroId]=3;
         }
         else if(hero.role==Role.Tecela && special)
         {

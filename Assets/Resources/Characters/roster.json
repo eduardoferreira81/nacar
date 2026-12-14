@@ -341,6 +341,30 @@
       "battleArtResource": "Characters/Battle/vaelariq-fullbody-v01",
       "skillProfile": "resonance-strike",
       "barrierBonus": 0
+    },
+    {
+      "id": 14,
+      "name": "Eshira",
+      "title": "Oráculo da Espiral",
+      "rarity": "Aurora",
+      "role": "Tecela",
+      "faction": "Círculo da Vigília",
+      "affinity": "Aurora",
+      "color": {
+        "r": 0.35,
+        "g": 0.79,
+        "b": 0.76,
+        "a": 1
+      },
+      "skill": "Pulso de Retorno",
+      "biography": "Reata correntes partidas e devolve à tripulação o compasso que havia perdido.",
+      "hp": 128,
+      "attack": 22,
+      "speed": 33,
+      "portraitResource": "Portraits/eshira-spiral-oracle-v01",
+      "battleArtResource": "Characters/Battle/eshira-fullbody-v01",
+      "skillProfile": "relay-heal",
+      "barrierBonus": 0
     }
   ]
 }

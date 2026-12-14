@@ -74,6 +74,31 @@
       "enemyBossScale": 1.2,
       "enemy0PixelsPerUnit": 360,
       "enemy1PixelsPerUnit": 360
+    },
+    {
+      "key": "espiral",
+      "name": "Observatório Espiral",
+      "shortName": "Observatório Espiral",
+      "backdropResource": "Environments/spiral-observatory-panorama-v01",
+      "enemy0Name": "Sentinela do Observatório",
+      "enemy0Affinity": "Nácar",
+      "enemy0SkillName": "Fratura Orbital",
+      "enemy0SkillType": "pierce",
+      "enemy0SkillDamage": 21,
+      "enemy1Name": "Casco Errante",
+      "enemy1Affinity": "Aurora",
+      "enemy1BossName": "Arauto da Espiral",
+      "enemyBossAffinity": "Vento",
+      "bossAttackName": "Pulso do Zênite",
+      "bossTelegraphText": "a concha ancestral acumula luz no centro do observatório.",
+      "bossDamage": 29,
+      "enemy0ArtResource": "Characters/Battle/spiral-husk-fullbody-v01",
+      "enemy1ArtResource": "Characters/Battle/ion-manta-fullbody-v01",
+      "enemy0Scale": 1.08,
+      "enemy1Scale": 0.97,
+      "enemyBossScale": 1.22,
+      "enemy0PixelsPerUnit": 360,
+      "enemy1PixelsPerUnit": 360
     }
   ]
 }

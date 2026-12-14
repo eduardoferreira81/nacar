@@ -22,8 +22,8 @@ public static class NacarRegionalArenaPreview
             Directory.CreateDirectory(outputDirectory);
             target=new RenderTexture(1440,810,24,RenderTextureFormat.ARGB32);
             pixels=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
-            int[] stages={1,2,3};
-            string[] names={"vigilia","agulhas","tormentas"};
+            int[] stages={1,2,3,4};
+            string[] names={"vigilia","agulhas","tormentas","espiral"};
             for(int i=0;i<stages.Length;i++)
                 RenderRegion(stages[i],names[i],target,pixels,outputDirectory);
             Debug.Log("Regional 3D arena previews written to "+outputDirectory);
