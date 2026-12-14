@@ -358,6 +358,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private GameObject hubWorld;
     private Transform hubCrewRoot;
     private GameObject arenaWorld;
+    private readonly Dictionary<string,GameObject> regionalArenaDressing=new Dictionary<string,GameObject>(StringComparer.OrdinalIgnoreCase);
     private GameObject summonAltarRoot;
     private Transform summonAltarSpin;
     private Transform summonAltarOrbit;
@@ -1238,6 +1239,70 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             float x=-9f+i*3f;
             var cloud=Primitive(PrimitiveType.Sphere,"Distant cloud bank",arenaWorld.transform,new Vector3(x,-1.1f,9.4f+(i%2)*.8f),new Vector3(4.3f,1.3f,2.3f),new Color(.69f,.79f,.77f),.05f);
         }
+        BuildRegionalArenaDressing();
+    }
+
+    private GameObject NewRegionalArenaSet(string key)
+    {
+        var root=new GameObject("Regional arena dressing - "+key);
+        root.transform.SetParent(arenaWorld.transform,false);
+        regionalArenaDressing[key]=root;
+        return root;
+    }
+
+    private void BuildRegionalArenaDressing()
+    {
+        GameObject vigilia=NewRegionalArenaSet("vigilia");
+        CreateArchMesh("Vigilia - sunrise meridian",vigilia.transform,new Vector3(0,.12f,8.25f),3.25f,3.55f,.19f,new Color(.84f,.68f,.43f),.84f);
+        CreateTorus("Vigilia - inner tide lens",vigilia.transform,new Vector3(0,2.52f,8.08f),1.58f,.085f,72,new Color(.36f,.91f,.82f),.91f,true);
+        for(int side=-1;side<=1;side+=2)
+        {
+            Primitive(PrimitiveType.Cylinder,"Vigilia - meridian footing",vigilia.transform,new Vector3(side*3.36f,.18f,8.05f),new Vector3(.56f,.20f,.56f),new Color(.78f,.60f,.36f),.82f);
+            var pearl=Primitive(PrimitiveType.Sphere,"Vigilia - meridian pearl",vigilia.transform,new Vector3(side*3.36f,2.12f,8.05f),new Vector3(.26f,.34f,.26f),new Color(.58f,.96f,.86f),.92f);
+            AddWorldGlow(pearl.GetComponent<Renderer>(),new Color(.24f,.78f,.68f));
+        }
+
+        GameObject agulhas=NewRegionalArenaSet("agulhas");
+        CreateArchMesh("Agulhas - fractured cloud gate",agulhas.transform,new Vector3(0,.10f,8.45f),3.05f,3.25f,.22f,new Color(.43f,.48f,.65f),.68f);
+        float[] spireHeights={2.5f,3.25f,2.1f,3.05f};
+        for(int i=0;i<spireHeights.Length;i++)
+        {
+            int side=i%2==0?-1:1;
+            float x=side*(5.65f+(i/2)*1.0f), z=4.85f+(i/2)*2.05f, height=spireHeights[i];
+            var spire=RevolvedMeshPart("Agulhas - basalt needle "+(i+1),agulhas.transform,new Vector3(x,0,z),new[]{new Vector3(.08f,.46f,.43f),new Vector3(height*.44f,.33f,.29f),new Vector3(height*.83f,.18f,.16f),new Vector3(height,.015f,.015f)},7,new Color(.25f,.29f,.39f),.30f);
+            spire.transform.localRotation=Quaternion.Euler(0,0,side*(8+i%3*5));
+            var shard=Primitive(PrimitiveType.Sphere,"Agulhas - suspended sea glass",agulhas.transform,new Vector3(x-side*.42f,height*.68f,z-.18f),new Vector3(.15f,.36f,.14f),new Color(.44f,.78f,.93f),.92f);
+            shard.transform.localRotation=Quaternion.Euler(0,0,side*22f);
+            AddWorldGlow(shard.GetComponent<Renderer>(),new Color(.20f,.53f,.82f));
+        }
+        for(int side=-1;side<=1;side+=2)
+        {
+            var floater=Primitive(PrimitiveType.Sphere,"Agulhas - drifting rock",agulhas.transform,new Vector3(side*4.55f,2.45f,7.35f),new Vector3(1.10f,.48f,.72f),new Color(.31f,.35f,.44f),.18f);
+            floater.transform.localRotation=Quaternion.Euler(0,0,side*12f);
+        }
+
+        GameObject tormentas=NewRegionalArenaSet("tormentas");
+        CreateArchMesh("Tormentas - broken storm crown",tormentas.transform,new Vector3(0,.16f,8.55f),4.0f,3.75f,.25f,new Color(.48f,.54f,.77f),.82f);
+        var stormRing=CreateTorus("Tormentas - ion halo",tormentas.transform,new Vector3(0,3.18f,8.22f),2.78f,.11f,88,new Color(.48f,.79f,1f),.94f,true);
+        stormRing.transform.localRotation=Quaternion.Euler(0,0,18f);
+        for(int side=-1;side<=1;side+=2)
+        {
+            float x=side*5.65f;
+            Primitive(PrimitiveType.Cylinder,"Tormentas - conductor base",tormentas.transform,new Vector3(x,.22f,6.15f),new Vector3(.78f,.24f,.78f),new Color(.41f,.46f,.64f),.82f);
+            Primitive(PrimitiveType.Cylinder,"Tormentas - conductor spindle",tormentas.transform,new Vector3(x,1.62f,6.15f),new Vector3(.27f,1.42f,.27f),new Color(.58f,.63f,.79f),.76f);
+            var coil=CreateTorus("Tormentas - ion coil",tormentas.transform,new Vector3(x,2.45f,6.15f),.56f,.075f,48,new Color(.55f,.79f,1f),.95f,true);
+            coil.transform.localRotation=Quaternion.Euler(0,0,side*25f);
+            var core=Primitive(PrimitiveType.Sphere,"Tormentas - conductor core",tormentas.transform,new Vector3(x,3.06f,6.15f),new Vector3(.29f,.43f,.29f),new Color(.57f,.82f,1f),.96f);
+            AddWorldGlow(core.GetComponent<Renderer>(),new Color(.31f,.55f,1f));
+        }
+        foreach(GameObject root in regionalArenaDressing.Values) root.SetActive(false);
+    }
+
+    private void RefreshRegionalArenaDressing(bool battleVisible)
+    {
+        CampaignRegionRecord region=CurrentBattleRegion();
+        foreach(var pair in regionalArenaDressing)
+            pair.Value.SetActive(battleVisible && page!=Page.Summon && region!=null && string.Equals(pair.Key,region.key,StringComparison.OrdinalIgnoreCase));
     }
 
     private GameObject CreateArchMesh(string label,Transform parent,Vector3 position,float halfWidth,float height,float tube,Color color,float gloss)
@@ -1358,6 +1423,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         if (hubBackdrop != null) hubBackdrop.SetActive(!battle && harborVisible);
         RefreshBattleBackdrop();
+        RefreshRegionalArenaDressing(battle);
         if (arenaBackdrop != null) arenaBackdrop.SetActive(battle);
         foreach (var actor in actors) if (actor.root != null) actor.root.gameObject.SetActive(battle && page!=Page.Summon);
         if (gameCamera != null)
@@ -2931,7 +2997,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         shadow.transform.localRotation=Quaternion.Euler(-90f,0,0);
         shadow.transform.localScale=new Vector3(1.55f,.76f,1f);
         var collider=shadow.GetComponent<Collider>();
-        if(collider!=null) Destroy(collider);
+        if(collider!=null)
+        {
+            if(Application.isPlaying) Destroy(collider);
+            else DestroyImmediate(collider);
+        }
         var material=new Material(spriteBase);
         material.mainTexture=IllustratedShadowTexture();
         material.color=enemy?new Color(.13f,.052f,.038f,.42f):new Color(.018f,.06f,.068f,.39f);
