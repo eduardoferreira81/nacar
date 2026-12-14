@@ -151,6 +151,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var seenSkills = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var seenPortraits = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var seenBattleArt = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var presentRarities = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < Roster.Length; i++)
         {
             Hero hero = Roster[i];
@@ -170,6 +171,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             else if (!seenSkills.Add(normalizedSkill)) errors.Add("Nome de habilidade duplicado: " + hero.skill + ".");
             if (string.IsNullOrWhiteSpace(hero.title)) errors.Add(hero.name + ": título ausente.");
             if (string.IsNullOrWhiteSpace(hero.rarity) || !ValidRarities.Contains(hero.rarity)) errors.Add(hero.name + ": raridade ausente ou fora do catálogo.");
+            else presentRarities.Add(hero.rarity);
             if (string.IsNullOrWhiteSpace(hero.faction)) errors.Add(hero.name + ": facção ausente.");
             if (string.IsNullOrWhiteSpace(hero.affinity) || !ValidAffinities.Contains(hero.affinity)) errors.Add(hero.name + ": afinidade ausente ou fora do catálogo.");
             if (string.IsNullOrWhiteSpace(hero.biography)) errors.Add(hero.name + ": biografia ausente.");
@@ -187,6 +189,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if (string.IsNullOrWhiteSpace(hero.battleArtResource) || Resources.Load<Texture2D>(hero.battleArtResource) == null) errors.Add(hero.name + ": arte de combate ausente ou não encontrada em Resources.");
             else if (!seenBattleArt.Add(hero.battleArtResource)) errors.Add("Arte de combate reutilizada por mais de um navegante: " + hero.battleArtResource + ".");
         }
+
+        foreach(string rarity in new[]{"Vela","Cardume","Maré","Aurora"})
+            if(GetRarityChance(rarity)>0f && !presentRarities.Contains(rarity)) errors.Add("A raridade " + rarity + " tem chance publicada, mas nenhum navegante cadastrado.");
 
         if (errors.Count > 0)
         {
@@ -2382,35 +2387,55 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         if(summons%10==0) return PickGuaranteedHighHero();
         float roll=UnityEngine.Random.value;
-        if(roll<.56f) return PickHeroFromRarity(new[]{0,1,6,7,10});
-        if(roll<.86f) return PickHeroFromRarity(new[]{2,3,8,9});
-        if(roll<.98f) return PickHeroFromRarity(new[]{4,11});
-        return 5;
+        float cumulative=0f;
+        foreach(string rarity in new[]{"Vela","Cardume","Maré","Aurora"})
+        {
+            cumulative+=GetRarityChance(rarity);
+            if(roll<cumulative) return PickHeroFromRarity(rarity);
+        }
+        return PickHeroFromRarity("Aurora");
     }
 
-    private int PickHeroFromRarity(int[] rarityPool)
+    private static float GetRarityChance(string rarity)
     {
-        int[] undiscovered=rarityPool.Where(id=>!owned.Contains(id)).ToArray();
-        int[] eligible=undiscovered.Length>0?undiscovered:rarityPool;
-        return eligible[UnityEngine.Random.Range(0,eligible.Length)];
+        switch(rarity)
+        {
+            case "Vela": return .56f;
+            case "Cardume": return .30f;
+            case "Maré": return .12f;
+            case "Aurora": return .02f;
+            default: return 0f;
+        }
+    }
+
+    private int PickHeroFromRarity(string rarity)
+    {
+        Hero[] rarityPool=Roster.Where(hero=>hero.rarity==rarity).ToArray();
+        Hero[] undiscovered=rarityPool.Where(hero=>!owned.Contains(hero.id)).ToArray();
+        Hero[] eligible=undiscovered.Length>0?undiscovered:rarityPool;
+        if(eligible.Length==0)
+        {
+            eligible=Roster.Where(hero=>hero!=null).ToArray();
+            Debug.LogWarning("Nenhum navegante cadastrado para raridade " + rarity + "; usando o elenco completo como contingência.");
+        }
+        return eligible[UnityEngine.Random.Range(0,eligible.Length)].id;
     }
 
     private int PickGuaranteedHighHero()
     {
-        int[] tideRoutes={4,11};
-        int[] auroraRoutes={5};
-        int[] newTide=tideRoutes.Where(id=>!owned.Contains(id)).ToArray();
-        int[] newAurora=auroraRoutes.Where(id=>!owned.Contains(id)).ToArray();
+        string[] highRarities={"Maré","Aurora"};
+        string[] available=highRarities.Where(rarity=>Roster.Any(hero=>hero.rarity==rarity)).ToArray();
+        if(available.Length==0) return PickHeroFromRarity("Vela");
 
-        // The guarantee keeps the published high-rarity split (12:2), while
-        // falling back to the other high tier if it still has an unseen hero.
-        bool chooseTide=UnityEngine.Random.value<(12f/14f);
-        int[] chosen=chooseTide?newTide:newAurora;
-        if(chosen.Length==0) chosen=chooseTide?newAurora:newTide;
-        if(chosen.Length>0) return chosen[UnityEngine.Random.Range(0,chosen.Length)];
-
-        int[] duplicatePool=chooseTide?tideRoutes:auroraRoutes;
-        return duplicatePool[UnityEngine.Random.Range(0,duplicatePool.Length)];
+        // Preserve the 12:2 Maré/Aurora split whenever both tiers exist.
+        float total=available.Sum(GetRarityChance);
+        float roll=UnityEngine.Random.value*total;
+        foreach(string rarity in available)
+        {
+            roll-=GetRarityChance(rarity);
+            if(roll<0f) return PickHeroFromRarity(rarity);
+        }
+        return PickHeroFromRarity(available[available.Length-1]);
     }
 
     private void OpenRelicPack()
