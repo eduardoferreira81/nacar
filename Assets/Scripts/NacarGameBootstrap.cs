@@ -1143,62 +1143,58 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void BuildArena()
     {
-        // Build a broad, pale shellstone terrace that reads as a distinct arena,
-        // with a playable center, concentric inlays and a broken arcade behind it.
-        Primitive(PrimitiveType.Cube,"Floating basalt foundation",arenaWorld.transform,new Vector3(0,-.52f,1f),new Vector3(17.5f,.9f,14.5f),new Color(.12f,.20f,.21f),.16f);
-        var arenaFloor=Primitive(PrimitiveType.Cube,"Nacre arena floor",arenaWorld.transform,new Vector3(0,-.035f,1f),new Vector3(16.6f,.12f,13.6f),new Color(.64f,.63f,.57f),.45f);
-        for(int side=-1;side<=1;side+=2)
-        {
-            Primitive(PrimitiveType.Cube,"Gilded outer course",arenaWorld.transform,new Vector3(side*8.18f,.075f,1f),new Vector3(.11f,.10f,13.25f),new Color(.78f,.61f,.39f),.82f);
-            Primitive(PrimitiveType.Cube,"Gilded outer course",arenaWorld.transform,new Vector3(0,.075f,1f+side*6.67f),new Vector3(16.15f,.10f,.11f),new Color(.78f,.61f,.39f),.82f);
-        }
+        // A continuous stone hall replaces the floating battle board and sky card.
+        Primitive(PrimitiveType.Cube,"Hall foundation",arenaWorld.transform,new Vector3(0,-.64f,1f),new Vector3(23.2f,1.25f,33f),new Color(.12f,.17f,.18f),.16f);
+        var arenaFloor=Primitive(PrimitiveType.Cube,"Nacre hall floor",arenaWorld.transform,new Vector3(0,-.035f,1f),new Vector3(22.6f,.12f,32f),new Color(.64f,.66f,.63f),.35f);
 
-        Color[] stones={new Color(.94f,.91f,.84f),new Color(.88f,.93f,.91f),new Color(.98f,.93f,.84f),new Color(.86f,.91f,.90f)};
         Texture2D shellstone=Resources.Load<Texture2D>("Environments/nacre-shellstone-albedo-v01");
-        Material[] pavingMaterials=new Material[stones.Length];
+        Material floorMaterial=null;
         if(shellstone!=null)
         {
-            for(int i=0;i<stones.Length;i++)
-            {
-                pavingMaterials[i]=new Material(Resources.Load<Material>("NacarStandard"));
-                pavingMaterials[i].name="Nacre shellstone paving "+i;
-                pavingMaterials[i].mainTexture=shellstone;
-                pavingMaterials[i].color=stones[i];
-                pavingMaterials[i].SetFloat("_Glossiness",.24f);
-            }
-            var floorMaterial=new Material(pavingMaterials[0]);
+            floorMaterial=new Material(Resources.Load<Material>("NacarStandard"));
             floorMaterial.name="Nacre shellstone arena base";
+            floorMaterial.mainTexture=shellstone;
             floorMaterial.color=new Color(.72f,.72f,.69f);
-            floorMaterial.mainTextureScale=new Vector2(8f,7f);
+            floorMaterial.mainTextureScale=new Vector2(10f,14f);
+            floorMaterial.SetFloat("_Glossiness",.24f);
             arenaFloor.GetComponent<Renderer>().sharedMaterial=floorMaterial;
+            Color[] stoneTints={new Color(.67f,.70f,.69f),new Color(.59f,.63f,.62f),new Color(.72f,.71f,.66f),new Color(.63f,.66f,.65f)};
+            Material[] stoneMaterials=new Material[stoneTints.Length];
+            for(int i=0;i<stoneTints.Length;i++)
+            {
+                stoneMaterials[i]=new Material(floorMaterial);
+                stoneMaterials[i].name="Nacre hall slab "+i;
+                stoneMaterials[i].color=stoneTints[i];
+                stoneMaterials[i].mainTextureScale=Vector2.one;
+            }
+            for(int row=0;row<12;row++)
+            for(int col=0;col<6;col++)
+            {
+                float x=-8.625f+col*3.45f+(row%2)*.18f;
+                float z=-13.25f+row*2.6f;
+                var slab=Primitive(PrimitiveType.Cube,"Cut shellstone hall slab",arenaWorld.transform,new Vector3(x,.027f,z),new Vector3(3.30f,.045f,2.45f),Color.white,.36f);
+                slab.GetComponent<Renderer>().sharedMaterial=stoneMaterials[(row*3+col*5)%stoneMaterials.Length];
+                if((row+col)%4==0) slab.transform.rotation=Quaternion.Euler(0,(row*7+col*11)%5-2,0);
+            }
         }
-        for(int row=0;row<7;row++)
-        for(int col=0;col<8;col++)
+        for(int side=-1;side<=1;side+=2)
         {
-            float x=-7.05f+col*2.02f+(row%2)*.12f;
-            float z=-4.65f+row*1.88f;
-            int stoneIndex=(row*3+col*5)%stones.Length;
-            var tile=Primitive(PrimitiveType.Cube,"Cut stone paving",arenaWorld.transform,new Vector3(x,.10f,z),new Vector3(1.96f,.10f,1.80f),stones[stoneIndex],.48f);
-            if(pavingMaterials[stoneIndex]!=null) tile.GetComponent<Renderer>().sharedMaterial=pavingMaterials[stoneIndex];
-            if((row+col)%4==0) tile.transform.rotation=Quaternion.Euler(0,(row*17+col*9)%7-3,0);
+            Primitive(PrimitiveType.Cube,"Hall side wall",arenaWorld.transform,new Vector3(side*11.15f,4.2f,1f),new Vector3(.65f,8.4f,32f),new Color(.35f,.40f,.40f),.3f);
+            for(int i=0;i<7;i++)
+            {
+                float z=-11f+i*3.8f;
+                Primitive(PrimitiveType.Cube,"Hall wall pier",arenaWorld.transform,new Vector3(side*10.72f,3.15f,z),new Vector3(.75f,6.3f,.92f),new Color(.55f,.56f,.52f),.4f);
+                Primitive(PrimitiveType.Cube,"Hall pier capital",arenaWorld.transform,new Vector3(side*10.72f,6.15f,z),new Vector3(1.12f,.38f,1.18f),new Color(.72f,.62f,.46f),.72f);
+                Primitive(PrimitiveType.Cube,"Hall pier base",arenaWorld.transform,new Vector3(side*10.72f,.38f,z),new Vector3(1.08f,.72f,1.15f),new Color(.63f,.55f,.43f),.68f);
+                var lamp=Primitive(PrimitiveType.Sphere,"Hall sea-glass sconce",arenaWorld.transform,new Vector3(side*10.25f,4.5f,z),new Vector3(.2f,.37f,.2f),new Color(.38f,.88f,.79f),.94f);
+                AddWorldGlow(lamp.GetComponent<Renderer>(),new Color(.18f,.68f,.60f));
+            }
         }
-
-        var daisBase=Primitive(PrimitiveType.Cylinder,"Pearl compass dais",arenaWorld.transform,new Vector3(0,.12f,.6f),new Vector3(5.8f,.22f,5.8f),new Color(.54f,.57f,.54f),.55f);
-        if(pavingMaterials[1]!=null) daisBase.GetComponent<Renderer>().sharedMaterial=pavingMaterials[1];
-        Primitive(PrimitiveType.Cylinder,"Dais gilded step",arenaWorld.transform,new Vector3(0,.245f,.6f),new Vector3(5.38f,.045f,5.38f),new Color(.77f,.61f,.39f),.78f);
-        var daisInset=Primitive(PrimitiveType.Cylinder,"Dais inset",arenaWorld.transform,new Vector3(0,.27f,.6f),new Vector3(5.20f,.035f,5.20f),new Color(.72f,.70f,.61f),.68f);
-        if(pavingMaterials[0]!=null) daisInset.GetComponent<Renderer>().sharedMaterial=pavingMaterials[0];
-        var daisCenter=Primitive(PrimitiveType.Cylinder,"Dais center",arenaWorld.transform,new Vector3(0,.295f,.6f),new Vector3(3.2f,.04f,3.2f),new Color(.43f,.57f,.55f),.76f);
-        if(pavingMaterials[3]!=null) daisCenter.GetComponent<Renderer>().sharedMaterial=pavingMaterials[3];
-        CreateTorus("Outer compass inlay",arenaWorld.transform,new Vector3(0,.11f,1f),6.15f,.075f,96,new Color(.80f,.63f,.39f),.84f,false);
-        CreateTorus("Middle compass inlay",arenaWorld.transform,new Vector3(0,.33f,.6f),2.58f,.038f,80,new Color(.82f,.69f,.45f),.86f,false);
-        CreateTorus("Inner current inlay",arenaWorld.transform,new Vector3(0,.34f,.6f),1.97f,.028f,80,new Color(.35f,.82f,.75f),.82f,false);
-        for(int i=0;i<12;i++)
+        Primitive(PrimitiveType.Cube,"Hall far wall",arenaWorld.transform,new Vector3(0,4.2f,15.0f),new Vector3(22.4f,8.4f,.65f),new Color(.34f,.39f,.39f),.3f);
+        for(int i=-3;i<=3;i++)
         {
-            float a=i*Mathf.PI/6f;
-            float radius=2.25f;
-            var rune=Primitive(PrimitiveType.Cube,"Compass rune",arenaWorld.transform,new Vector3(Mathf.Cos(a)*radius,.34f,.6f+Mathf.Sin(a)*radius),new Vector3(.11f,.028f,.46f),i%3==0?new Color(.34f,.84f,.77f):new Color(.82f,.66f,.42f),.82f);
-            rune.transform.rotation=Quaternion.Euler(0,-i*30f,0);
+            float x=i*3.05f;
+            Primitive(PrimitiveType.Cube,"Far wall pilaster",arenaWorld.transform,new Vector3(x,3.2f,14.5f),new Vector3(.68f,6.4f,1.1f),new Color(.56f,.56f,.51f),.42f);
         }
 
         for(int side=-1;side<=1;side+=2)
@@ -1206,25 +1202,22 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             for(int row=0;row<3;row++)
             {
                 float z=-3.9f+row*3.1f;
-                Primitive(PrimitiveType.Cylinder,"Carved boundary pillar",arenaWorld.transform,new Vector3(side*7.35f,.95f,z),new Vector3(.42f,1.9f,.42f),new Color(.48f,.54f,.52f),.38f);
-                Primitive(PrimitiveType.Cylinder,"Pillar lower brass ring",arenaWorld.transform,new Vector3(side*7.35f,.31f,z),new Vector3(.58f,.09f,.58f),new Color(.77f,.58f,.35f),.78f);
-                Primitive(PrimitiveType.Cylinder,"Pillar cap",arenaWorld.transform,new Vector3(side*7.35f,1.92f,z),new Vector3(.68f,.16f,.68f),new Color(.77f,.62f,.42f),.72f);
-                var lamp=Primitive(PrimitiveType.Sphere,"Sea-glass boundary lamp",arenaWorld.transform,new Vector3(side*7.35f,2.18f,z),new Vector3(.24f,.30f,.24f),new Color(.49f,.93f,.84f),.92f);
+                Primitive(PrimitiveType.Cylinder,"Carved boundary pillar",arenaWorld.transform,new Vector3(side*9.45f,.95f,z),new Vector3(.42f,1.9f,.42f),new Color(.48f,.54f,.52f),.38f);
+                Primitive(PrimitiveType.Cylinder,"Pillar lower brass ring",arenaWorld.transform,new Vector3(side*9.45f,.31f,z),new Vector3(.58f,.09f,.58f),new Color(.77f,.58f,.35f),.78f);
+                Primitive(PrimitiveType.Cylinder,"Pillar cap",arenaWorld.transform,new Vector3(side*9.45f,1.92f,z),new Vector3(.68f,.16f,.68f),new Color(.77f,.62f,.42f),.72f);
+                var lamp=Primitive(PrimitiveType.Sphere,"Sea-glass boundary lamp",arenaWorld.transform,new Vector3(side*9.45f,2.18f,z),new Vector3(.24f,.30f,.24f),new Color(.49f,.93f,.84f),.92f);
                 AddWorldGlow(lamp.GetComponent<Renderer>(),new Color(.24f,.79f,.70f));
             }
-            var post=Primitive(PrimitiveType.Cylinder,"Sail banner mast",arenaWorld.transform,new Vector3(side*6.75f,2.1f,5.1f),new Vector3(.10f,2.15f,.10f),new Color(.67f,.46f,.27f),.65f);
-            post.transform.rotation=Quaternion.Euler(0,0,side*2f);
-            var banner=Primitive(PrimitiveType.Cube,"Tide banner",arenaWorld.transform,new Vector3(side*6.18f,2.45f,5.1f),new Vector3(1.05f,.88f,.07f),side<0?new Color(.11f,.43f,.43f):new Color(.61f,.30f,.23f),.18f);
-            banner.transform.rotation=Quaternion.Euler(0,0,side*8f);
         }
 
         // Pale stone arches and brass keystones frame the enemy side of the arena.
         for(int i=0;i<3;i++)
         {
+            if(i==1) continue;
             float x=-5.35f+i*5.35f;
             float halfWidth=i==1?2.50f:1.85f;
             float height=i==1?3.45f:2.75f;
-            float z=6.85f+(i==1?.25f:0f);
+            float z=10.2f+(i==1?.25f:0f);
             CreateArchMesh("Broken nacre arcade",arenaWorld.transform,new Vector3(x,.08f,z),halfWidth,height,.19f,new Color(.67f,.68f,.61f),.58f);
             Primitive(PrimitiveType.Cylinder,"Arcade foot - left",arenaWorld.transform,new Vector3(x-halfWidth,.75f,z),new Vector3(.46f,1.48f,.48f),new Color(.59f,.62f,.56f),.47f);
             Primitive(PrimitiveType.Cylinder,"Arcade foot - right",arenaWorld.transform,new Vector3(x+halfWidth,.75f,z),new Vector3(.46f,1.48f,.48f),new Color(.59f,.62f,.56f),.47f);
@@ -1234,31 +1227,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             AddWorldGlow(keystone.GetComponent<Renderer>(),new Color(.21f,.73f,.68f));
         }
 
-        // Open side rails, hanging sail pennants and shell-shaped beacon tops.
-        for(int side=-1;side<=1;side+=2)
-        {
-            for(int i=0;i<4;i++)
-            {
-                float z=-4.35f+i*2.75f;
-                Primitive(PrimitiveType.Cylinder,"Terrace baluster",arenaWorld.transform,new Vector3(side*7.9f,.53f,z),new Vector3(.13f,1.05f,.13f),new Color(.68f,.65f,.54f),.72f);
-                Primitive(PrimitiveType.Sphere,"Baluster shell finial",arenaWorld.transform,new Vector3(side*7.9f,1.12f,z),new Vector3(.20f,.20f,.20f),new Color(.43f,.88f,.79f),.9f);
-            }
-            Primitive(PrimitiveType.Cube,"Gilded terrace rail",arenaWorld.transform,new Vector3(side*7.9f,.94f,-.25f),new Vector3(.12f,.12f,9.1f),new Color(.76f,.59f,.38f),.82f);
-            Primitive(PrimitiveType.Cylinder,"Lantern mast footing",arenaWorld.transform,new Vector3(side*6.55f,.24f,5.15f),new Vector3(.95f,.16f,.95f),new Color(.76f,.60f,.39f),.78f);
-            var lantern=Primitive(PrimitiveType.Sphere,"Lantern nacre core",arenaWorld.transform,new Vector3(side*6.55f,2.62f,5.15f),new Vector3(.32f,.42f,.32f),new Color(1f,.72f,.38f),.92f);
-            AddWorldGlow(lantern.GetComponent<Renderer>(),new Color(.90f,.45f,.15f));
-        }
-        for(int i=0;i<9;i++)
-        {
-            float x=-7.4f+i*1.85f;
-            var edge=Primitive(PrimitiveType.Cube,"Aquamarine floor seam",arenaWorld.transform,new Vector3(x,.045f,-5.85f),new Vector3(.035f,.025f,1.6f),new Color(.19f,.59f,.57f),.76f);
-        }
-
-        for(int i=0;i<7;i++)
-        {
-            float x=-9f+i*3f;
-            var cloud=Primitive(PrimitiveType.Sphere,"Distant cloud bank",arenaWorld.transform,new Vector3(x,-1.1f,9.4f+(i%2)*.8f),new Vector3(4.3f,1.3f,2.3f),new Color(.69f,.79f,.77f),.05f);
-        }
         BuildRegionalArenaDressing();
     }
 
@@ -1266,6 +1234,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         var root=new GameObject("Regional arena dressing - "+key);
         root.transform.SetParent(arenaWorld.transform,false);
+        root.transform.localPosition=new Vector3(0f,0f,2f);
         regionalArenaDressing[key]=root;
         return root;
     }
@@ -1466,12 +1435,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if (hubBackdrop != null) hubBackdrop.SetActive(!battle && harborVisible);
         RefreshBattleBackdrop();
         RefreshRegionalArenaDressing(battle);
-        if (arenaBackdrop != null) arenaBackdrop.SetActive(battle);
+        if (arenaBackdrop != null) arenaBackdrop.SetActive(false);
         foreach (var actor in actors) if (actor.root != null) actor.root.gameObject.SetActive(battle && page!=Page.Summon);
         if (gameCamera != null)
         {
             if (battle)
             {
+                gameCamera.backgroundColor=new Color(.10f,.14f,.16f);
                 if(page==Page.Summon)
                 {
                     gameCamera.orthographic=false;
@@ -1482,9 +1452,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 else
                 {
                     gameCamera.orthographic = orthographicCameraPreview;
-                    gameCamera.fieldOfView = 40f;
-                    gameCamera.orthographicSize = 7.7f;
-                    gameCamera.transform.position = new Vector3(6.0f,13.2f,-16.5f);
+                    gameCamera.fieldOfView = 28f;
+                    gameCamera.orthographicSize = 6.5f;
+                    gameCamera.transform.position = new Vector3(6.75f,6.5f,-11.34f);
                     gameCamera.transform.LookAt(new Vector3(0,.65f,1.15f));
                 }
             }
@@ -2898,7 +2868,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 riggedRoot.localPosition=position;
                 riggedRoot.localRotation=Quaternion.identity;
                 riggedRoot.localScale=Vector3.one*1.5f;
-                WorldLabel(riggedRoot,h.name,new Vector3(0,2.48f,0),h.color);
                 Animator animator=riggedRoot.GetComponentInChildren<Animator>(true);
                 if(animator!=null) animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
                 return new VisualActor{root=riggedRoot,home=position,baseScale=riggedRoot.localScale,baseRotation=riggedRoot.rotation,phase=id*.85f,id=id,enemy=false,billboard=false};
@@ -2955,7 +2924,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         for(int side=-1;side<=1;side+=2)
             Primitive(PrimitiveType.Sphere,"Pearl eye",root,new Vector3(side*.115f,2.30f,.373f),new Vector3(.052f,.052f,.026f),new Color(.10f,.28f,.28f),.78f);
         AddHeroWeapon(root,h,metal);
-        WorldLabel(root,h.name,new Vector3(0,3.17f,0),h.color);
         return new VisualActor{root=root,home=position,phase=id*.85f,id=id,enemy=false};
     }
 
@@ -3129,7 +3097,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         weapon.transform.rotation=Quaternion.Euler(0,0,-12);
         var shard=Primitive(PrimitiveType.Capsule,"Saltglass weapon head",root,new Vector3(.94f,2.40f,.02f),new Vector3(.20f,.48f,.20f),new Color(.69f,.82f,.71f),.7f);
         shard.transform.rotation=Quaternion.Euler(0,0,-12);
-        WorldLabel(root,keeper?"Saline Keeper":"Brine Raker",new Vector3(0,3.35f,0),new Color(.91f,.74f,.53f));
         return new VisualActor{root=root,home=position,phase=id*1.6f,id=id,enemy=true};
     }
 

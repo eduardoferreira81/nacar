@@ -9,7 +9,7 @@ public static class NacarRegionalArenaPreview
 {
     public static void RenderFromCommandLine()
     {
-        EditorApplication.delayCall += () => Render(true);
+        Render(true);
     }
 
     public static void RenderForPipeline()
@@ -33,6 +33,10 @@ public static class NacarRegionalArenaPreview
             for(int i=0;i<stages.Length;i++)
                 RenderRegion(stages[i],names[i],new[]{0,1,2},target,pixels,outputDirectory);
             RenderRegion(1,"eshira-rigged",new[]{14,0,1},target,pixels,outputDirectory);
+            RenderRegion(1,"camera-raid-candidate",new[]{14,0,1},target,pixels,outputDirectory,1);
+            RenderRegion(1,"camera-raid-diagonal",new[]{14,0,1},target,pixels,outputDirectory,2);
+            RenderRegion(1,"camera-raid-closer",new[]{14,0,1},target,pixels,outputDirectory,3);
+            RenderRegion(1,"camera-raid-opposite-diagonal",new[]{14,0,1},target,pixels,outputDirectory,4);
             Debug.Log("Regional 3D arena previews written to "+outputDirectory);
             if(exitAfterRender) EditorApplication.Exit(0);
         }
@@ -49,7 +53,7 @@ public static class NacarRegionalArenaPreview
         }
     }
 
-    private static void RenderRegion(int stage,string key,int[] heroIds,RenderTexture target,Texture2D pixels,string outputDirectory)
+    private static void RenderRegion(int stage,string key,int[] heroIds,RenderTexture target,Texture2D pixels,string outputDirectory,int cameraVariant=0)
     {
         GameObject host=null;
         GameObject cameraObject=null;
@@ -91,6 +95,30 @@ public static class NacarRegionalArenaPreview
 
             Invoke(bootstrap,"SetWorldMode",true,false);
             Invoke(bootstrap,"CreateBattleActors");
+            if(cameraVariant==1)
+            {
+                camera.fieldOfView=35f;
+                camera.transform.position=new Vector3(2.5f,8.8f,-18f);
+                camera.transform.LookAt(new Vector3(0f,.7f,1.15f));
+            }
+            else if(cameraVariant==2)
+            {
+                camera.fieldOfView=34f;
+                camera.transform.position=new Vector3(-10f,10f,-17.5f);
+                camera.transform.LookAt(new Vector3(0f,.7f,1.15f));
+            }
+            else if(cameraVariant==3)
+            {
+                camera.fieldOfView=28f;
+                camera.transform.position=new Vector3(-9f,11f,-15.5f);
+                camera.transform.LookAt(new Vector3(0f,.7f,1.15f));
+            }
+            else if(cameraVariant==4)
+            {
+                camera.fieldOfView=28f;
+                camera.transform.position=new Vector3(6.75f,6.5f,-11.34f);
+                camera.transform.LookAt(new Vector3(0f,.7f,1.15f));
+            }
             camera.aspect=16f/9f;
             camera.targetTexture=target;
             camera.Render();

@@ -191,6 +191,101 @@ def ribbon(name, points, width, material, bone):
     return mesh_object(name, verts, faces, material, bone, smooth=False)
 
 
+def curved_tube(name, points, radius, material, bone, radii=None):
+    """A smoothed, rigged ornamental strand or braid made from a Bezier curve."""
+    curve=bpy.data.curves.new(name + " Curve", "CURVE")
+    curve.dimensions="3D"
+    curve.resolution_u=16
+    curve.bevel_depth=radius
+    curve.bevel_resolution=4
+    curve.use_fill_caps=True
+    spline=curve.splines.new("BEZIER")
+    spline.bezier_points.add(len(points)-1)
+    for index, point in enumerate(points):
+        control=spline.bezier_points[index]
+        control.co=point
+        control.handle_left_type="AUTO"
+        control.handle_right_type="AUTO"
+        if radii:
+            control.radius=radii[index]
+    obj=bpy.data.objects.new(name,curve)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(MATS[material])
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active=obj
+    bpy.ops.object.convert(target="MESH")
+    obj=bpy.context.object
+    for polygon in obj.data.polygons:
+        polygon.use_smooth=True
+    obj["deform_bone"]=bone
+    return obj
+
+
+def curved_ribbon(name, points, width, material, bone):
+    """A broad, double-sided cloth strap following a 3D path across the torso."""
+    verts=[]
+    for layer in (0,1):
+        y_offset=.008 if layer==0 else -.008
+        for index, point in enumerate(points):
+            tangent=Vector(points[min(index+1,len(points)-1)])-Vector(points[max(index-1,0)])
+            side=Vector((-tangent.z,0,tangent.x))
+            if side.length<1e-5:
+                side=Vector((1,0,0))
+            side.normalize()
+            point=Vector(point)+Vector((0,y_offset,0))
+            verts.extend((tuple(point-side*width*.5),tuple(point+side*width*.5)))
+    faces=[]
+    count=len(points)
+    for index in range(count-1):
+        a=index*2
+        b=(index+1)*2
+        faces.append((a,a+1,b+1,b))
+        aa=2*count+a
+        bb=2*count+b
+        faces.append((aa,bb,bb+1,aa+1))
+        faces.append((a,b,bb,aa))
+        faces.append((a+1,aa+1,bb+1,b+1))
+    faces.extend(((0,2*count,2*count+1,1),(2*count-2,2*count-1,4*count-1,4*count-2)))
+    return mesh_object(name,verts,faces,material,bone,smooth=True)
+
+
+def flowing_cloth_panel(name, rows, material, bone, columns=8):
+    """A softly curved, closed cloth sheet; rows are (center_x, center_y, z, half_width)."""
+    verts=[]
+    front_count=len(rows)*(columns+1)
+    for layer in (0,1):
+        depth=.018 if layer else 0.0
+        for row_index,(center_x,center_y,z,half_width) in enumerate(rows):
+            for col in range(columns+1):
+                u=-1.0+2.0*col/columns
+                # A shallow convex bow catches the rim light and avoids a paper-flat silhouette.
+                bulge=.035*(1.0-u*u)
+                verts.append((center_x+u*half_width,center_y+bulge-depth,z))
+    faces=[]
+    stride=columns+1
+    for row in range(len(rows)-1):
+        for col in range(columns):
+            a=row*stride+col
+            b=a+stride
+            faces.append((a,a+1,b+1,b))
+            aa=front_count+a
+            bb=front_count+b
+            faces.append((aa,bb,bb+1,aa+1))
+    for col in range(columns):
+        faces.append((col,front_count+col,front_count+col+1,col+1))
+        a=(len(rows)-1)*stride+col
+        faces.append((a,a+1,front_count+a+1,front_count+a))
+    for row in range(len(rows)-1):
+        a=row*stride
+        b=a+stride
+        faces.append((a,b,front_count+b,front_count+a))
+        a=row*stride+columns
+        b=a+stride
+        faces.append((a,front_count+a,front_count+b,b))
+    return mesh_object(name,verts,faces,material,bone)
+
+
 def build_armature():
     data = bpy.data.armatures.new("Eshira Tide Rig")
     arm = bpy.data.objects.new("Eshira_Rig", data)
@@ -292,8 +387,11 @@ def build_character():
     MATS.update({
         "skin": make_material("Skin - warm porcelain", (0.62, 0.35, 0.23), 0.0, 0.38),
         "hair": make_material("Hair - deep tide ink", (0.035, 0.025, 0.065), 0.05, 0.28),
+        "hair_sheen": make_material("Hair - warm umber highlights", (0.20, 0.095, 0.065), 0.02, 0.36),
+        "hair_pearl": make_material("Hair - silver tide strands", (0.67, 0.68, 0.59), 0.20, 0.30),
         "teal": make_material("Mantle - deep sea glass", (0.015, 0.22, 0.23), 0.26, 0.27),
         "teal_light": make_material("Mantle - woven highlights", (0.045, 0.39, 0.37), 0.14, 0.34),
+        "sash": make_material("Sash - deep tide silk", (0.025, 0.15, 0.15), 0.02, 0.66),
         "ivory": make_material("Shell - moonlit nacre", (0.78, 0.78, 0.66), 0.32, 0.22),
         "ivory_light": make_material("Shell - pale facets", (0.94, 0.87, 0.70), 0.24, 0.24),
         "gold": make_material("Bronze - aged meridian brass", (0.72, 0.42, 0.16), 0.16, 0.36),
@@ -316,15 +414,50 @@ def build_character():
     torus("Eshira | waist meridian clasp", (0,.01,1.08), .255, .027, "gold", "pelvis", "horizontal", 40, 8)
     sphere("Eshira | central tide brooch", (0,.205,1.12), (.085,.035,.105), "gold_light", "pelvis", 20, 12)
     sphere("Eshira | brooch pearl", (0,.24,1.125), (.042,.023,.055), "mint", "pelvis", 20, 12)
+    sash_a=[(-.235,.10,1.56),(-.17,.18,1.43),(-.06,.196,1.30),(.08,.18,1.20),(.20,.12,1.11)]
+    sash_b=[(.235,.10,1.56),(.17,.18,1.43),(.06,.196,1.30),(-.08,.18,1.20),(-.20,.12,1.11)]
+    curved_ribbon("Eshira | crossed tide silk sash A",sash_a,.075,"sash","chest")
+    curved_ribbon("Eshira | crossed tide silk sash B",sash_b,.055,"teal_light","chest")
+    for path,index in ((sash_a,0),(sash_b,1)):
+        curved_tube("Eshira | gold sash stitch %d" % index,path,.006,"gold_light","chest",[.25,.65,.7,.65,.25])
+    for side in (-1,1):
+        seam=[(side*.20,.22,.96),(side*.25,.235,.80),(side*.28,.24,.62),(side*.24,.25,.43),(side*.17,.255,.30)]
+        curved_tube("Eshira | robe embroidered hem %s" % side,seam,.010,"gold_light","pelvis",[.2,.8,1,.7,.12])
+    spiral=[]
+    for index in range(49):
+        t=math.tau*1.5*index/48
+        radius=.008+.045*index/48
+        spiral.append((-.105+math.cos(t)*radius,.285,.73+math.sin(t)*radius))
+    curved_tube("Eshira | robe spiral embroidery",spiral,.009,"gold_light","pelvis",[.15+.85*index/48 for index in range(49)])
+    sphere("Eshira | hanging pearl charm",(-.23,.24,.96),(.032,.028,.048),"mint","pelvis",16,10)
 
     # Long tail mantle, modeled as two thick swept shells rather than a flat plane.
     tapered_form("Eshira | left flowing mantle", [(.34,.24,.12,-.08),(.57,.37,.12,-.11),(.90,.34,.09,-.10),(1.23,.28,.08,-.07),(1.55,.24,.08,-.03)], "teal", "spine", 20, math.pi/2)
     ribbon("Eshira | mantle gold seam", [(-.26,-.13,.39),(-.31,-.17,.70),(-.23,-.14,1.02),(-.17,-.12,1.38),(-.12,-.1,1.53)], .022, "gold_light", "spine")
+    flowing_cloth_panel("Eshira | asymmetrical tide mantle",
+                        [(.28,-.11,1.66,.10),(.39,-.12,1.34,.20),(.60,-.11,.88,.32),(.73,-.07,.42,.37)],
+                        "teal_light","chest",10)
+    curved_tube("Eshira | mantle gilded edge",
+                [(.30,-.055,1.62),(.54,-.045,1.23),(.84,-.035,.82),(1.08,-.025,.43)],
+                .012,"gold_light","chest",[.2,.75,1,.1])
+    curved_tube("Eshira | mantle spiral seal",
+                [(.79,-.025,.72),(.84,-.02,.69),(.88,-.016,.74),(.84,-.012,.79),(.78,-.008,.76)],
+                .010,"gold_light","chest",[.2,.8,1,.6,.1])
 
     # Neck, face and distinctive spiral crown.
     segment("Eshira | neck", (0,0,1.64), (0,0,1.84), .075, "skin", "neck", .068, 18)
     sphere("Eshira | face", (0,.015,1.98), (.16,.145,.215), "skin", "head", 32, 20)
     sphere("Eshira | hair cap", (0,-.035,2.085), (.178,.14,.145), "hair", "head", 28, 16)
+    for side in (-1,1):
+        curved_tube("Eshira | flowing hair lock outer %s" % side,
+                    [(side*.105,-.075,2.13),(side*.205,-.095,2.01),(side*.29,-.065,1.82),(side*.34,-.025,1.58),(side*.30,.015,1.36)],
+                    .072,"hair","head",[1.05,1.0,.83,.55,.12])
+        curved_tube("Eshira | flowing hair lock inner %s" % side,
+                    [(side*.115,.065,2.12),(side*.17,.135,2.00),(side*.21,.155,1.83),(side*.27,.12,1.65)],
+                    .042,"hair_sheen","head",[.9,.8,.52,.08])
+        curved_tube("Eshira | hair ribbon highlight %s" % side,
+                    [(side*.135,-.137,2.085),(side*.22,-.151,1.98),(side*.285,-.116,1.80),(side*.327,-.074,1.63)],
+                    .012,"hair_pearl","head",[.5,.8,.55,.08])
     for side in (-1,1):
         sphere("Eshira | cheek curl", (side*.145,-.015,1.96), (.062,.12,.20), "hair", "head", 18, 12)
         sphere("Eshira | eye white", (side*.061,.158,2.005), (.029,.016,.018), "eye", "head", 18, 12)
@@ -343,6 +476,9 @@ def build_character():
     sphere("Eshira | brow diadem", (0,.105,2.145), (.20,.048,.056), "gold", "head", 24, 12)
     torus("Eshira | spiral crown", (0,.10,2.22), .105, .024, "gold_light", "head", "front", 36, 8)
     sphere("Eshira | crown pearl", (0,.125,2.22), (.045,.032,.045), "mint", "head", 16, 10)
+    curved_tube("Eshira | crown braided circlet",
+                [(-.17,.13,2.17),(-.12,.16,2.205),(-.06,.17,2.22),(0,.17,2.225),(.06,.17,2.22),(.12,.16,2.205),(.17,.13,2.17)],
+                .012,"gold_light","head",[.3,.8,1,1,1,.8,.3])
 
     # Arms with layered shell pauldrons, vambraces and articulated hands.
     for side, suffix in ((-1,"L"),(1,"R")):
