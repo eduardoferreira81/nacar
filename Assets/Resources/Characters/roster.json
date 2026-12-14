@@ -317,6 +317,30 @@
       "battleArtResource": "Characters/Battle/sovel-fullbody-v01",
       "skillProfile": "recoil-strike",
       "barrierBonus": 0
+    },
+    {
+      "id": 13,
+      "name": "Vaelariq",
+      "title": "Ressonante das Rotas",
+      "rarity": "Cardume",
+      "role": "Vigia",
+      "faction": "Círculo da Vigília",
+      "affinity": "Bruma",
+      "color": {
+        "r": 0.22,
+        "g": 0.72,
+        "b": 0.67,
+        "a": 1
+      },
+      "skill": "Ritmo de Retorno",
+      "biography": "Guia tripulações perdidas ao reencontrar o pulso esquecido das correntes.",
+      "hp": 122,
+      "attack": 27,
+      "speed": 32,
+      "portraitResource": "Portraits/vaelariq-route-resonant-v01",
+      "battleArtResource": "Characters/Battle/vaelariq-fullbody-v01",
+      "skillProfile": "resonance-strike",
+      "barrierBonus": 0
     }
   ]
 }

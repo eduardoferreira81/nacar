@@ -16,7 +16,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 #if UNITY_EDITOR
     private static readonly HashSet<string> ValidSkillProfiles = new HashSet<string>(StringComparer.Ordinal)
     {
-        "strike", "barrier", "heal-single", "heal-team", "sweep", "double-strike", "drag-strike", "recoil-strike", "fracture-strike", "mark-strike", "heavy-strike"
+        "strike", "barrier", "heal-single", "heal-team", "sweep", "double-strike", "drag-strike", "recoil-strike", "fracture-strike", "mark-strike", "heavy-strike", "resonance-strike"
     };
     private static readonly HashSet<string> ValidAffinities = new HashSet<string>(StringComparer.Ordinal) { "Bruma", "Nácar", "Aurora", "Vento" };
 #endif
@@ -3121,7 +3121,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             }
             else
             {
-                float multiplier=special?(hero.skillProfile=="fracture-strike"?2.35f:hero.skillProfile=="mark-strike"?1.7f:hero.skillProfile=="heavy-strike"?2.15f:1.85f):1f;
+                float multiplier=special?(hero.skillProfile=="fracture-strike"?2.35f:hero.skillProfile=="mark-strike"?1.7f:hero.skillProfile=="heavy-strike"?2.15f:hero.skillProfile=="resonance-strike"?1.75f:1.85f):1f;
                 QueueStrikeEffect(heroId,target,strikeColor,special);
                 int total=DealHeroDamage(target,Mathf.RoundToInt(damage*multiplier));
                 if(special){skillCooldown[heroId]=2; if(hero.skillProfile=="mark-strike" && enemyHp[target]>0) markedEnemy=target;}
@@ -3138,6 +3138,23 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     notice=hero.name+" rompe o casco com "+hero.skill+" · "+total+" de dano; o alvo recebe 25% a mais por 2 ações.";
                 }
                 else if(hero.skillProfile=="mark-strike" && special) notice=hero.name+" revela a brecha com "+hero.skill+" · "+total+" de dano; o próximo golpe contra o alvo será ampliado.";
+                else if(hero.skillProfile=="resonance-strike" && special)
+                {
+                    int advanced=0;
+                    foreach(int allyId in crew.Where(id=>id!=heroId && heroHp.ContainsKey(id) && heroHp[id]>0))
+                    {
+                        combatTurnMeters[allyId]=Mathf.Min(100f,(combatTurnMeters.ContainsKey(allyId)?combatTurnMeters[allyId]:0f)+18f);
+                        VisualActor ally=actors.FirstOrDefault(actor=>actor.id==allyId && !actor.enemy);
+                        if(ally!=null && ally.root!=null)
+                        {
+                            Vector3 point=ally.root.position+Vector3.up*(ally.billboard?1.02f:.92f);
+                            SpawnGroundRipple(point,new Color(.34f,.91f,.83f),.82f);
+                            SpawnOrbitHalo(point,new Color(.44f,.96f,.86f),.88f);
+                        }
+                        advanced++;
+                    }
+                    notice=hero.name+" devolve o pulso com "+hero.skill+" · "+total+" de dano; "+advanced+" aliado(s) avançam 18 pontos no Ritmo.";
+                }
                 else notice=special?hero.name+" ativa "+hero.skill+" · "+total+" de dano!":hero.name+" ataca · "+total+" de dano.";
             }
         }
