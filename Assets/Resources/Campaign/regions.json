@@ -1,0 +1,52 @@
+{
+  "regions": [
+    {
+      "key": "vigilia",
+      "name": "Terraços da Vigília",
+      "shortName": "Terraços da Vigília",
+      "backdropResource": "Environments/battle-sky-vigil-v01",
+      "enemy0Name": "Guardião de Sal",
+      "enemy1Name": "Rastreador de Sal",
+      "enemy1BossName": "Arauto da Vigília",
+      "enemy0ArtResource": "Characters/Battle/saline-keeper-fullbody-v02",
+      "enemy1ArtResource": "Characters/Battle/brine-raker-fullbody-v02",
+      "enemy0Scale": 1.14,
+      "enemy1Scale": 0.95,
+      "enemyBossScale": 1.24,
+      "enemy0PixelsPerUnit": 320,
+      "enemy1PixelsPerUnit": 320
+    },
+    {
+      "key": "agulhas",
+      "name": "Arquipélago das Agulhas",
+      "shortName": "Ilhas das Agulhas",
+      "backdropResource": "Environments/needles-archipelago-v01",
+      "enemy0Name": "Sentinela de Bruma",
+      "enemy1Name": "Manta das Agulhas",
+      "enemy1BossName": "Arauto das Agulhas",
+      "enemy0ArtResource": "Characters/Battle/needle-sentinel-fullbody-v01",
+      "enemy1ArtResource": "Characters/Battle/needle-manta-fullbody-v01",
+      "enemy0Scale": 1.0,
+      "enemy1Scale": 0.92,
+      "enemyBossScale": 1.14,
+      "enemy0PixelsPerUnit": 400,
+      "enemy1PixelsPerUnit": 400
+    },
+    {
+      "key": "tormentas",
+      "name": "Coroa das Tormentas",
+      "shortName": "Coroa das Tormentas",
+      "backdropResource": "Environments/storm-crown-panorama-v01",
+      "enemy0Name": "Condutor Tempestário",
+      "enemy1Name": "Manta de Íon",
+      "enemy1BossName": "Arauto da Coroa",
+      "enemy0ArtResource": "Characters/Battle/storm-conductor-fullbody-v01",
+      "enemy1ArtResource": "Characters/Battle/ion-manta-fullbody-v01",
+      "enemy0Scale": 1.04,
+      "enemy1Scale": 0.97,
+      "enemyBossScale": 1.2,
+      "enemy0PixelsPerUnit": 360,
+      "enemy1PixelsPerUnit": 360
+    }
+  ]
+}

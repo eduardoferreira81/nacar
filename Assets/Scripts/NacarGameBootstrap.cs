@@ -63,6 +63,31 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     }
 
     [Serializable]
+    private sealed class CampaignRegionCatalog
+    {
+        public CampaignRegionRecord[] regions;
+    }
+
+    [Serializable]
+    private sealed class CampaignRegionRecord
+    {
+        public string key;
+        public string name;
+        public string shortName;
+        public string backdropResource;
+        public string enemy0Name;
+        public string enemy1Name;
+        public string enemy1BossName;
+        public string enemy0ArtResource;
+        public string enemy1ArtResource;
+        public float enemy0Scale;
+        public float enemy1Scale;
+        public float enemyBossScale;
+        public int enemy0PixelsPerUnit;
+        public int enemy1PixelsPerUnit;
+    }
+
+    [Serializable]
     private sealed class HeroRecord
     {
         public int id;
@@ -112,6 +137,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private static Hero[] roster;
     private static RarityRecord[] rarityRates;
+    private static CampaignRegionRecord[] campaignRegions;
     private static string GuaranteeRarityLabel
     {
         get { return rarityRates==null?string.Empty:string.Join("+",rarityRates.Where(rate=>rate!=null && rate.guaranteeEligible).Select(rate=>rate.name)); }
@@ -123,6 +149,29 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if (roster == null) roster = LoadRoster();
             return roster;
         }
+    }
+
+    private static CampaignRegionRecord[] CampaignRegions
+    {
+        get
+        {
+            if(campaignRegions==null)
+            {
+                TextAsset source=Resources.Load<TextAsset>("Campaign/regions");
+                CampaignRegionCatalog catalog=source==null?null:UnityEngine.JsonUtility.FromJson<CampaignRegionCatalog>(source.text);
+                campaignRegions=catalog==null || catalog.regions==null?new CampaignRegionRecord[0]:catalog.regions;
+                if(source==null) Debug.LogError("Catálogo de regiões ausente: Assets/Resources/Campaign/regions.json");
+            }
+            return campaignRegions;
+        }
+    }
+
+    private CampaignRegionRecord CurrentBattleRegion()
+    {
+        CampaignRegionRecord[] regions=CampaignRegions;
+        if(regions.Length==0) return null;
+        int index=BattleRegionIndex();
+        return regions[index];
     }
 
     private static Hero[] LoadRoster()
@@ -219,6 +268,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         foreach(RarityRecord rarity in rarityRates)
             if(rarity!=null && rarity.guaranteeEligible && !presentRarities.Contains(rarity.name)) errors.Add("A raridade garantida " + rarity.name + " não tem navegantes cadastrados.");
+        ValidateCampaignRegions(errors);
 
         if (errors.Count > 0)
         {
@@ -226,7 +276,27 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             return;
         }
 
-        Debug.Log("Elenco validado: " + Roster.Length + " navegantes, IDs contínuos, nomes únicos e fichas obrigatórias preenchidas.");
+        Debug.Log("Conteúdo validado: " + Roster.Length + " navegantes e " + CampaignRegions.Length + " regiões de campanha com cenários e inimigos encontrados.");
+    }
+
+    private static void ValidateCampaignRegions(List<string> errors)
+    {
+        var keys=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        CampaignRegionRecord[] regions=CampaignRegions;
+        if(regions.Length==0) errors.Add("O catálogo de regiões de campanha está vazio.");
+        foreach(CampaignRegionRecord region in regions)
+        {
+            if(region==null) { errors.Add("Há uma região vazia no catálogo de campanha."); continue; }
+            if(string.IsNullOrWhiteSpace(region.key) || !keys.Add(region.key)) errors.Add("Chave de região ausente ou duplicada: " + region.key + ".");
+            if(string.IsNullOrWhiteSpace(region.name) || !names.Add(region.name)) errors.Add("Nome de região ausente ou duplicado: " + region.name + ".");
+            if(string.IsNullOrWhiteSpace(region.shortName)) errors.Add(region.name + ": nome curto ausente.");
+            if(string.IsNullOrWhiteSpace(region.enemy0Name) || string.IsNullOrWhiteSpace(region.enemy1Name) || string.IsNullOrWhiteSpace(region.enemy1BossName)) errors.Add(region.name + ": nomes de inimigos ou chefe ausentes.");
+            if(region.enemy0Scale<=0f || region.enemy1Scale<=0f || region.enemyBossScale<=0f || region.enemy0PixelsPerUnit<=0 || region.enemy1PixelsPerUnit<=0) errors.Add(region.name + ": escala ou densidade das figuras inimigas inválida.");
+            if(string.IsNullOrWhiteSpace(region.backdropResource) || Resources.Load<Texture2D>(region.backdropResource)==null) errors.Add(region.name + ": panorama ausente ou não encontrado em Resources.");
+            if(string.IsNullOrWhiteSpace(region.enemy0ArtResource) || Resources.Load<Texture2D>(region.enemy0ArtResource)==null) errors.Add(region.name + ": arte do primeiro inimigo ausente em Resources.");
+            if(string.IsNullOrWhiteSpace(region.enemy1ArtResource) || Resources.Load<Texture2D>(region.enemy1ArtResource)==null) errors.Add(region.name + ": arte do segundo inimigo ausente em Resources.");
+        }
     }
 
     private static string NormalizeRosterName(string value)
@@ -680,19 +750,16 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int CrewResonancePercent() { return crew.Count==0?0:crew.Max(id=>FactionResonancePercent(id)); }
     private int HeroMaxHp(int id) { Hero h=Roster[id]; int baseValue=h.hp+(levels[id]-1)*8+(ranks[id]-1)*14+ascensions[id]*4+RelicHealthBonus()+HeroRelicHealthBonus(id); return Mathf.RoundToInt(baseValue*(100+FactionResonancePercent(id))/100f); }
     private int HeroAttack(int id) { Hero h=Roster[id]; int baseValue=h.attack+(levels[id]-1)*2+(ranks[id]-1)*3+ascensions[id]+RelicAttackBonus()+HeroRelicAttackBonus(id); return Mathf.RoundToInt(baseValue*(100+FactionResonancePercent(id))/100f); }
-    private bool IsNeedleRegion() { return (stage-1)%2==1; }
-    private string BattleRegionName() { return IsNeedleRegion()?"Arquipélago das Agulhas":"Terraços da Vigília"; }
-    private string BattleRegionShortName() { return IsNeedleRegion()?"Ilhas das Agulhas":"Terraços da Vigília"; }
-    private string BattleBackdropPath() { return IsNeedleRegion()?"Environments/needles-archipelago-v01":"Environments/battle-sky-vigil-v01"; }
+    private int BattleRegionIndex() { return CampaignRegions.Length==0?0:(Mathf.Max(1,stage)-1)%CampaignRegions.Length; }
+    private string BattleRegionName() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null?"Corrente desconhecida":region.name; }
+    private string BattleRegionShortName() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null?BattleRegionName():region.shortName; }
+    private string BattleBackdropPath() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null?string.Empty:region.backdropResource; }
     private string EnemyName(int id)
     {
-        if(IsNeedleRegion())
-        {
-            if(campaignWave>=3 && id==1) return "Arauto das Agulhas";
-            return id==0?"Sentinela de Bruma":"Manta das Agulhas";
-        }
-        if(campaignWave>=3) return id==0?"Guardião de Sal":"Arauto da Vigília";
-        return id==0?"Guardião de Sal":"Rastreador de Sal";
+        CampaignRegionRecord region=CurrentBattleRegion();
+        if(region==null) return "Inimigo";
+        if(id==0) return region.enemy0Name;
+        return campaignWave>=3?region.enemy1BossName:region.enemy1Name;
     }
 
     private void CreateWorld()
@@ -2845,13 +2912,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private VisualActor BuildEnemyModel(int id,Vector3 position)
     {
-        string artPath=IsNeedleRegion()
-            ?(id==0?"Characters/Battle/needle-sentinel-fullbody-v01":"Characters/Battle/needle-manta-fullbody-v01")
-            :(id==0?"Characters/Battle/saline-keeper-fullbody-v02":"Characters/Battle/brine-raker-fullbody-v02");
+        CampaignRegionRecord region=CurrentBattleRegion();
+        bool boss=id==1 && campaignWave>=3;
+        string artPath=region==null?string.Empty:id==0?region.enemy0ArtResource:region.enemy1ArtResource;
         Texture2D fullBody=Resources.Load<Texture2D>(artPath);
-        float illustratedScale=IsNeedleRegion()?(id==0?1f:campaignWave>=3?1.14f:.92f):(id==0?1.14f:.95f);
-        float pixelsPerUnit=IsNeedleRegion()?400f:320f;
-        if(campaignWave>=3 && id==1 && !IsNeedleRegion()) illustratedScale=1.24f;
+        float illustratedScale=region==null?1f:id==0?region.enemy0Scale:boss?region.enemyBossScale:region.enemy1Scale;
+        float pixelsPerUnit=region==null?320f:id==0?region.enemy0PixelsPerUnit:region.enemy1PixelsPerUnit;
         illustratedScale*=1.15f;
         if(fullBody!=null) return BuildIllustratedActor("Inimigo - "+EnemyName(id),id,position,fullBody,true,illustratedScale,pixelsPerUnit);
         var root=new GameObject("Salt wraith "+(id+1)).transform;
@@ -2859,7 +2925,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         bool keeper=id==0;
         Color body=keeper?new Color(.36f,.39f,.35f):new Color(.23f,.36f,.37f);
         Color shell=keeper?new Color(.63f,.56f,.42f):new Color(.35f,.58f,.55f);
-        float scale=IsNeedleRegion()?(id==0?1f:campaignWave>=3?1.14f:.92f):campaignWave>=3 && id==1?1.15f:keeper?1.16f:.92f;
+        float scale=illustratedScale;
         root.localScale=Vector3.one*scale;
         Primitive(PrimitiveType.Cylinder,"Saltworn foot ring",root,new Vector3(0,.06f,0),new Vector3(.92f,.10f,.78f),new Color(.36f,.27f,.21f),.2f);
         RevolvedMeshPart("Eroded salt cuirass",root,Vector3.zero,new[]{new Vector3(.48f,.44f,.30f),new Vector3(.72f,.57f,.36f),new Vector3(1.12f,.39f,.30f),new Vector3(1.52f,.52f,.34f),new Vector3(1.78f,.28f,.24f)},9,body,.18f);
@@ -2881,12 +2947,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         shard.transform.rotation=Quaternion.Euler(0,0,-12);
         WorldLabel(root,keeper?"Saline Keeper":"Brine Raker",new Vector3(0,3.35f,0),new Color(.91f,.74f,.53f));
         return new VisualActor{root=root,home=position,phase=id*1.6f,id=id,enemy=true};
-    }
-
-    private Texture2D LoadEnemyBattleArt(int id)
-    {
-        string path=id==0?"Characters/Battle/saline-keeper-fullbody-v02":"Characters/Battle/brine-raker-fullbody-v02";
-        return Resources.Load<Texture2D>(path);
     }
 
     private TextMesh WorldLabel(Transform parent,string text,Vector3 pos,Color color)
