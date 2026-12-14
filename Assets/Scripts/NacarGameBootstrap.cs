@@ -76,11 +76,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public string shortName;
         public string backdropResource;
         public string enemy0Name;
+        public string enemy0Affinity;
         public string enemy0SkillName;
         public string enemy0SkillType;
         public int enemy0SkillDamage;
         public string enemy1Name;
+        public string enemy1Affinity;
         public string enemy1BossName;
+        public string enemyBossAffinity;
         public string bossAttackName;
         public string bossTelegraphText;
         public int bossDamage;
@@ -298,6 +301,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(string.IsNullOrWhiteSpace(region.name) || !names.Add(region.name)) errors.Add("Nome de região ausente ou duplicado: " + region.name + ".");
             if(string.IsNullOrWhiteSpace(region.shortName)) errors.Add(region.name + ": nome curto ausente.");
             if(string.IsNullOrWhiteSpace(region.enemy0Name) || string.IsNullOrWhiteSpace(region.enemy1Name) || string.IsNullOrWhiteSpace(region.enemy1BossName)) errors.Add(region.name + ": nomes de inimigos ou chefe ausentes.");
+            if(!ValidAffinities.Contains(region.enemy0Affinity) || !ValidAffinities.Contains(region.enemy1Affinity) || !ValidAffinities.Contains(region.enemyBossAffinity)) errors.Add(region.name + ": afinidade ausente ou fora do catálogo para um inimigo.");
             if(string.IsNullOrWhiteSpace(region.enemy0SkillName) || (region.enemy0SkillType!="pierce" && region.enemy0SkillType!="delay" && region.enemy0SkillType!="sweep") || region.enemy0SkillDamage<=0) errors.Add(region.name + ": técnica do primeiro inimigo inválida.");
             if(string.IsNullOrWhiteSpace(region.bossAttackName) || string.IsNullOrWhiteSpace(region.bossTelegraphText) || region.bossDamage<=0) errors.Add(region.name + ": habilidade de chefe incompleta.");
             if(region.enemy0Scale<=0f || region.enemy1Scale<=0f || region.enemyBossScale<=0f || region.enemy0PixelsPerUnit<=0 || region.enemy1PixelsPerUnit<=0) errors.Add(region.name + ": escala ou densidade das figuras inimigas inválida.");
@@ -774,6 +778,38 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(region==null) return "Inimigo";
         if(id==0) return region.enemy0Name;
         return campaignWave>=3?region.enemy1BossName:region.enemy1Name;
+    }
+
+    private string EnemyAffinity(int id)
+    {
+        CampaignRegionRecord region=CurrentBattleRegion();
+        if(region==null) return "Nácar";
+        if(id==0) return region.enemy0Affinity;
+        return campaignWave>=3?region.enemyBossAffinity:region.enemy1Affinity;
+    }
+
+    // Ciclo próprio de Nácar: Bruma > Nácar > Aurora > Vento > Bruma.
+    private static int AffinityRelation(string attacker,string defender)
+    {
+        string[] cycle={"Bruma","Nácar","Aurora","Vento"};
+        int a=Array.IndexOf(cycle,attacker), d=Array.IndexOf(cycle,defender);
+        if(a<0 || d<0 || a==d) return 0;
+        int distance=(d-a+cycle.Length)%cycle.Length;
+        return distance==1?1:distance==cycle.Length-1?-1:0;
+    }
+
+    private static int AdjustAffinityDamage(int damage,string attacker,string defender)
+    {
+        int relation=AffinityRelation(attacker,defender);
+        return relation>0?Mathf.RoundToInt(damage*1.2f):relation<0?Mathf.RoundToInt(damage*.85f):damage;
+    }
+
+    private string AffinityReadout(string attacker,string defender)
+    {
+        int relation=AffinityRelation(attacker,defender);
+        if(relation>0) return "VANTAGEM DE AFINIDADE  ·  +20% de dano";
+        if(relation<0) return "RESISTÊNCIA DE AFINIDADE  ·  −15% de dano";
+        return "AFINIDADES NEUTRAS";
     }
 
     private void CreateWorld()
@@ -3032,7 +3068,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int active=CurrentHero(); Hero hero=Roster[active];
         var prompt=MakeText(action.transform,"Active prompt",15,gold,TextAnchor.MiddleLeft,FontStyle.Bold); prompt.text=enemyPhase?"TURNO DA MARÉ":"TURNO DE  "+hero.name.ToUpper();
         Position(prompt.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(18,-44),new Vector2(-16,-14));
-        var target=MakeText(action.transform,"Target prompt",11,muted,TextAnchor.MiddleLeft,FontStyle.Normal); target.text="Alvo: "+EnemyName(selectedTarget)+"    ·    Onda "+campaignWave;
+        var target=MakeText(action.transform,"Target prompt",11,muted,TextAnchor.MiddleLeft,FontStyle.Normal); target.text="Alvo: "+EnemyName(selectedTarget)+"  ["+EnemyAffinity(selectedTarget)+"]    ·    Onda "+campaignWave;
+        if(!enemyPhase && selectedTarget>=0 && selectedTarget<enemyHp.Length)
+        {
+            int relation=AffinityRelation(hero.affinity,EnemyAffinity(selectedTarget));
+            target.text+="\n"+AffinityReadout(hero.affinity,EnemyAffinity(selectedTarget));
+            target.color=relation>0?new Color(.76f,.91f,.67f):relation<0?new Color(.88f,.66f,.51f):muted;
+        }
         if(selectedTarget>=0 && selectedTarget<enemyHp.Length)
         {
             List<string> states=new List<string>();
@@ -3285,7 +3327,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             default:
                 if(markedEnemy>=0 && markedEnemy<enemyHp.Length && enemyHp[markedEnemy]>0) return markedEnemy;
                 int fractured=alive.Where(i=>enemyFractureTurns[i]>0).OrderBy(i=>enemyHp[i]/(float)GetWaveEnemyHealth(campaignWave)[i]).ThenBy(i=>i).DefaultIfEmpty(-1).First();
-                return fractured>=0?fractured:weakest;
+                int active=CurrentHero();
+                int affinityTarget=alive.OrderByDescending(i=>AffinityRelation(Roster[active].affinity,EnemyAffinity(i)))
+                    .ThenBy(i=>enemyHp[i]/(float)GetWaveEnemyHealth(campaignWave)[i]).ThenBy(i=>i).First();
+                return fractured>=0?fractured:affinityTarget;
         }
     }
 
@@ -3729,6 +3774,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int DealHeroDamage(int target,int damage)
     {
         if(target<0 || target>=enemyHp.Length || enemyHp[target]<=0) return 0;
+        int attacker=CurrentHero();
+        if(attacker>=0 && attacker<Roster.Length) damage=AdjustAffinityDamage(damage,Roster[attacker].affinity,EnemyAffinity(target));
         if(enemyFractureTurns[target]>0) damage=Mathf.RoundToInt(damage*1.25f);
         if(markedEnemy==target){damage=Mathf.RoundToInt(damage*1.4f);markedEnemy=-1;}
         int applied=Mathf.Min(enemyHp[target],damage);
@@ -3874,7 +3921,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int totalDamage=0;
             foreach(int heroId in alive)
             {
-                int bossDamageToHero=region.bossDamage+Mathf.Max(0,stage-1)/2;
+                int bossDamageToHero=AdjustAffinityDamage(region.bossDamage+Mathf.Max(0,stage-1)/2,region.enemyBossAffinity,Roster[heroId].affinity);
                 int barrierAbsorbed=Math.Min(wardPoints[heroId],bossDamageToHero);
                 wardPoints[heroId]-=barrierAbsorbed;
                 bossDamageToHero-=barrierAbsorbed;
@@ -3907,7 +3954,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             yield break;
         }
         int target=alive[UnityEngine.Random.Range(0,alive.Length)];
-        int damage=UnityEngine.Random.Range(10,17)+(campaignWave-1)*2+Mathf.Max(0,stage-1);
+        int damage=AdjustAffinityDamage(UnityEngine.Random.Range(10,17)+(campaignWave-1)*2+Mathf.Max(0,stage-1),EnemyAffinity(enemyIndex),Roster[target].affinity);
         int sourceId;
         string protector=wardSources.TryGetValue(target,out sourceId) && sourceId>=0 && sourceId<Roster.Length?Roster[sourceId].name:"tripulação";
         int absorbed=Math.Min(wardPoints[target],damage);
@@ -3937,7 +3984,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(region.enemy0SkillType=="delay")
         {
             int target=alive.OrderByDescending(id=>combatTurnMeters.ContainsKey(id)?combatTurnMeters[id]:0f).ThenBy(id=>id).First();
-            int skillDamage=region.enemy0SkillDamage+Mathf.Max(0,stage-1)/3;
+            int skillDamage=AdjustAffinityDamage(region.enemy0SkillDamage+Mathf.Max(0,stage-1)/3,region.enemy0Affinity,Roster[target].affinity);
             int wardAbsorbed=Math.Min(wardPoints[target],skillDamage);
             wardPoints[target]-=wardAbsorbed;
             int lifeDamage=skillDamage-wardAbsorbed;
@@ -3958,7 +4005,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         else if(region.enemy0SkillType=="pierce")
         {
             int target=alive.OrderByDescending(id=>wardPoints.ContainsKey(id)?wardPoints[id]:0).ThenBy(id=>id).First();
-            int skillDamage=region.enemy0SkillDamage+Mathf.Max(0,stage-1)/3;
+            int skillDamage=AdjustAffinityDamage(region.enemy0SkillDamage+Mathf.Max(0,stage-1)/3,region.enemy0Affinity,Roster[target].affinity);
             int wardAbsorbed=Math.Min(wardPoints[target],Mathf.CeilToInt(skillDamage*.35f));
             wardPoints[target]-=wardAbsorbed;
             int lifeDamage=skillDamage-wardAbsorbed;
@@ -3979,7 +4026,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int totalDamage=0;
             foreach(int heroId in alive)
             {
-                int skillDamage=region.enemy0SkillDamage+Mathf.Max(0,stage-1)/3;
+                int skillDamage=AdjustAffinityDamage(region.enemy0SkillDamage+Mathf.Max(0,stage-1)/3,region.enemy0Affinity,Roster[heroId].affinity);
                 int wardAbsorbed=Math.Min(wardPoints[heroId],skillDamage);
                 wardPoints[heroId]-=wardAbsorbed;
                 int lifeDamage=skillDamage-wardAbsorbed;
