@@ -41,6 +41,7 @@ public static class NacarRegionalArenaPreview
             RenderRegion(1,"camera-raid-balanced",new[]{14,0,1},target,pixels,outputDirectory,5);
             RenderRegion(1,"camera-raid-low",new[]{14,0,1},target,pixels,outputDirectory,6);
             RenderRegion(1,"camera-raid-left",new[]{14,0,1},target,pixels,outputDirectory,7);
+            RenderRegion(1,"camera-raid-raised-target",new[]{14,0,1},target,pixels,outputDirectory,8);
             Debug.Log("Regional 3D arena previews written to "+outputDirectory);
             if(exitAfterRender) EditorApplication.Exit(0);
         }
@@ -140,6 +141,12 @@ public static class NacarRegionalArenaPreview
                 camera.fieldOfView=36f;
                 camera.transform.position=new Vector3(-2.2f,7.1f,-12.6f);
                 camera.transform.LookAt(new Vector3(0f,.7f,1.15f));
+            }
+            else if(cameraVariant==8)
+            {
+                camera.fieldOfView=36f;
+                camera.transform.position=new Vector3(2.2f,7.1f,-12.6f);
+                camera.transform.LookAt(new Vector3(0f,1.35f,1.15f));
             }
             camera.aspect=16f/9f;
             camera.targetTexture=target;

@@ -1478,7 +1478,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     gameCamera.fieldOfView = 36f;
                     gameCamera.orthographicSize = 6.5f;
                     gameCamera.transform.position = new Vector3(2.2f,7.1f,-12.6f);
-                    gameCamera.transform.LookAt(new Vector3(0f,.7f,1.15f));
+                    gameCamera.transform.LookAt(new Vector3(0f,1.35f,1.15f));
                 }
             }
             else
