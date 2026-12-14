@@ -418,6 +418,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int[] enemyFractureTurns = new int[2];
     private int markedEnemy = -1;
     private bool bossAttackCharged;
+    private GameObject bossChargeVisual;
+    private Transform bossChargeOuter;
+    private Transform bossChargeInner;
     private bool enemyPhase;
     private bool autoBattle;
     private Coroutine autoBattleRoutine;
@@ -2697,6 +2700,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Array.Clear(enemyDragTurns,0,enemyDragTurns.Length); Array.Clear(enemyFractureTurns,0,enemyFractureTurns.Length);
         markedEnemy=-1;
         bossAttackCharged=false;
+        ClearBossChargeVisual();
         foreach(int id in Roster.Select(h=>h.id)) wardPoints[id]=0;
         wardSources.Clear();
         foreach(var h in Roster) heroHp[h.id]=HeroMaxHp(h.id);
@@ -3350,6 +3354,63 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Destroy(beamObject); Destroy(beamMaterial);
     }
 
+    private Color BossChargeColor(CampaignRegionRecord region)
+    {
+        if(region==null) return new Color(.42f,.88f,.82f);
+        if(region.key=="agulhas") return new Color(.64f,.58f,1f);
+        if(region.key=="tormentas") return new Color(.43f,.84f,1f);
+        return new Color(1f,.72f,.36f);
+    }
+
+    private void ShowBossChargeVisual(int enemyIndex,CampaignRegionRecord region)
+    {
+        ClearBossChargeVisual();
+        VisualActor boss=actors.FirstOrDefault(actor=>actor.enemy && actor.id==enemyIndex);
+        if(boss==null || boss.root==null) return;
+        bossChargeVisual=new GameObject("Boss telegraph - "+region.key);
+        bossChargeVisual.transform.SetParent(boss.root,false);
+        bossChargeVisual.transform.localPosition=Vector3.up*3.0f;
+        Color tint=BossChargeColor(region);
+        GameObject outer=CreateTorus("Boss charge - outer meridian",bossChargeVisual.transform,Vector3.zero,.55f,.032f,56,tint,.96f,true);
+        GameObject inner=CreateTorus("Boss charge - inner meridian",bossChargeVisual.transform,new Vector3(0,0,.035f),.36f,.021f,48,Color.Lerp(tint,Color.white,.38f),.94f,true);
+        bossChargeOuter=outer.transform;
+        bossChargeInner=inner.transform;
+        AddWorldGlow(outer.GetComponent<Renderer>(),tint);
+        AddWorldGlow(inner.GetComponent<Renderer>(),Color.Lerp(tint,Color.white,.4f));
+        GameObject core=Primitive(PrimitiveType.Sphere,"Boss charge - pearl core",bossChargeVisual.transform,new Vector3(0,0,.07f),Vector3.one*.14f,Color.Lerp(tint,Color.white,.62f),1f);
+        AddWorldGlow(core.GetComponent<Renderer>(),tint);
+        StartCoroutine(AnimateBossChargeVisual());
+    }
+
+    private IEnumerator AnimateBossChargeVisual()
+    {
+        float time=0f;
+        while(bossAttackCharged && bossChargeVisual!=null)
+        {
+            time+=Time.deltaTime;
+            float pulse=.91f+Mathf.Sin(time*7.5f)*.12f;
+            bossChargeVisual.transform.localScale=Vector3.one*pulse;
+            if(bossChargeOuter!=null) bossChargeOuter.Rotate(Vector3.up,82f*Time.deltaTime,Space.Self);
+            if(bossChargeInner!=null) bossChargeInner.Rotate(Vector3.up,-116f*Time.deltaTime,Space.Self);
+            yield return null;
+        }
+    }
+
+    private void ClearBossChargeVisual()
+    {
+        if(bossChargeVisual!=null)
+        {
+            foreach(Renderer renderer in bossChargeVisual.GetComponentsInChildren<Renderer>())
+                if(renderer!=null && renderer.material!=null) Destroy(renderer.material);
+            foreach(MeshFilter filter in bossChargeVisual.GetComponentsInChildren<MeshFilter>())
+                if(filter!=null && filter.sharedMesh!=null && filter.sharedMesh.name.StartsWith("Boss charge -")) Destroy(filter.sharedMesh);
+            Destroy(bossChargeVisual);
+        }
+        bossChargeVisual=null;
+        bossChargeOuter=null;
+        bossChargeInner=null;
+    }
+
     private void QueueIncomingImpact(int heroId,int damage)
     {
         VisualActor target=actors.FirstOrDefault(x=>x.id==heroId && !x.enemy);
@@ -3738,6 +3799,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(campaignWave>=3){WinBattle();return;}
         campaignWave++;
         bossAttackCharged=false;
+        ClearBossChargeVisual();
         enemyHp=GetWaveEnemyHealth(campaignWave);
         Array.Clear(enemyDragTurns,0,enemyDragTurns.Length); Array.Clear(enemyFractureTurns,0,enemyFractureTurns.Length);
         enemiesAlive=enemyHp.Count(h=>h>0);
@@ -3771,6 +3833,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(!bossAttackCharged)
             {
                 bossAttackCharged=true;
+                ShowBossChargeVisual(enemyIndex,region);
                 notice=EnemyName(enemyIndex)+" concentra energia. "+region.bossTelegraphText;
                 PlaySfx("skill-current-burst-v01");
                 RenderPage();
@@ -3781,6 +3844,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             }
 
             bossAttackCharged=false;
+            ClearBossChargeVisual();
             int totalDamage=0;
             foreach(int heroId in alive)
             {
@@ -3792,6 +3856,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 heroHp[heroId]=Mathf.Max(0,heroHp[heroId]-bossDamageToHero);
                 totalDamage+=bossDamageToHero;
                 SyncWardVisual(heroId);
+                VisualActor hitActor=actors.FirstOrDefault(x=>x.id==heroId && !x.enemy);
+                if(hitActor!=null && hitActor.root!=null)
+                {
+                    Vector3 impact=hitActor.root.position+Vector3.up*(hitActor.billboard?1.18f:1.35f);
+                    SpawnGroundRipple(impact,BossChargeColor(region),1.08f);
+                    SpawnImpactBurst(impact,BossChargeColor(region),14,1.02f);
+                }
             }
             StartCoroutine(LungeActor(enemyIndex,true));
             PlaySfx("combat-shell-impact-v01");
