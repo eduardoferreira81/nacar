@@ -1,0 +1,101 @@
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEngine;
+
+public static class NacarEshiraAssetSetup
+{
+    private const string FbxPath="Assets/Resources/Characters/Models/eshira-rigged-v01.fbx";
+
+    public static void InspectFbxFromCommandLine()
+    {
+        AssetDatabase.ImportAsset(FbxPath,ImportAssetOptions.ForceUpdate);
+        var importer=AssetImporter.GetAtPath(FbxPath) as ModelImporter;
+        if(importer==null) throw new System.InvalidOperationException("ModelImporter ausente para "+FbxPath);
+        importer.animationType=ModelImporterAnimationType.Generic;
+        importer.importAnimation=true;
+        importer.avatarSetup=ModelImporterAvatarSetup.CreateFromThisModel;
+        importer.optimizeGameObjects=false;
+        importer.SaveAndReimport();
+        foreach(var clip in importer.defaultClipAnimations)
+            Debug.Log("ESHIRA_IMPORT_CLIP "+clip.name+" "+clip.firstFrame+"-"+clip.lastFrame+" loop="+clip.loopTime);
+        foreach(var clip in AssetDatabase.LoadAllAssetsAtPath(FbxPath).OfType<AnimationClip>())
+            Debug.Log("ESHIRA_ANIMATION_SUBASSET "+clip.name+" length="+clip.length+" legacy="+clip.legacy);
+        GameObject root=AssetDatabase.LoadAssetAtPath<GameObject>(FbxPath);
+        if(root==null) throw new System.InvalidOperationException("FBX não importou GameObject raiz.");
+        Debug.Log("ESHIRA_IMPORTED_ROOT "+root.name+" descendants="+root.GetComponentsInChildren<Transform>(true).Length+" renderers="+root.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length+" animators="+root.GetComponentsInChildren<Animator>(true).Length);
+    }
+
+    public static void PrepareEshiraCharacterFromCommandLine()
+    {
+        AssetDatabase.ImportAsset(FbxPath,ImportAssetOptions.ForceUpdate);
+        var importer=AssetImporter.GetAtPath(FbxPath) as ModelImporter;
+        if(importer==null) throw new System.InvalidOperationException("ModelImporter ausente para "+FbxPath);
+        importer.animationType=ModelImporterAnimationType.Generic;
+        importer.importAnimation=true;
+        importer.avatarSetup=ModelImporterAvatarSetup.CreateFromThisModel;
+        importer.optimizeGameObjects=false;
+        var clips=importer.defaultClipAnimations;
+        foreach(var clip in clips)
+        {
+            if(clip.name.IndexOf("Idle",System.StringComparison.OrdinalIgnoreCase)>=0)
+            {
+                clip.name="Idle";
+                clip.loopTime=true;
+                clip.loopPose=true;
+            }
+            else if(clip.name.IndexOf("Cast",System.StringComparison.OrdinalIgnoreCase)>=0)
+            {
+                clip.name="Cast";
+                clip.loopTime=false;
+                clip.loopPose=false;
+            }
+        }
+        importer.clipAnimations=clips;
+        importer.SaveAndReimport();
+
+        var importedClips=AssetDatabase.LoadAllAssetsAtPath(FbxPath).OfType<AnimationClip>()
+            .Where(clip=>!clip.name.StartsWith("__preview__",System.StringComparison.Ordinal))
+            .ToArray();
+        var idleClip=importedClips.FirstOrDefault(clip=>clip.name.IndexOf("Idle",System.StringComparison.OrdinalIgnoreCase)>=0);
+        var castClip=importedClips.FirstOrDefault(clip=>clip.name.IndexOf("Cast",System.StringComparison.OrdinalIgnoreCase)>=0);
+        if(idleClip==null || castClip==null) throw new System.InvalidOperationException("FBX precisa conter os clips Idle e Cast.");
+
+        const string controllerPath="Assets/Resources/Characters/Models/Eshira.controller";
+        AssetDatabase.DeleteAsset(controllerPath);
+        var controller=AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
+        controller.AddParameter("Cast",AnimatorControllerParameterType.Trigger);
+        var machine=controller.layers[0].stateMachine;
+        var idle=machine.AddState("Idle",new Vector3(230,45));
+        idle.motion=idleClip;
+        machine.defaultState=idle;
+        var cast=machine.AddState("Cast",new Vector3(450,45));
+        cast.motion=castClip;
+        var toCast=idle.AddTransition(cast);
+        toCast.hasExitTime=false;
+        toCast.duration=.12f;
+        toCast.AddCondition(AnimatorConditionMode.If,0,"Cast");
+        var toIdle=cast.AddTransition(idle);
+        toIdle.hasExitTime=true;
+        toIdle.exitTime=.92f;
+        toIdle.duration=.16f;
+
+        GameObject importedRoot=AssetDatabase.LoadAssetAtPath<GameObject>(FbxPath);
+        GameObject instance=PrefabUtility.InstantiatePrefab(importedRoot) as GameObject;
+        if(instance==null) throw new System.InvalidOperationException("Não foi possível instanciar o FBX importado.");
+        try
+        {
+            var animator=instance.GetComponentInChildren<Animator>(true);
+            if(animator==null) animator=instance.AddComponent<Animator>();
+            animator.runtimeAnimatorController=controller;
+            animator.applyRootMotion=false;
+            animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
+            const string prefabPath="Assets/Resources/Characters/Models/EshiraRigged.prefab";
+            PrefabUtility.SaveAsPrefabAsset(instance,prefabPath);
+        }
+        finally { Object.DestroyImmediate(instance); }
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        Debug.Log("ESHIRA_PREFAB_READY idle="+idleClip.name+" cast="+castClip.name+" loop="+importer.clipAnimations.First(clip=>clip.name=="Idle").loopTime+" mesh="+importedRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length);
+    }
+}

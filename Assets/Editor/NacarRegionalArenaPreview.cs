@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using UnityEditor;
 using UnityEngine;
@@ -25,7 +26,8 @@ public static class NacarRegionalArenaPreview
             int[] stages={1,2,3,4};
             string[] names={"vigilia","agulhas","tormentas","espiral"};
             for(int i=0;i<stages.Length;i++)
-                RenderRegion(stages[i],names[i],target,pixels,outputDirectory);
+                RenderRegion(stages[i],names[i],new[]{0,1,2},target,pixels,outputDirectory);
+            RenderRegion(1,"eshira-rigged",new[]{14,0,1},target,pixels,outputDirectory);
             Debug.Log("Regional 3D arena previews written to "+outputDirectory);
             EditorApplication.Exit(0);
         }
@@ -41,7 +43,7 @@ public static class NacarRegionalArenaPreview
         }
     }
 
-    private static void RenderRegion(int stage,string key,RenderTexture target,Texture2D pixels,string outputDirectory)
+    private static void RenderRegion(int stage,string key,int[] heroIds,RenderTexture target,Texture2D pixels,string outputDirectory)
     {
         GameObject host=null;
         GameObject cameraObject=null;
@@ -66,7 +68,7 @@ public static class NacarRegionalArenaPreview
             SetField(bootstrap,"stage",stage);
             Invoke(bootstrap,"LoadGame");
             var crew=(System.Collections.Generic.List<int>)GetField(bootstrap,"crew");
-            crew.Clear(); crew.AddRange(new[]{0,1,2});
+            crew.Clear(); crew.AddRange(heroIds);
             var owned=(System.Collections.Generic.List<int>)GetField(bootstrap,"owned");
             owned.Clear(); owned.AddRange(new[]{0,1,2});
             SetField(bootstrap,"campaignWave",3);
@@ -90,6 +92,40 @@ public static class NacarRegionalArenaPreview
             pixels.ReadPixels(new Rect(0,0,target.width,target.height),0,0);
             pixels.Apply();
             File.WriteAllBytes(Path.Combine(outputDirectory,"nacar-arena-"+key+"-preview.png"),pixels.EncodeToPNG());
+            if(key=="eshira-rigged")
+            {
+                var animator=host.GetComponentInChildren<Animator>(true);
+                if(animator==null || animator.runtimeAnimatorController==null) throw new InvalidOperationException("Animator/controller de Eshira não encontrado na prévia.");
+                var eshiraRenderer=host.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(renderer=>renderer.name=="Eshira_SkinnedMesh");
+                Debug.Log("ESHIRA_AVATAR "+animator.name+" animatorPath="+HierarchyPath(animator.transform,host.transform)+" avatar="+(animator.avatar==null?"none":animator.avatar.name)+" valid="+(animator.avatar!=null && animator.avatar.isValid)+" human="+(animator.avatar!=null && animator.avatar.isHuman));
+                animator.Play("Base Layer.Cast",0,.56f);
+                animator.Update(.56f);
+                Debug.Log("ESHIRA_CAST_STATE "+animator.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Cast")+" "+animator.GetCurrentAnimatorStateInfo(0).normalizedTime);
+                if(eshiraRenderer==null) throw new InvalidOperationException("SkinnedMeshRenderer de Eshira não encontrado na prévia.");
+                var baked=new Mesh();
+                eshiraRenderer.BakeMesh(baked);
+                var sourceVertices=eshiraRenderer.sharedMesh.vertices;
+                var bakedVertices=baked.vertices;
+                float deformation=0f;
+                for(int i=0;i<Mathf.Min(sourceVertices.Length,bakedVertices.Length);i++) deformation+=Vector3.Distance(sourceVertices[i],bakedVertices[i]);
+                Debug.Log("ESHIRA_CAST_BAKE deformationMean="+(deformation/Mathf.Max(1,sourceVertices.Length)));
+                eshiraRenderer.enabled=false;
+                var castPose=new GameObject("Eshira cast pose - preview only");
+                castPose.transform.SetParent(host.transform,false);
+                castPose.transform.position=eshiraRenderer.transform.position;
+                castPose.transform.rotation=eshiraRenderer.transform.rotation;
+                castPose.transform.localScale=Vector3.one;
+                castPose.AddComponent<MeshFilter>().sharedMesh=baked;
+                castPose.AddComponent<MeshRenderer>().sharedMaterials=eshiraRenderer.sharedMaterials;
+                camera.Render();
+                RenderTexture.active=target;
+                pixels.ReadPixels(new Rect(0,0,target.width,target.height),0,0);
+                pixels.Apply();
+                File.WriteAllBytes(Path.Combine(outputDirectory,"nacar-eshira-cast-pose-preview.png"),pixels.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(castPose);
+                UnityEngine.Object.DestroyImmediate(baked);
+                eshiraRenderer.enabled=true;
+            }
         }
         finally
         {
@@ -117,5 +153,12 @@ public static class NacarRegionalArenaPreview
     private static void Invoke(object target,string name,params object[] arguments)
     {
         typeof(NacarGameBootstrap).GetMethod(name,BindingFlags.Instance|BindingFlags.NonPublic).Invoke(target,arguments);
+    }
+
+    private static string HierarchyPath(Transform node,Transform root)
+    {
+        string path=node.name;
+        while(node.parent!=null && node.parent!=root){node=node.parent;path=node.name+"/"+path;}
+        return path;
     }
 }

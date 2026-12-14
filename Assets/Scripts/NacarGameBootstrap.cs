@@ -147,6 +147,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private static Hero[] roster;
     private static RarityRecord[] rarityRates;
     private static CampaignRegionRecord[] campaignRegions;
+    private static GameObject eshiraRiggedPrefab;
     private static string GuaranteeRarityLabel
     {
         get { return rarityRates==null?string.Empty:string.Join("+",rarityRates.Where(rate=>rate!=null && rate.guaranteeEligible).Select(rate=>rate.name)); }
@@ -278,6 +279,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         foreach(RarityRecord rarity in rarityRates)
             if(rarity!=null && rarity.guaranteeEligible && !presentRarities.Contains(rarity.name)) errors.Add("A raridade garantida " + rarity.name + " não tem navegantes cadastrados.");
         ValidateCampaignRegions(errors);
+        ValidateRiggedEshiraAsset(errors);
 
         if (errors.Count > 0)
         {
@@ -286,6 +288,24 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
 
         Debug.Log("Conteúdo validado: " + Roster.Length + " navegantes e " + CampaignRegions.Length + " regiões de campanha com cenários e inimigos encontrados.");
+    }
+
+    private static void ValidateRiggedEshiraAsset(List<string> errors)
+    {
+        const string path="Assets/Resources/Characters/Models/EshiraRigged.prefab";
+        var prefab=UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        if(prefab==null) { errors.Add("Prefab 3D rigado de Eshira ausente: "+path+"."); return; }
+        var animator=prefab.GetComponentInChildren<Animator>(true);
+        if(animator==null || animator.avatar==null || !animator.avatar.isValid) errors.Add("Avatar/Animator 3D de Eshira inválido.");
+        var skin=prefab.GetComponentInChildren<SkinnedMeshRenderer>(true);
+        if(skin==null || skin.sharedMesh==null || skin.bones==null || skin.bones.Length<15) errors.Add("Malha 3D de Eshira sem rig esquelético suficiente.");
+        else if(skin.sharedMesh.boneWeights==null || skin.sharedMesh.boneWeights.Length==0 || !skin.sharedMesh.boneWeights.Any(weight=>weight.weight0>0f || weight.weight1>0f || weight.weight2>0f || weight.weight3>0f)) errors.Add("Malha 3D de Eshira não tem pesos de skinning.");
+        var controller=animator==null?null:animator.runtimeAnimatorController as UnityEditor.Animations.AnimatorController;
+        if(controller==null) { errors.Add("Controller de animação de Eshira ausente."); return; }
+        if(!controller.parameters.Any(parameter=>parameter.name=="Cast" && parameter.type==UnityEngine.AnimatorControllerParameterType.Trigger)) errors.Add("Controller de Eshira sem gatilho de habilidade Cast.");
+        var states=controller.layers.SelectMany(layer=>layer.stateMachine.states).Select(item=>item.state).ToArray();
+        if(!states.Any(state=>state.name=="Idle" && state.motion!=null)) errors.Add("Animação Idle de Eshira ausente.");
+        if(!states.Any(state=>state.name=="Cast" && state.motion!=null)) errors.Add("Animação Cast de Eshira ausente.");
     }
 
     private static void ValidateCampaignRegions(List<string> errors)
@@ -2867,6 +2887,24 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private VisualActor BuildHeroModel(int id,Vector3 position,bool preview)
     {
         Hero h=Roster[id];
+        if(id==14)
+        {
+            if(eshiraRiggedPrefab==null) eshiraRiggedPrefab=Resources.Load<GameObject>("Characters/Models/EshiraRigged");
+            if(eshiraRiggedPrefab!=null)
+            {
+                GameObject instance=Instantiate(eshiraRiggedPrefab,arenaWorld.transform,false);
+                Transform riggedRoot=instance.transform;
+                riggedRoot.name="Navegante 3D rigada - "+h.name;
+                riggedRoot.localPosition=position;
+                riggedRoot.localRotation=Quaternion.identity;
+                riggedRoot.localScale=Vector3.one*1.5f;
+                WorldLabel(riggedRoot,h.name,new Vector3(0,2.48f,0),h.color);
+                Animator animator=riggedRoot.GetComponentInChildren<Animator>(true);
+                if(animator!=null) animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
+                return new VisualActor{root=riggedRoot,home=position,baseScale=riggedRoot.localScale,baseRotation=riggedRoot.rotation,phase=id*.85f,id=id,enemy=false,billboard=false};
+            }
+            Debug.LogWarning("Prefab 3D rigado de Eshira ausente; usando arte 2.5D de reserva.");
+        }
         Texture2D fullBody=LoadHeroBattleArt(id);
         float pixelsPerUnit=(id==3 || id==5 || id==10)?400f:320f;
         // Keep the crew visually dominant against the arena without changing
@@ -3229,6 +3267,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             notice=hero.skill+" recarrega por mais "+skillCooldown[heroId]+" rodada(s)."; RenderPage(); return;
         }
+        if(special) PlayHeroSkillAnimation(heroId);
         bossChargeActorsNeeded.Remove(heroId);
         if(special && hero.role==Role.Guardiao)
         {
@@ -3397,6 +3436,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         AdvanceTurn();
         RenderPage();
         QueueAutoBattleAction();
+    }
+
+    private void PlayHeroSkillAnimation(int heroId)
+    {
+        if(heroId!=14) return;
+        VisualActor actor=actors.FirstOrDefault(item=>item.id==heroId && !item.enemy);
+        if(actor==null || actor.root==null) return;
+        Animator animator=actor.root.GetComponentInChildren<Animator>(true);
+        if(animator!=null && animator.runtimeAnimatorController!=null) animator.SetTrigger("Cast");
     }
 
     private void ToggleAutoBattle()
