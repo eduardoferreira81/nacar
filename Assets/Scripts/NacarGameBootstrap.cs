@@ -76,6 +76,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public string shortName;
         public string backdropResource;
         public string enemy0Name;
+        public string enemy0SkillName;
+        public string enemy0SkillType;
+        public int enemy0SkillDamage;
         public string enemy1Name;
         public string enemy1BossName;
         public string bossAttackName;
@@ -295,6 +298,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(string.IsNullOrWhiteSpace(region.name) || !names.Add(region.name)) errors.Add("Nome de região ausente ou duplicado: " + region.name + ".");
             if(string.IsNullOrWhiteSpace(region.shortName)) errors.Add(region.name + ": nome curto ausente.");
             if(string.IsNullOrWhiteSpace(region.enemy0Name) || string.IsNullOrWhiteSpace(region.enemy1Name) || string.IsNullOrWhiteSpace(region.enemy1BossName)) errors.Add(region.name + ": nomes de inimigos ou chefe ausentes.");
+            if(string.IsNullOrWhiteSpace(region.enemy0SkillName) || (region.enemy0SkillType!="pierce" && region.enemy0SkillType!="delay" && region.enemy0SkillType!="sweep") || region.enemy0SkillDamage<=0) errors.Add(region.name + ": técnica do primeiro inimigo inválida.");
             if(string.IsNullOrWhiteSpace(region.bossAttackName) || string.IsNullOrWhiteSpace(region.bossTelegraphText) || region.bossDamage<=0) errors.Add(region.name + ": habilidade de chefe incompleta.");
             if(region.enemy0Scale<=0f || region.enemy1Scale<=0f || region.enemyBossScale<=0f || region.enemy0PixelsPerUnit<=0 || region.enemy1PixelsPerUnit<=0) errors.Add(region.name + ": escala ou densidade das figuras inimigas inválida.");
             if(string.IsNullOrWhiteSpace(region.backdropResource) || Resources.Load<Texture2D>(region.backdropResource)==null) errors.Add(region.name + ": panorama ausente ou não encontrado em Resources.");
@@ -392,6 +396,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int round = 1;
     private int campaignWave = 1;
     private int stage = 1;
+    private int enemy0SkillCooldown;
     private const int MaxEnergy=20;
     private const int ExpeditionEnergyCost=3;
     private const long EnergyRechargeSeconds=600;
@@ -2703,6 +2708,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         bossAttackCharged=false;
         bossChargeActorsNeeded.Clear();
         ClearBossChargeVisual();
+        enemy0SkillCooldown=2;
         foreach(int id in Roster.Select(h=>h.id)) wardPoints[id]=0;
         wardSources.Clear();
         foreach(var h in Roster) heroHp[h.id]=HeroMaxHp(h.id);
@@ -3771,6 +3777,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             round++;
             actorsThisRound.Clear();
             foreach(int id in crew) if(skillCooldown.ContainsKey(id) && skillCooldown[id]>0) skillCooldown[id]--;
+            if(enemy0SkillCooldown>0) enemy0SkillCooldown--;
         }
         PrepareRoundTurnOrder();
         enemyPhase=activeTurnActor<0;
@@ -3892,6 +3899,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             AdvanceTurn();
             yield break;
         }
+        if(enemyIndex==0 && campaignWave>=2 && region!=null && enemy0SkillCooldown<=0)
+        {
+            yield return EnemyRegionTechnique(alive,region);
+            enemyPhase=false;
+            AdvanceTurn();
+            yield break;
+        }
         int target=alive[UnityEngine.Random.Range(0,alive.Length)];
         int damage=UnityEngine.Random.Range(10,17)+(campaignWave-1)*2+Mathf.Max(0,stage-1);
         int sourceId;
@@ -3911,6 +3925,81 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         yield return new WaitForSeconds(.65f);
         enemyPhase=false;
         AdvanceTurn();
+    }
+
+    private IEnumerator EnemyRegionTechnique(int[] alive,CampaignRegionRecord region)
+    {
+        enemy0SkillCooldown=3;
+        Color tint=BossChargeColor(region);
+        StartCoroutine(LungeActor(0,true));
+        PlaySfx("skill-current-burst-v01");
+
+        if(region.enemy0SkillType=="delay")
+        {
+            int target=alive.OrderByDescending(id=>combatTurnMeters.ContainsKey(id)?combatTurnMeters[id]:0f).ThenBy(id=>id).First();
+            int skillDamage=region.enemy0SkillDamage+Mathf.Max(0,stage-1)/3;
+            int wardAbsorbed=Math.Min(wardPoints[target],skillDamage);
+            wardPoints[target]-=wardAbsorbed;
+            int lifeDamage=skillDamage-wardAbsorbed;
+            if(lifeDamage>0) QueueIncomingImpact(target,lifeDamage);
+            heroHp[target]=Mathf.Max(0,heroHp[target]-lifeDamage);
+            combatTurnMeters[target]=Mathf.Max(0f,(combatTurnMeters.ContainsKey(target)?combatTurnMeters[target]:0f)-38f);
+            SyncWardVisual(target);
+            VisualActor hitActor=actors.FirstOrDefault(actor=>actor.id==target && !actor.enemy);
+            if(hitActor!=null && hitActor.root!=null)
+            {
+                Vector3 point=hitActor.root.position+Vector3.up*(hitActor.billboard?1.12f:1.25f);
+                SpawnGroundRipple(point,tint,1.05f);
+                SpawnOrbitHalo(point,tint,.9f);
+                SpawnImpactBurst(point,tint,12,.86f);
+            }
+            notice=region.enemy0Name+" usa "+region.enemy0SkillName+" em "+Roster[target].name+": "+lifeDamage+" de dano e −38 no Ritmo.";
+        }
+        else if(region.enemy0SkillType=="pierce")
+        {
+            int target=alive.OrderByDescending(id=>wardPoints.ContainsKey(id)?wardPoints[id]:0).ThenBy(id=>id).First();
+            int skillDamage=region.enemy0SkillDamage+Mathf.Max(0,stage-1)/3;
+            int wardAbsorbed=Math.Min(wardPoints[target],Mathf.CeilToInt(skillDamage*.35f));
+            wardPoints[target]-=wardAbsorbed;
+            int lifeDamage=skillDamage-wardAbsorbed;
+            if(lifeDamage>0) QueueIncomingImpact(target,lifeDamage);
+            heroHp[target]=Mathf.Max(0,heroHp[target]-lifeDamage);
+            SyncWardVisual(target);
+            VisualActor hitActor=actors.FirstOrDefault(actor=>actor.id==target && !actor.enemy);
+            if(hitActor!=null && hitActor.root!=null)
+            {
+                Vector3 point=hitActor.root.position+Vector3.up*(hitActor.billboard?1.12f:1.25f);
+                SpawnGroundRipple(point,tint,1.12f);
+                SpawnImpactBurst(point,tint,14,.9f);
+            }
+            notice=region.enemy0Name+" usa "+region.enemy0SkillName+": "+lifeDamage+" de dano; a técnica atravessa parte da barreira.";
+        }
+        else
+        {
+            int totalDamage=0;
+            foreach(int heroId in alive)
+            {
+                int skillDamage=region.enemy0SkillDamage+Mathf.Max(0,stage-1)/3;
+                int wardAbsorbed=Math.Min(wardPoints[heroId],skillDamage);
+                wardPoints[heroId]-=wardAbsorbed;
+                int lifeDamage=skillDamage-wardAbsorbed;
+                if(lifeDamage>0) QueueIncomingImpact(heroId,lifeDamage);
+                heroHp[heroId]=Mathf.Max(0,heroHp[heroId]-lifeDamage);
+                totalDamage+=lifeDamage;
+                SyncWardVisual(heroId);
+                VisualActor hitActor=actors.FirstOrDefault(actor=>actor.id==heroId && !actor.enemy);
+                if(hitActor!=null && hitActor.root!=null)
+                {
+                    Vector3 point=hitActor.root.position+Vector3.up*(hitActor.billboard?1.12f:1.25f);
+                    SpawnGroundRipple(point,tint,.88f);
+                    SpawnImpactBurst(point,tint,9,.74f);
+                }
+            }
+            notice=region.enemy0Name+" libera "+region.enemy0SkillName+" contra toda a equipe · "+totalDamage+" de dano após barreiras.";
+        }
+
+        RenderPage();
+        yield return new WaitForSeconds(.65f);
     }
 
     private void WinBattle()
