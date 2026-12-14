@@ -74,7 +74,7 @@ Para Nácar, a referência será a camada de coleção e de equipe, mas as siner
 
 ## Compras dentro do jogo: preços públicos no Brasil
 
-A App Store brasileira lista os seguintes preços de compras dentro do aplicativo. Na conferência de 11/12/2026, os valores abaixo permaneciam iguais ao registro anterior. São referências publicadas para iOS no Brasil, não garantia de que o mesmo valor esteja em Android, PC ou em toda oferta personalizada. A loja lista nomes genéricos de pacotes e preços, mas não mostra o conteúdo correspondente de cada faixa nessa tabela. A ficha também sinaliza caixas de recompensas; a ficha Android informa que as compras podem incluir itens aleatórios. [Listagem brasileira da App Store](https://apps.apple.com/br/app/raid-shadow-legends/id1371565796), [Google Play](https://play.google.com/store/apps/details?id=com.plarium.raidlegends)
+A App Store brasileira lista os seguintes preços de compras dentro do aplicativo. Na conferência de 14/12/2026, os valores abaixo permaneciam iguais ao registro anterior. São referências publicadas para iOS no Brasil, não garantia de que o mesmo valor esteja em Android, PC ou em toda oferta personalizada. A loja lista nomes genéricos de pacotes e preços, mas não mostra o conteúdo correspondente de cada faixa nessa tabela. A ficha também sinaliza caixas de recompensas; a ficha Android informa que as compras podem incluir itens aleatórios. [Listagem brasileira da App Store](https://apps.apple.com/br/app/raid-shadow-legends/id1371565796), [Google Play](https://play.google.com/store/apps/details?id=com.plarium.raidlegends)
 
 | Compra/situação | Valor publicado | O que a fonte permite concluir |
 |---|---:|---|
