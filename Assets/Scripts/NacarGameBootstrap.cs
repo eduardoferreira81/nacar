@@ -1209,7 +1209,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 stoneMaterials[i].mainTextureScale=Vector2.one;
                 seamMaterials[i]=new Material(floorMaterial);
                 seamMaterials[i].name="Nacre paver edge "+i;
-                seamMaterials[i].color=Color.Lerp(stoneTints[i],new Color(.13f,.19f,.22f),.54f);
+                seamMaterials[i].color=Color.Lerp(stoneTints[i],new Color(.13f,.19f,.22f),.30f);
                 seamMaterials[i].mainTextureScale=Vector2.one;
                 seamMaterials[i].SetFloat("_Glossiness",.12f);
             }
@@ -1276,11 +1276,17 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var mergedUvs=new List<Vector2>();
         var mergedTriangles=new List<int>[stoneMaterials.Length*2];
         for(int i=0;i<mergedTriangles.Length;i++) mergedTriangles[i]=new List<int>();
-        for(int row=0;row<12;row++)
-        for(int col=0;col<8;col++)
+        // Smaller, densely packed paving stones make the ground read as part
+        // of a large environment instead of a handful of oversized board tiles.
+        const int columns=28;
+        const int rows=38;
+        float cellWidth=(maxX-minX)/columns;
+        float cellDepth=(maxZ-minZ)/rows;
+        for(int row=0;row<rows;row++)
+        for(int col=0;col<columns;col++)
         {
-            float x=minX+1.36f+col*2.72f+((float)random.NextDouble()-.5f)*.84f;
-            float z=minZ+1.34f+row*2.67f+((float)random.NextDouble()-.5f)*.92f;
+            float x=minX+cellWidth*.5f+col*cellWidth+((float)random.NextDouble()-.5f)*cellWidth*.38f;
+            float z=minZ+cellDepth*.5f+row*cellDepth+((float)random.NextDouble()-.5f)*cellDepth*.40f;
             sites.Add(new Vector2(Mathf.Clamp(x,minX+.15f,maxX-.15f),Mathf.Clamp(z,minZ+.15f,maxZ-.15f)));
         }
 
@@ -1288,8 +1294,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             Vector2 site=sites[siteIndex];
             var cell=new List<Vector2>{new Vector2(minX,minZ),new Vector2(maxX,minZ),new Vector2(maxX,maxZ),new Vector2(minX,maxZ)};
-            for(int otherIndex=0;otherIndex<sites.Count && cell.Count>=3;otherIndex++)
+            // Even with jittered site positions, a Voronoi cell is bounded by
+            // its nearby lattice neighbors. Avoid comparing every stone with
+            // every other stone so a dense natural paving remains inexpensive.
+            int siteRow=siteIndex/columns;
+            int siteColumn=siteIndex%columns;
+            for(int otherRow=Mathf.Max(0,siteRow-3);otherRow<=Mathf.Min(rows-1,siteRow+3) && cell.Count>=3;otherRow++)
+            for(int otherColumn=Mathf.Max(0,siteColumn-3);otherColumn<=Mathf.Min(columns-1,siteColumn+3) && cell.Count>=3;otherColumn++)
             {
+                int otherIndex=otherRow*columns+otherColumn;
                 if(otherIndex==siteIndex) continue;
                 Vector2 other=sites[otherIndex];
                 Vector2 normal=2f*(other-site);
@@ -1301,10 +1314,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             Vector2 center=Vector2.zero;
             foreach(Vector2 point in cell) center+=point;
             center/=cell.Count;
-            float inset=.955f+(float)random.NextDouble()*.018f;
+            float inset=.985f+(float)random.NextDouble()*.008f;
             for(int i=0;i<cell.Count;i++) cell[i]=center+(cell[i]-center)*inset;
-            float topY=.043f+(float)random.NextDouble()*.009f;
-            float bottomY=.010f;
+            float topY=.036f+(float)random.NextDouble()*.020f;
+            float bottomY=.006f;
 
             var vertices=new List<Vector3>();
             var uvs=new List<Vector2>();
