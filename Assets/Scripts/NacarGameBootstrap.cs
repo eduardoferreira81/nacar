@@ -76,6 +76,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public string shortName;
         public string backdropResource;
         public string arenaPrefabResource;
+        public bool arenaAdvancesBetweenWaves;
         public float waveAdvanceDistance;
         public string enemy0Name;
         public string enemy0Affinity;
@@ -840,7 +841,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private string BattleRegionShortName() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null?BattleRegionName():region.shortName; }
     private string BattleBackdropPath() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null?string.Empty:region.backdropResource; }
     private float WaveAdvanceDistance() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null || region.waveAdvanceDistance<=0f?3.6f:region.waveAdvanceDistance; }
-    private float CampaignPathOffset() { return Mathf.Max(0,campaignWave-1)*WaveAdvanceDistance(); }
+    private float CampaignPathOffset()
+    {
+        CampaignRegionRecord region=CurrentBattleRegion();
+        return region==null || !region.arenaAdvancesBetweenWaves?0f:Mathf.Max(0,campaignWave-1)*WaveAdvanceDistance();
+    }
     private string EnemyName(int id)
     {
         CampaignRegionRecord region=CurrentBattleRegion();
