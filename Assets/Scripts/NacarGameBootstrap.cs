@@ -78,6 +78,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public string enemy0Name;
         public string enemy1Name;
         public string enemy1BossName;
+        public string bossAttackName;
+        public string bossTelegraphText;
+        public int bossDamage;
         public string enemy0ArtResource;
         public string enemy1ArtResource;
         public float enemy0Scale;
@@ -292,6 +295,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(string.IsNullOrWhiteSpace(region.name) || !names.Add(region.name)) errors.Add("Nome de região ausente ou duplicado: " + region.name + ".");
             if(string.IsNullOrWhiteSpace(region.shortName)) errors.Add(region.name + ": nome curto ausente.");
             if(string.IsNullOrWhiteSpace(region.enemy0Name) || string.IsNullOrWhiteSpace(region.enemy1Name) || string.IsNullOrWhiteSpace(region.enemy1BossName)) errors.Add(region.name + ": nomes de inimigos ou chefe ausentes.");
+            if(string.IsNullOrWhiteSpace(region.bossAttackName) || string.IsNullOrWhiteSpace(region.bossTelegraphText) || region.bossDamage<=0) errors.Add(region.name + ": habilidade de chefe incompleta.");
             if(region.enemy0Scale<=0f || region.enemy1Scale<=0f || region.enemyBossScale<=0f || region.enemy0PixelsPerUnit<=0 || region.enemy1PixelsPerUnit<=0) errors.Add(region.name + ": escala ou densidade das figuras inimigas inválida.");
             if(string.IsNullOrWhiteSpace(region.backdropResource) || Resources.Load<Texture2D>(region.backdropResource)==null) errors.Add(region.name + ": panorama ausente ou não encontrado em Resources.");
             if(string.IsNullOrWhiteSpace(region.enemy0ArtResource) || Resources.Load<Texture2D>(region.enemy0ArtResource)==null) errors.Add(region.name + ": arte do primeiro inimigo ausente em Resources.");
@@ -413,6 +417,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int[] enemyDragTurns = new int[2];
     private int[] enemyFractureTurns = new int[2];
     private int markedEnemy = -1;
+    private bool bossAttackCharged;
     private bool enemyPhase;
     private bool autoBattle;
     private Coroutine autoBattleRoutine;
@@ -2691,6 +2696,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         enemyHp=GetWaveEnemyHealth(campaignWave);
         Array.Clear(enemyDragTurns,0,enemyDragTurns.Length); Array.Clear(enemyFractureTurns,0,enemyFractureTurns.Length);
         markedEnemy=-1;
+        bossAttackCharged=false;
         foreach(int id in Roster.Select(h=>h.id)) wardPoints[id]=0;
         wardSources.Clear();
         foreach(var h in Roster) heroHp[h.id]=HeroMaxHp(h.id);
@@ -3731,6 +3737,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         enemyPhase=false;
         if(campaignWave>=3){WinBattle();return;}
         campaignWave++;
+        bossAttackCharged=false;
         enemyHp=GetWaveEnemyHealth(campaignWave);
         Array.Clear(enemyDragTurns,0,enemyDragTurns.Length); Array.Clear(enemyFractureTurns,0,enemyFractureTurns.Length);
         enemiesAlive=enemyHp.Count(h=>h>0);
@@ -3758,6 +3765,43 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         int[] alive=crew.Where(id=>heroHp.ContainsKey(id) && heroHp[id]>0).ToArray();
         if(alive.Length==0){enemyPhase=false;AdvanceTurn();yield break;}
+        CampaignRegionRecord region=CurrentBattleRegion();
+        if(campaignWave>=3 && enemyIndex==1 && region!=null)
+        {
+            if(!bossAttackCharged)
+            {
+                bossAttackCharged=true;
+                notice=EnemyName(enemyIndex)+" concentra energia. "+region.bossTelegraphText;
+                PlaySfx("skill-current-burst-v01");
+                RenderPage();
+                yield return new WaitForSeconds(.65f);
+                enemyPhase=false;
+                AdvanceTurn();
+                yield break;
+            }
+
+            bossAttackCharged=false;
+            int totalDamage=0;
+            foreach(int heroId in alive)
+            {
+                int bossDamageToHero=region.bossDamage+Mathf.Max(0,stage-1)/2;
+                int barrierAbsorbed=Math.Min(wardPoints[heroId],bossDamageToHero);
+                wardPoints[heroId]-=barrierAbsorbed;
+                bossDamageToHero-=barrierAbsorbed;
+                if(bossDamageToHero>0) QueueIncomingImpact(heroId,bossDamageToHero);
+                heroHp[heroId]=Mathf.Max(0,heroHp[heroId]-bossDamageToHero);
+                totalDamage+=bossDamageToHero;
+                SyncWardVisual(heroId);
+            }
+            StartCoroutine(LungeActor(enemyIndex,true));
+            PlaySfx("combat-shell-impact-v01");
+            notice=EnemyName(enemyIndex)+" libera "+region.bossAttackName+"! A equipe sofre "+totalDamage+" de dano após as barreiras.";
+            RenderPage();
+            yield return new WaitForSeconds(.65f);
+            enemyPhase=false;
+            AdvanceTurn();
+            yield break;
+        }
         int target=alive[UnityEngine.Random.Range(0,alive.Length)];
         int damage=UnityEngine.Random.Range(10,17)+(campaignWave-1)*2+Mathf.Max(0,stage-1);
         int sourceId;
