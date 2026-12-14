@@ -1,0 +1,3924 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+public sealed class NacarGameBootstrap : MonoBehaviour
+{
+    private enum Page { Bastion, Crew, Summon, Armory, Expedition, Codex, Journey, Settings }
+    private enum Role { Vanguarda, Vigia, Tecela, Guardiao }
+    private enum AutomaticTargetPolicy { Brecha, MenorVida, ProximoTurno }
+
+    private sealed class Hero
+    {
+        public int id;
+        public string name;
+        public string title;
+        public string rarity;
+        public Role role;
+        public string faction;
+        public string affinity;
+        public Color color;
+        public string skill;
+        public string biography;
+        public int hp;
+        public int attack;
+        public int speed;
+        public Hero(int id, string name, string title, string rarity, Role role, string faction, string affinity, Color color, string skill, string biography, int hp, int attack, int speed)
+        {
+            this.id = id; this.name = name; this.title = title; this.rarity = rarity; this.role = role; this.faction = faction; this.affinity = affinity;
+            this.color = color; this.skill = skill; this.biography = biography; this.hp = hp; this.attack = attack; this.speed = speed;
+        }
+    }
+
+    [Serializable]
+    private sealed class HeroCatalog
+    {
+        public HeroRecord[] heroes;
+    }
+
+    [Serializable]
+    private sealed class HeroRecord
+    {
+        public int id;
+        public string name;
+        public string title;
+        public string rarity;
+        public string role;
+        public string faction;
+        public string affinity;
+        public Color color;
+        public string skill;
+        public string biography;
+        public int hp;
+        public int attack;
+        public int speed;
+    }
+
+    private sealed class VisualActor
+    {
+        public Transform root;
+        public Vector3 home;
+        public Vector3 baseScale;
+        public Quaternion baseRotation;
+        public float phase;
+        public int id;
+        public bool enemy;
+        public bool billboard;
+        public Transform focusAura;
+    }
+
+    private sealed class Relic
+    {
+        public int id;
+        public string name;
+        public string rarity;
+        public string detail;
+        public int attack;
+        public int health;
+        public string slot;
+        // -1 means bag, -2 preserves account-wide bonuses from older saves.
+        public int equippedHero = -1;
+    }
+
+    private static Hero[] roster;
+    private static Hero[] Roster
+    {
+        get
+        {
+            if (roster == null) roster = LoadRoster();
+            return roster;
+        }
+    }
+
+    private static Hero[] LoadRoster()
+    {
+        TextAsset source = Resources.Load<TextAsset>("Characters/roster");
+        if (source == null)
+        {
+            Debug.LogError("Catálogo de navegantes ausente: Assets/Resources/Characters/roster.json");
+            return new Hero[0];
+        }
+
+        HeroCatalog catalog = UnityEngine.JsonUtility.FromJson<HeroCatalog>(source.text);
+        if (catalog == null || catalog.heroes == null)
+        {
+            Debug.LogError("Catálogo de navegantes inválido: campo 'heroes' ausente ou JSON malformado.");
+            return new Hero[0];
+        }
+
+        var heroes = new List<Hero>(catalog.heroes.Length);
+        foreach (HeroRecord record in catalog.heroes)
+        {
+            Role role;
+            if (record == null || !Enum.TryParse(record.role, true, out role) || !Enum.IsDefined(typeof(Role), role))
+            {
+                Debug.LogError("Função inválida no catálogo de navegantes para " + (record == null ? "entrada vazia" : record.name) + ".");
+                continue;
+            }
+            heroes.Add(new Hero(record.id, record.name, record.title, record.rarity, role, record.faction, record.affinity, record.color, record.skill, record.biography, record.hp, record.attack, record.speed));
+        }
+        return heroes.ToArray();
+    }
+
+#if UNITY_EDITOR
+    [UnityEditor.MenuItem("Nácar/Produção/Validar elenco")]
+    public static void ValidateRosterForProduction()
+    {
+        var errors = new List<string>();
+        var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < Roster.Length; i++)
+        {
+            Hero hero = Roster[i];
+            if (hero == null)
+            {
+                errors.Add("Entrada vazia na posição " + i + ".");
+                continue;
+            }
+
+            if (hero.id != i) errors.Add("ID de " + hero.name + " deve corresponder à posição " + i + ".");
+            string normalizedName = NormalizeRosterName(hero.name);
+            if (string.IsNullOrEmpty(normalizedName)) errors.Add("Nome ausente na posição " + i + ".");
+            else if (!seenNames.Add(normalizedName)) errors.Add("Nome duplicado no elenco: " + hero.name + ".");
+
+            if (string.IsNullOrWhiteSpace(hero.title)) errors.Add(hero.name + ": título ausente.");
+            if (string.IsNullOrWhiteSpace(hero.rarity)) errors.Add(hero.name + ": raridade ausente.");
+            if (string.IsNullOrWhiteSpace(hero.faction)) errors.Add(hero.name + ": facção ausente.");
+            if (string.IsNullOrWhiteSpace(hero.affinity)) errors.Add(hero.name + ": afinidade ausente.");
+            if (string.IsNullOrWhiteSpace(hero.skill)) errors.Add(hero.name + ": habilidade ausente.");
+            if (string.IsNullOrWhiteSpace(hero.biography)) errors.Add(hero.name + ": biografia ausente.");
+            if (hero.hp <= 0 || hero.attack <= 0 || hero.speed <= 0) errors.Add(hero.name + ": atributos devem ser maiores que zero.");
+        }
+
+        if (errors.Count > 0)
+        {
+            Debug.LogError("Validação do elenco encontrou " + errors.Count + " problema(s):\n• " + string.Join("\n• ", errors));
+            return;
+        }
+
+        Debug.Log("Elenco validado: " + Roster.Length + " navegantes, IDs contínuos, nomes únicos e fichas obrigatórias preenchidas.");
+    }
+
+    private static string NormalizeRosterName(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+        string decomposed = value.Trim().Normalize(NormalizationForm.FormD);
+        var normalized = new StringBuilder(decomposed.Length);
+        foreach (char character in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
+                normalized.Append(char.ToUpperInvariant(character));
+        }
+        return normalized.ToString().Normalize(NormalizationForm.FormC);
+    }
+#endif
+
+    private readonly Color ink = new Color(.91f,.89f,.81f);
+    private readonly Color muted = new Color(.57f,.62f,.61f);
+    private readonly Color gold = new Color(.83f,.69f,.40f);
+    private readonly Color deep = new Color(.035f,.10f,.12f,.96f);
+    private readonly Color pane = new Color(.055f,.16f,.18f,.91f);
+    private readonly List<VisualActor> actors = new List<VisualActor>();
+    private readonly List<VisualActor> hubActors = new List<VisualActor>();
+    private readonly List<int> owned = new List<int>();
+    private readonly List<int> crew = new List<int>();
+    private readonly List<Relic> relics = new List<Relic>();
+    private readonly Dictionary<int,int> levels = new Dictionary<int,int>();
+    private readonly Dictionary<int,int> xp = new Dictionary<int,int>();
+    private readonly Dictionary<int,int> ranks = new Dictionary<int,int>();
+    private readonly Dictionary<int,int> ascensions = new Dictionary<int,int>();
+    private readonly Dictionary<int,int> skillRanks = new Dictionary<int,int>();
+    private readonly Dictionary<int,int> heroHp = new Dictionary<int,int>();
+    private readonly Dictionary<int,int> skillCooldown = new Dictionary<int,int>();
+    private readonly Dictionary<int,int> wardPoints = new Dictionary<int,int>();
+    private readonly Dictionary<int,int> wardSources = new Dictionary<int,int>();
+    private readonly Dictionary<int,GameObject> wardVisuals = new Dictionary<int,GameObject>();
+    private readonly Dictionary<int,Texture2D> heroPortraits = new Dictionary<int,Texture2D>();
+    private Texture2D illustratedShadowTexture;
+    private readonly Dictionary<int,Texture2D> heroBattleArt = new Dictionary<int,Texture2D>();
+    private readonly Dictionary<int,Sprite> battleSprites = new Dictionary<int,Sprite>();
+    private readonly Dictionary<string,AudioClip> audioClips = new Dictionary<string,AudioClip>();
+    private static Sprite revealBurstSprite;
+    private static Sprite revealRingSprite;
+
+    private Canvas canvas;
+    private RectTransform content;
+    private GameObject hubWorld;
+    private Transform hubCrewRoot;
+    private GameObject arenaWorld;
+    private GameObject summonAltarRoot;
+    private Transform summonAltarSpin;
+    private Transform summonAltarOrbit;
+    private Transform summonAltarCore;
+    private GameObject hubBackdrop;
+    private GameObject arenaBackdrop;
+    private Texture2D loadedBattleBackdrop;
+    private Camera gameCamera;
+    private bool orthographicCameraPreview;
+    private Font displayFont;
+    private Font bodyFont;
+    private Font bodyBoldFont;
+    private Sprite uiPanelFrame;
+    private Coroutine cameraShakeRoutine;
+    private Vector3 cameraShakeAnchor;
+    private AudioSource musicSource;
+    private AudioSource sfxSource;
+    private float musicMix=1f;
+    private float sfxMix=1f;
+    private Page pageBeforeSettings=Page.Bastion;
+    private readonly List<Button> footerButtons=new List<Button>();
+    private readonly List<Image> footerMarkers=new List<Image>();
+    private Text resourceText;
+    private Text hintText;
+    private Page page = Page.Bastion;
+    private int revealHeroId = -1;
+    private int revealRelicId = -1;
+    private bool revealDuplicate;
+    private bool revealFromPearlExchange;
+    private readonly List<int> revealBatchIds = new List<int>();
+    private readonly List<bool> revealBatchDuplicates = new List<bool>();
+    private GameObject crewRevealRoot;
+    private int selectedHero;
+    private int selectedTarget;
+    private AutomaticTargetPolicy automaticTargetPolicy;
+    private readonly List<int> roundTurnOrder = new List<int>();
+    private readonly Dictionary<int,float> combatTurnMeters = new Dictionary<int,float>();
+    private readonly HashSet<int> actorsThisRound = new HashSet<int>();
+    private int activeTurnActor = int.MinValue;
+    private int round = 1;
+    private int campaignWave = 1;
+    private int stage = 1;
+    private const int MaxEnergy=20;
+    private const int ExpeditionEnergyCost=3;
+    private const long EnergyRechargeSeconds=600;
+    private int energy=18;
+    private long energyLastRechargeUnix;
+    private int journeyContractClaimedDay;
+    private int dailyTaskDayStamp;
+    private int dailySummonCount;
+    private int dailyImprovementCount;
+    private int dailyTaskClaimedMask;
+    private bool victoryDailyContractReward;
+    private int victoryRelicId=-1;
+    private int relicMilestoneStage;
+    private bool armoryPreviewMode;
+    private int shells = 420;
+    private int pearls = 8;
+    private int echoCores = 2;
+    private int tideMist = 3;
+    private int skillSeals = 4;
+    private int summons = 0;
+    private int enemiesAlive = 2;
+    private int[] enemyHp = { 120, 135 };
+    private int[] enemyDragTurns = new int[2];
+    private int[] enemyFractureTurns = new int[2];
+    private int markedEnemy = -1;
+    private bool enemyPhase;
+    private bool autoBattle;
+    private Coroutine autoBattleRoutine;
+    private string notice = "A corrente está calma. Escolha seu próximo rumo.";
+    private readonly int[] teamOrder = { 0, 1, 2 };
+
+    private void Start()
+    {
+        Application.targetFrameRate = 60;
+        Screen.orientation = ScreenOrientation.LandscapeLeft;
+#if DEVELOPMENT_BUILD
+        bool relicRevealPreview=Environment.GetEnvironmentVariable("NACAR_PREVIEW_RELIC")=="1";
+        armoryPreviewMode=Environment.GetEnvironmentVariable("NACAR_PREVIEW_ARMORY")=="1" || relicRevealPreview;
+#endif
+        LoadGame();
+        StartCoroutine(EnergyRechargeLoop());
+#if DEVELOPMENT_BUILD
+        // Visual preview only: it neither spends currency nor changes the save.
+        if(armoryPreviewMode)
+        {
+            relics.Clear();
+            if(Environment.GetEnvironmentVariable("NACAR_PREVIEW_RELIC")=="1")
+            {
+                relics.Add(new Relic { id=0,name="Astrolábio de Maré",rarity="Aurora",slot="Selo",attack=18,health=72,equippedHero=-1,detail=RelicDetail(18,72) });
+                revealRelicId=0;
+                page=Page.Summon;
+                notice="";
+            }
+            else
+            {
+            string[] slots={"Lente","Casco","Selo"};
+            string[] rarities={"Vela","Cardume","Maré","Aurora"};
+            for(int i=0;i<12;i++)
+            {
+                int atk=i%3==1?0:3+(i%4)*3;
+                int hp=i%3==0?0:18+(i%5)*12;
+                int owner=i<3?(i==0?0:i):-1;
+                string slot=slots[i%3];
+                relics.Add(new Relic { id=i,name="Peça de demonstração "+(i+1),rarity=rarities[i%4],slot=slot,attack=atk,health=hp,equippedHero=owner,detail=RelicDetail(atk,hp) });
+            }
+            selectedHero=owned.Contains(0)?0:owned[0];
+            page=Page.Armory;
+            notice="";
+            }
+        }
+        else if(Environment.GetEnvironmentVariable("NACAR_PREVIEW_VICTORY")=="1")
+        {
+            victoryPending=true;
+            battleStarted=true;
+            victoryStage=stage;
+            victoryRounds=6;
+        victoryStars=3;
+        victoryStarPearls=9;
+            campaignWave=3;
+            victoryDailyContractReward=Environment.GetEnvironmentVariable("NACAR_PREVIEW_CONTRACT_REWARD")=="1";
+            page=Page.Expedition;
+            notice="";
+        }
+        else if(Environment.GetEnvironmentVariable("NACAR_PREVIEW_CONTRACT")=="1")
+        {
+            // UI-only daily contract preview; this date is never saved.
+            journeyContractClaimedDay=CurrentLocalDayStamp();
+        }
+        else if(Environment.GetEnvironmentVariable("NACAR_PREVIEW_BATCH")=="1")
+        {
+            int[] previewIds={0,1,2,3,4,5,6,7,8,9};
+            bool[] previewDuplicates={false,true,false,false,true,false,true,false,true,false};
+            revealBatchIds.AddRange(previewIds);
+            revealBatchDuplicates.AddRange(previewDuplicates);
+            revealHeroId=previewIds[0];
+            selectedHero=previewIds[0];
+            revealDuplicate=false;
+            revealFromPearlExchange=false;
+            notice="";
+        }
+        else if(Environment.GetEnvironmentVariable("NACAR_PREVIEW_REVEAL")=="1")
+        {
+            revealHeroId=5;
+            revealDuplicate=false;
+            notice="";
+        }
+#endif
+        CreateWorld();
+        InitializeAudio();
+        CreateInterface();
+        RenderPage();
+    }
+
+    private void Update()
+    {
+        float t = Time.time;
+        AnimateActors(actors,t);
+        AnimateActors(hubActors,t);
+        if(summonAltarRoot!=null && summonAltarRoot.activeInHierarchy)
+        {
+            if(summonAltarSpin!=null) summonAltarSpin.localRotation=Quaternion.Euler(0f,Mathf.Sin(t*.32f)*8f,Mathf.Sin(t*.23f)*3f);
+            if(summonAltarOrbit!=null) summonAltarOrbit.localRotation=Quaternion.Euler(0f,0f,t*24f);
+            if(summonAltarCore!=null)
+            {
+                float pulse=1f+Mathf.Sin(t*1.7f)*.035f;
+                summonAltarCore.localScale=Vector3.one*(.56f*pulse);
+            }
+        }
+    }
+
+    private void AnimateActors(List<VisualActor> collection,float time)
+    {
+        for (int i = 0; i < collection.Count; i++)
+        {
+            var actor = collection[i];
+            if (actor.root == null || !actor.root.gameObject.activeInHierarchy) continue;
+            float bob = Mathf.Sin(time * (actor.enemy ? 1.45f : 1.1f) + actor.phase) * (actor.billboard ? .052f : .045f);
+            actor.root.position = new Vector3(actor.home.x, actor.home.y + bob, actor.home.z);
+            if(actor.billboard)
+            {
+                float breath=1f+Mathf.Sin(time*(actor.enemy?1.52f:1.27f)+actor.phase*.71f)*.012f;
+                float sway=Mathf.Sin(time*(actor.enemy?.78f:.66f)+actor.phase)* (actor.enemy?1.55f:1.2f);
+                actor.root.localScale=actor.baseScale*breath;
+                actor.root.rotation=actor.baseRotation*Quaternion.Euler(0f,0f,sway);
+                if(actor.focusAura!=null)
+                    actor.focusAura.localRotation=Quaternion.Euler(0f,0f,time*.28f+actor.phase*.25f);
+            }
+            else actor.root.Rotate(Vector3.up, Mathf.Sin(time * .45f + actor.phase) * .08f * Time.deltaTime);
+        }
+    }
+
+    private void LoadGame()
+    {
+        automaticTargetPolicy=(AutomaticTargetPolicy)Mathf.Clamp(PlayerPrefs.GetInt("nacar_auto_target_policy",0),0,2);
+        if (PlayerPrefs.GetInt("nacar_initialized", 0) == 0)
+        {
+            owned.AddRange(new[] { 0, 1, 2 });
+            crew.AddRange(new[] { 0, 1, 2 });
+            if(!armoryPreviewMode)
+            {
+                PlayerPrefs.SetInt("nacar_shells", shells);
+                PlayerPrefs.SetInt("nacar_pearls", pearls);
+                PlayerPrefs.SetInt("nacar_initialized", 1);
+            }
+        }
+        else
+        {
+            shells = PlayerPrefs.GetInt("nacar_shells", 420);
+            pearls = PlayerPrefs.GetInt("nacar_pearls", 8);
+            echoCores = PlayerPrefs.GetInt("nacar_echo_cores", 2);
+            tideMist = PlayerPrefs.GetInt("nacar_tide_mist", 3);
+            skillSeals = PlayerPrefs.GetInt("nacar_skill_seals", 4);
+            stage = PlayerPrefs.GetInt("nacar_stage", 1);
+            summons = PlayerPrefs.GetInt("nacar_summons", 0);
+            ParseIds(PlayerPrefs.GetString("nacar_owned", "0,1,2"), owned);
+            ParseIds(PlayerPrefs.GetString("nacar_crew", "0,1,2"), crew);
+        }
+        if (crew.Count == 0) crew.AddRange(owned.Take(3));
+        if (owned.Count == 0) owned.AddRange(new[] { 0, 1, 2 });
+        energy=PlayerPrefs.GetInt("nacar_energy",18);
+        journeyContractClaimedDay=PlayerPrefs.GetInt("nacar_journey_contract_day",0);
+        dailyTaskDayStamp=PlayerPrefs.GetInt("nacar_daily_task_day",CurrentLocalDayStamp());
+        dailySummonCount=Mathf.Max(0,PlayerPrefs.GetInt("nacar_daily_summons",0));
+        dailyImprovementCount=Mathf.Max(0,PlayerPrefs.GetInt("nacar_daily_improvements",0));
+        dailyTaskClaimedMask=PlayerPrefs.GetInt("nacar_daily_claimed",0)&6;
+        relicMilestoneStage=PlayerPrefs.GetInt("nacar_relic_milestone_stage",Mathf.Max(0,((stage-1)/3)*3));
+        long.TryParse(PlayerPrefs.GetString("nacar_energy_tick","0"),out energyLastRechargeUnix);
+        if(energyLastRechargeUnix<=0) energyLastRechargeUnix=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        RefreshEnergy();
+        selectedHero = owned[0];
+        foreach (var h in Roster)
+        {
+            levels[h.id] = PlayerPrefs.GetInt("nacar_level_" + h.id, 1);
+            xp[h.id] = PlayerPrefs.GetInt("nacar_xp_" + h.id, 0);
+            ranks[h.id] = PlayerPrefs.GetInt("nacar_rank_" + h.id, Mathf.Clamp(Mathf.CeilToInt(levels[h.id] / 10f), 1, 6));
+            ascensions[h.id] = PlayerPrefs.GetInt("nacar_ascension_" + h.id, 0);
+            skillRanks[h.id] = PlayerPrefs.GetInt("nacar_skill_" + h.id, 1);
+            levels[h.id] = Mathf.Clamp(levels[h.id], 1, ranks[h.id] * 10);
+            heroHp[h.id] = h.hp;
+            skillCooldown[h.id] = 0;
+            wardPoints[h.id] = 0;
+        }
+        string savedRelicsV3 = PlayerPrefs.GetString("nacar_relics_v3", "");
+        string savedRelics = PlayerPrefs.GetString("nacar_relics_v2", "");
+        if (!string.IsNullOrEmpty(savedRelicsV3))
+        {
+            foreach (string entry in savedRelicsV3.Split('|'))
+            {
+                string[] fields = entry.Split(':'); int atk, hp, owner;
+                if (fields.Length == 7 && int.TryParse(fields[3], out atk) && int.TryParse(fields[4], out hp) && int.TryParse(fields[6], out owner))
+                    relics.Add(new Relic { id = relics.Count, name = fields[1], rarity = fields[2], attack = atk, health = hp, slot = fields[5], equippedHero = owner, detail = RelicDetail(atk, hp) });
+            }
+        }
+        else if (!string.IsNullOrEmpty(savedRelics))
+        {
+            foreach (string entry in savedRelics.Split('|'))
+            {
+                string[] fields = entry.Split(':'); int atk, hp;
+                if (fields.Length == 4 && int.TryParse(fields[2], out atk) && int.TryParse(fields[3], out hp))
+                    relics.Add(new Relic { id = relics.Count, name = fields[0], rarity = fields[1], attack = atk, health = hp, slot = "Legado", equippedHero = -2, detail = RelicDetail(atk, hp) });
+            }
+        }
+        else
+        {
+            // Migrate the first prototype's attack-only relic list without losing save data.
+            foreach (string part in PlayerPrefs.GetString("nacar_relic_attack", "").Split(','))
+            {
+                int atk;
+                if (int.TryParse(part, out atk))
+                    relics.Add(new Relic { id = relics.Count, name = "Bússola de Vento", rarity = "Vela", detail = RelicDetail(atk, 0), attack = atk, health = 0, slot = "Legado", equippedHero = -2 });
+            }
+        }
+        if(dailyTaskDayStamp!=CurrentLocalDayStamp())
+        {
+            ResetDailyTaskProgress();
+            SaveGame();
+        }
+    }
+
+    private void RefreshEnergy()
+    {
+        long now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        energy=Mathf.Clamp(energy,0,MaxEnergy);
+        if(energy>=MaxEnergy){energy=MaxEnergy;energyLastRechargeUnix=now;return;}
+        if(energyLastRechargeUnix<=0 || energyLastRechargeUnix>now){energyLastRechargeUnix=now;return;}
+        long intervals=(now-energyLastRechargeUnix)/EnergyRechargeSeconds;
+        if(intervals<=0) return;
+        energy=Math.Min(MaxEnergy,energy+(int)Math.Min(intervals,MaxEnergy));
+        energyLastRechargeUnix+=intervals*EnergyRechargeSeconds;
+        if(energy>=MaxEnergy){energy=MaxEnergy;energyLastRechargeUnix=now;}
+    }
+
+    private IEnumerator EnergyRechargeLoop()
+    {
+        while(true)
+        {
+            yield return new WaitForSecondsRealtime(5f);
+            int before=energy;
+            RefreshEnergy();
+            if(before!=energy){SaveGame();UpdateResources();}
+        }
+    }
+
+    private void ParseIds(string raw, List<int> target)
+    {
+        target.Clear();
+        foreach (string part in raw.Split(','))
+        {
+            int value;
+            if (int.TryParse(part, out value) && value >= 0 && value < Roster.Length && !target.Contains(value)) target.Add(value);
+        }
+    }
+
+    private void SaveGame()
+    {
+        if(armoryPreviewMode) return;
+        RefreshEnergy();
+        PlayerPrefs.SetInt("nacar_shells", shells);
+        PlayerPrefs.SetInt("nacar_pearls", pearls);
+        PlayerPrefs.SetInt("nacar_echo_cores", echoCores);
+        PlayerPrefs.SetInt("nacar_tide_mist", tideMist);
+        PlayerPrefs.SetInt("nacar_skill_seals", skillSeals);
+        PlayerPrefs.SetInt("nacar_stage", stage);
+        PlayerPrefs.SetInt("nacar_relic_milestone_stage", relicMilestoneStage);
+        PlayerPrefs.SetInt("nacar_energy", energy);
+        PlayerPrefs.SetInt("nacar_journey_contract_day", journeyContractClaimedDay);
+        PlayerPrefs.SetInt("nacar_daily_task_day", dailyTaskDayStamp);
+        PlayerPrefs.SetInt("nacar_daily_summons", dailySummonCount);
+        PlayerPrefs.SetInt("nacar_daily_improvements", dailyImprovementCount);
+        PlayerPrefs.SetInt("nacar_daily_claimed", dailyTaskClaimedMask);
+        PlayerPrefs.SetString("nacar_energy_tick", energyLastRechargeUnix.ToString());
+        PlayerPrefs.SetInt("nacar_summons", summons);
+        PlayerPrefs.SetString("nacar_owned", string.Join(",", owned.Select(x => x.ToString()).ToArray()));
+        PlayerPrefs.SetString("nacar_crew", string.Join(",", crew.Select(x => x.ToString()).ToArray()));
+        PlayerPrefs.SetString("nacar_relic_attack", string.Join(",", relics.Select(x => x.attack.ToString()).ToArray()));
+        PlayerPrefs.SetString("nacar_relics_v2", string.Join("|", relics.Select(x => x.name + ":" + x.rarity + ":" + x.attack + ":" + x.health).ToArray()));
+        PlayerPrefs.SetString("nacar_relics_v3", string.Join("|", relics.Select(x => x.id + ":" + x.name + ":" + x.rarity + ":" + x.attack + ":" + x.health + ":" + (x.slot ?? "Legado") + ":" + x.equippedHero).ToArray()));
+        foreach (var pair in levels) PlayerPrefs.SetInt("nacar_level_" + pair.Key, pair.Value);
+        foreach (var pair in xp) PlayerPrefs.SetInt("nacar_xp_" + pair.Key, pair.Value);
+        foreach (var pair in ranks) PlayerPrefs.SetInt("nacar_rank_" + pair.Key, pair.Value);
+        foreach (var pair in ascensions) PlayerPrefs.SetInt("nacar_ascension_" + pair.Key, pair.Value);
+        foreach (var pair in skillRanks) PlayerPrefs.SetInt("nacar_skill_" + pair.Key, pair.Value);
+        PlayerPrefs.Save();
+    }
+
+    private int LevelCap(int id) { return ranks[id] * 10; }
+    private int CurrentLocalDayStamp()
+    {
+        DateTime today=DateTime.Now;
+        return today.Year*10000+today.Month*100+today.Day;
+    }
+    private void ResetDailyTaskProgress()
+    {
+        dailyTaskDayStamp=CurrentLocalDayStamp();
+        dailySummonCount=0;
+        dailyImprovementCount=0;
+        dailyTaskClaimedMask=0;
+    }
+    private void EnsureDailyTaskProgressIsCurrent()
+    {
+        if(dailyTaskDayStamp==CurrentLocalDayStamp()) return;
+        ResetDailyTaskProgress();
+        SaveGame();
+    }
+    private void RecordDailySummons(int count)
+    {
+        EnsureDailyTaskProgressIsCurrent();
+        dailySummonCount=Mathf.Min(999,dailySummonCount+Mathf.Max(0,count));
+    }
+    private void RecordDailyImprovement()
+    {
+        EnsureDailyTaskProgressIsCurrent();
+        dailyImprovementCount=Mathf.Min(999,dailyImprovementCount+1);
+    }
+    private bool IsDailyTaskClaimed(int taskId) { return (dailyTaskClaimedMask&(1<<taskId))!=0; }
+    private void ClaimDailyTaskReward(int taskId)
+    {
+        EnsureDailyTaskProgressIsCurrent();
+        if((taskId==1 && dailySummonCount<1) || (taskId==2 && dailyImprovementCount<1) || taskId<1 || taskId>2 || IsDailyTaskClaimed(taskId))
+        {
+            notice="Conclua a tarefa antes de receber a recompensa.";
+            RenderPage();
+            return;
+        }
+        dailyTaskClaimedMask|=1<<taskId;
+        shells+=80;
+        if(taskId==2) skillSeals++;
+        SaveGame();
+        notice=taskId==1?"Tarefa concluída: +80 Conchas.":"Tarefa concluída: +80 Conchas e +1 Selo de Corrente.";
+        RenderPage();
+    }
+    private bool JourneyContractCompleteToday() { return journeyContractClaimedDay==CurrentLocalDayStamp(); }
+    private int RelicAttackBonus() { return relics.Where(x => x.equippedHero == -2).Sum(x => x.attack); }
+    private int RelicHealthBonus() { return relics.Where(x => x.equippedHero == -2).Sum(x => x.health); }
+    private int HeroRelicAttackBonus(int id) { return relics.Where(x => x.equippedHero == id).Sum(x => x.attack); }
+    private int HeroRelicHealthBonus(int id) { return relics.Where(x => x.equippedHero == id).Sum(x => x.health); }
+    private int HeroSpeed(int id) { return Roster[id].speed; }
+    private int FactionCount(int id) { string faction=Roster[id].faction; return crew.Count(member=>member>=0 && member<Roster.Length && Roster[member].faction==faction); }
+    private int FactionResonancePercent(int id) { if(!crew.Contains(id)) return 0; int allies=FactionCount(id); return allies<2?0:Math.Min(8,(allies-1)*4); }
+    private int CrewResonancePercent() { return crew.Count==0?0:crew.Max(id=>FactionResonancePercent(id)); }
+    private int HeroMaxHp(int id) { Hero h=Roster[id]; int baseValue=h.hp+(levels[id]-1)*8+(ranks[id]-1)*14+ascensions[id]*4+RelicHealthBonus()+HeroRelicHealthBonus(id); return Mathf.RoundToInt(baseValue*(100+FactionResonancePercent(id))/100f); }
+    private int HeroAttack(int id) { Hero h=Roster[id]; int baseValue=h.attack+(levels[id]-1)*2+(ranks[id]-1)*3+ascensions[id]+RelicAttackBonus()+HeroRelicAttackBonus(id); return Mathf.RoundToInt(baseValue*(100+FactionResonancePercent(id))/100f); }
+    private bool IsNeedleRegion() { return (stage-1)%2==1; }
+    private string BattleRegionName() { return IsNeedleRegion()?"Arquipélago das Agulhas":"Terraços da Vigília"; }
+    private string BattleRegionShortName() { return IsNeedleRegion()?"Ilhas das Agulhas":"Terraços da Vigília"; }
+    private string BattleBackdropPath() { return IsNeedleRegion()?"Environments/needles-archipelago-v01":"Environments/battle-sky-vigil-v01"; }
+    private string EnemyName(int id)
+    {
+        if(IsNeedleRegion())
+        {
+            if(campaignWave>=3 && id==1) return "Arauto das Agulhas";
+            return id==0?"Sentinela de Bruma":"Manta das Agulhas";
+        }
+        if(campaignWave>=3) return id==0?"Guardião de Sal":"Arauto da Vigília";
+        return id==0?"Guardião de Sal":"Rastreador de Sal";
+    }
+
+    private void CreateWorld()
+    {
+        gameCamera = Camera.main;
+        if (gameCamera == null) gameCamera = FindObjectOfType<Camera>();
+        if (gameCamera == null) gameCamera = new GameObject("Main Camera").AddComponent<Camera>();
+        gameCamera.tag = "MainCamera";
+        orthographicCameraPreview = Environment.GetEnvironmentVariable("NACAR_CAMERA_ORTHOGRAPHIC") == "1";
+        gameCamera.clearFlags = CameraClearFlags.SolidColor;
+        gameCamera.backgroundColor = new Color(.34f,.54f,.61f);
+        // A fixed three-quarter perspective gives the stone floor and rear
+        // architecture real depth, matching the battle view used throughout
+        // the collection RPG genre while keeping the composition readable.
+        gameCamera.orthographic = orthographicCameraPreview;
+        gameCamera.fieldOfView = 40f;
+        gameCamera.orthographicSize = 7.7f;
+        gameCamera.nearClipPlane = .1f;
+        gameCamera.farClipPlane = 100f;
+        gameCamera.transform.position = new Vector3(6.0f, 12.0f, -15.0f);
+        gameCamera.transform.LookAt(new Vector3(0,.2f,1.6f));
+
+        RenderSettings.ambientLight = new Color(.57f,.64f,.68f);
+        RenderSettings.ambientIntensity = .8f;
+        var sun = new GameObject("Sun - nacre morning").AddComponent<Light>();
+        sun.type = LightType.Directional;
+        sun.intensity = 1.2f;
+        sun.color = new Color(1f,.85f,.68f);
+        sun.shadows = LightShadows.Soft;
+        sun.shadowStrength = .48f;
+        sun.transform.rotation = Quaternion.Euler(44,-28,0);
+
+        hubWorld = new GameObject("Bastion - floating harbor");
+        BuildHub();
+        CreateHubBackdrop();
+        arenaWorld = new GameObject("Arena - first expedition");
+        BuildArena();
+        CreateArenaBackdrop();
+        SetWorldMode(false);
+    }
+
+    private void BuildHub()
+    {
+        var island = Primitive(PrimitiveType.Cylinder, "Floating bastion", hubWorld.transform, new Vector3(0,-1.15f,1.6f), new Vector3(17f,1.15f,10f), new Color(.43f,.52f,.49f), .24f);
+        island.transform.rotation = Quaternion.Euler(0,0,0);
+        // The island top is at y=0. Keep the plaza just above it so its pale
+        // surface and compass inlays remain visible instead of being buried.
+        Primitive(PrimitiveType.Cylinder, "Pearl plaza", hubWorld.transform, new Vector3(0,-.04f,1.2f), new Vector3(13.8f,.10f,7.8f), new Color(.82f,.77f,.64f), .28f);
+        CreateTorus("Compass inlay - outer",hubWorld.transform,new Vector3(0,.018f,1.2f),5.95f,.035f,64,new Color(.57f,.43f,.27f),.68f,false);
+        CreateTorus("Compass inlay - inner",hubWorld.transform,new Vector3(0,.019f,1.2f),4.35f,.022f,64,new Color(.65f,.53f,.35f),.72f,false);
+        for(int spoke=0;spoke<8;spoke++)
+        {
+            float angle=spoke*Mathf.PI/4f;
+            float degrees=angle*Mathf.Rad2Deg;
+            var mark=Primitive(PrimitiveType.Cube,"Compass point - "+(spoke+1),hubWorld.transform,
+                new Vector3(Mathf.Cos(angle)*5.15f,.024f,1.2f+Mathf.Sin(angle)*5.15f),new Vector3(.92f,.025f,.035f),new Color(.65f,.53f,.35f),.58f);
+            mark.transform.localRotation=Quaternion.Euler(0,-degrees,0);
+        }
+        for (int i = 0; i < 7; i++)
+        {
+            float x = -7.2f + i * 2.4f;
+            float z = (i % 2 == 0) ? 5.3f : 4.2f;
+            CreateBuilding(hubWorld.transform, x, z, i);
+        }
+        for (int i = 0; i < 8; i++)
+        {
+            float x = Mathf.Cos(i * Mathf.PI / 4) * 7.4f;
+            float z = 1.2f + Mathf.Sin(i * Mathf.PI / 4) * 4.2f;
+            Primitive(PrimitiveType.Sphere, "Hanging island stone", hubWorld.transform, new Vector3(x,-2.5f,z), new Vector3(1.4f,.7f,1.2f), new Color(.34f,.40f,.39f), .2f);
+            Primitive(PrimitiveType.Cylinder, "Beacon", hubWorld.transform, new Vector3(x*.75f,.45f,z*.72f), new Vector3(.10f,.65f,.10f), new Color(.78f,.57f,.31f), .25f);
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            float x = -11 + i * 7.4f;
+            var cloud = Primitive(PrimitiveType.Sphere, "Cloud bank", hubWorld.transform, new Vector3(x,4f,14f + (i%2)*1.5f), new Vector3(7f,1.5f,2.5f), new Color(.78f,.85f,.84f), 0f);
+        }
+        Primitive(PrimitiveType.Cylinder,"Compass beacon plinth",hubWorld.transform,new Vector3(0,.20f,0),new Vector3(2.45f,.20f,2.45f),new Color(.26f,.37f,.36f),.48f);
+        CreateTorus("Compass halo - brass",hubWorld.transform,new Vector3(0,.49f,0),1.55f,.075f,48,new Color(.78f,.58f,.31f),.72f,true);
+        var gateway=CreateTorus("Skyway gateway - nacre",hubWorld.transform,new Vector3(0,1.85f,0),1.34f,.105f,48,new Color(.43f,.79f,.72f),.84f,true);
+        var crossedGateway=CreateTorus("Skyway gateway - crossed tide",hubWorld.transform,new Vector3(0,1.85f,0),1.14f,.065f,48,new Color(.77f,.58f,.36f),.78f,true);
+        crossedGateway.transform.localRotation=Quaternion.Euler(0,48,0);
+        for(int side=-1;side<=1;side+=2)
+        {
+            Primitive(PrimitiveType.Cylinder,"Gateway pillar",hubWorld.transform,new Vector3(side*1.30f,.91f,.06f),new Vector3(.19f,.72f,.19f),new Color(.71f,.61f,.43f),.68f);
+            var cap=Primitive(PrimitiveType.Sphere,"Gateway pearl cap",hubWorld.transform,new Vector3(side*1.30f,1.69f,.06f),new Vector3(.24f,.24f,.24f),new Color(.36f,.82f,.75f),.9f);
+            AddWorldGlow(cap.GetComponent<Renderer>(),new Color(.16f,.56f,.52f));
+        }
+        var beaconOrb = Primitive(PrimitiveType.Sphere, "Central navigation pearl", hubWorld.transform, new Vector3(0,1.75f,.12f), new Vector3(.66f,.66f,.66f), new Color(.30f,.88f,.85f), .8f);
+        AddWorldGlow(beaconOrb.GetComponent<Renderer>(), new Color(.22f,.85f,.83f));
+        CreateHubCrewDisplay();
+    }
+
+    private void CreateHubCrewDisplay()
+    {
+        if(hubCrewRoot!=null) Destroy(hubCrewRoot.gameObject);
+        hubActors.Clear();
+        hubCrewRoot=new GameObject("Bastion active crew").transform;
+        hubCrewRoot.SetParent(hubWorld.transform,false);
+        for(int i=0;i<Mathf.Min(3,crew.Count);i++)
+        {
+            int id=crew[i];
+            if(id<0 || id>=Roster.Length) continue;
+            Texture2D art=LoadHeroBattleArt(id);
+            if(art==null) continue;
+            Vector3 position;
+            float scale;
+            if(i==0){position=new Vector3(0f,.055f,-1.25f);scale=1.14f;}
+            else if(i==1){position=new Vector3(-2.65f,.045f,.12f);scale=.82f;}
+            else {position=new Vector3(2.65f,.045f,.32f);scale=.82f;}
+            float pixelsPerUnit=(id==3 || id==5 || id==10)?400f:320f;
+            VisualActor actor=BuildIllustratedActor(hubCrewRoot,"Bastião - "+Roster[id].name,id,position,art,false,scale,pixelsPerUnit);
+            if(i==0) actor.focusAura=CreateHubFocusAura(actor.root,Roster[id]);
+            hubActors.Add(actor);
+        }
+    }
+
+    private Transform CreateHubFocusAura(Transform actor,Hero hero)
+    {
+        var aura=new GameObject("Captain - orbiting tide motes").transform;
+        aura.SetParent(actor,false);
+        aura.localPosition=new Vector3(0f,1.44f,.27f);
+        Color current=Color.Lerp(hero.color,new Color(.39f,.95f,.87f),.42f);
+        var outer=CreateTorus("Idle current - outer meridian",aura,Vector3.zero,.61f,.022f,48,current,.9f,true);
+        outer.transform.localRotation=Quaternion.Euler(0f,0f,11f);
+        var inner=CreateTorus("Idle current - inner meridian",aura,Vector3.zero,.43f,.018f,40,Color.Lerp(current,Color.white,.2f),.94f,true);
+        inner.transform.localRotation=Quaternion.Euler(0f,0f,-29f);
+        for(int i=0;i<4;i++)
+        {
+            float angle=Mathf.PI*.5f*i+Mathf.PI*.25f;
+            var mote=Primitive(PrimitiveType.Sphere,"Orbiting captain pearl",aura,
+                new Vector3(Mathf.Cos(angle)*.55f,Mathf.Sin(angle)*.55f,0f),new Vector3(.115f,.115f,.115f),
+                Color.Lerp(current,Color.white,.35f),.96f);
+            AddWorldGlow(mote.GetComponent<Renderer>(),current);
+        }
+        return aura;
+    }
+
+    private GameObject CreateTorus(string label,Transform parent,Vector3 position,float radius,float tube,int segments,Color color,float gloss,bool vertical)
+    {
+        const int sides=10;
+        var go=new GameObject(label,typeof(MeshFilter),typeof(MeshRenderer));
+        go.transform.SetParent(parent,false);
+        go.transform.localPosition=position;
+        var vertices=new Vector3[(segments+1)*(sides+1)];
+        var uv=new Vector2[vertices.Length];
+        for(int i=0;i<=segments;i++)
+        for(int j=0;j<=sides;j++)
+        {
+            float a=i*Mathf.PI*2f/segments;
+            float b=j*Mathf.PI*2f/sides;
+            int k=i*(sides+1)+j;
+            float ring=radius+tube*Mathf.Cos(b);
+            vertices[k]=vertical
+                ?new Vector3(ring*Mathf.Cos(a),ring*Mathf.Sin(a),tube*Mathf.Sin(b))
+                :new Vector3(ring*Mathf.Cos(a),tube*Mathf.Sin(b),ring*Mathf.Sin(a));
+            uv[k]=new Vector2(i/(float)segments,j/(float)sides);
+        }
+        var triangles=new int[segments*sides*6];
+        int t=0;
+        for(int i=0;i<segments;i++)
+        for(int j=0;j<sides;j++)
+        {
+            int a=i*(sides+1)+j,b=(i+1)*(sides+1)+j,c=b+1,d=a+1;
+            triangles[t++]=a;triangles[t++]=b;triangles[t++]=c;
+            triangles[t++]=a;triangles[t++]=c;triangles[t++]=d;
+        }
+        var mesh=new Mesh();
+        mesh.name=label+" mesh";
+        mesh.vertices=vertices;mesh.uv=uv;mesh.triangles=triangles;mesh.RecalculateNormals();mesh.RecalculateBounds();
+        go.GetComponent<MeshFilter>().sharedMesh=mesh;
+        var shared=Resources.Load<Material>("NacarStandard");
+        var material=new Material(shared);material.color=color;material.SetFloat("_Glossiness",gloss);
+        go.GetComponent<Renderer>().material=material;
+        return go;
+    }
+
+    private void CreateBuilding(Transform root, float x, float z, int index)
+    {
+        Color[] stone = { new Color(.34f,.43f,.42f), new Color(.46f,.43f,.35f), new Color(.40f,.49f,.47f) };
+        Color[] sail = { new Color(.13f,.44f,.46f), new Color(.71f,.39f,.29f), new Color(.26f,.49f,.43f) };
+        var building=new GameObject("Bastion landmark - "+(index+1)).transform;
+        building.SetParent(root,false);
+        building.localPosition=new Vector3(x,0,z);
+        if(index%2==1) building.localRotation=Quaternion.Euler(0,90,0);
+
+        float height = 1.75f + (index % 3) * .58f;
+        Color masonry=stone[index%stone.Length];
+        Color canvas=sail[index%sail.Length];
+        Primitive(PrimitiveType.Cylinder,"Carved shell foundation",building,new Vector3(0,.12f,0),new Vector3(1.72f,.08f,1.55f),new Color(.64f,.55f,.38f),.36f);
+        Primitive(PrimitiveType.Cylinder,"Pearl inlay course",building,new Vector3(0,.25f,0),new Vector3(1.52f,.045f,1.38f),new Color(.75f,.69f,.53f),.72f);
+
+        if(index%3==1) CreateChamferedHarborHall(building,height,masonry);
+        else Primitive(PrimitiveType.Cylinder,"Harbor hall",building,new Vector3(0,height*.5f,0),new Vector3(1.34f,height*.5f,1.20f),masonry,.28f);
+        Primitive(PrimitiveType.Cylinder,"Brass cornice",building,new Vector3(0,height-.08f,0),new Vector3(1.46f,.06f,1.32f),new Color(.70f,.49f,.28f),.72f);
+
+        // Curved, double-sided canvas replaces the solid slabs used in the first blockout.
+        CreateSailCanvas("Sail canopy - harborward",building,
+            new Vector3(-.82f,height-.05f,-.72f),new Vector3(.82f,height-.05f,-.72f),
+            new Vector3(.82f,height+.34f,-.02f),new Vector3(-.82f,height+.34f,-.02f),canvas,true,.075f);
+        CreateSailCanvas("Sail canopy - cloudward",building,
+            new Vector3(-.82f,height-.05f,.72f),new Vector3(.82f,height-.05f,.72f),
+            new Vector3(.82f,height+.34f,.02f),new Vector3(-.82f,height+.34f,.02f),Color.Lerp(canvas,Color.white,.12f),false,.075f);
+        var ridge=Primitive(PrimitiveType.Cylinder,"Roof ridge spar",building,new Vector3(0,height+.35f,0),new Vector3(.065f,.88f,.065f),new Color(.70f,.49f,.28f),.56f);
+        ridge.transform.localRotation=Quaternion.Euler(0,0,90);
+        for(int side=-1;side<=1;side+=2)
+        {
+            var eave=Primitive(PrimitiveType.Cylinder,"Sail canopy eave spar",building,new Vector3(0,height-.045f,side*.72f),new Vector3(.045f,.84f,.045f),new Color(.62f,.43f,.27f),.42f);
+            eave.transform.localRotation=Quaternion.Euler(0,0,90);
+        }
+
+        Primitive(PrimitiveType.Cube,"Recessed sea-door",building,new Vector3(0,.43f,-.58f),new Vector3(.37f,.84f,.07f),new Color(.10f,.20f,.20f),.12f);
+        for(int side=-1;side<=1;side+=2)
+        {
+            Primitive(PrimitiveType.Cylinder,"Door jamb",building,new Vector3(side*.29f,.47f,-.60f),new Vector3(.10f,.47f,.10f),new Color(.67f,.48f,.29f),.54f);
+            var window=Primitive(PrimitiveType.Sphere,"Lantern window",building,new Vector3(side*.43f,height*.67f,-.58f),new Vector3(.21f,.26f,.09f),new Color(.97f,.70f,.37f),.78f);
+            if(index%2==0) AddWorldGlow(window.GetComponent<Renderer>(),new Color(.76f,.40f,.16f));
+        }
+        CreateSailCanvas("House sail pennant",building,
+            new Vector3(.56f,height+.53f,-.04f),new Vector3(.56f,height+.88f,-.04f),
+            new Vector3(.98f,height+.80f,-.04f),new Vector3(.98f,height+.57f,-.04f),canvas,true,.035f);
+        Primitive(PrimitiveType.Cylinder,"Pennant mast",building,new Vector3(.57f,height+.55f,.08f),new Vector3(.045f,.38f,.045f),new Color(.69f,.48f,.28f),.48f);
+    }
+
+    private GameObject CreateChamferedHarborHall(Transform parent,float height,Color color)
+    {
+        var go=new GameObject("Harbor hall - chamfered shell",typeof(MeshFilter),typeof(MeshRenderer));
+        go.transform.SetParent(parent,false);
+        const int sides=8;
+        float[] ys={.28f,.43f,height-.22f,height};
+        float[] halfWidths={.63f,.67f,.60f,.54f};
+        float[] halfDepths={.55f,.58f,.52f,.47f};
+        var vertices=new Vector3[ys.Length*sides];
+        var uv=new Vector2[vertices.Length];
+        for(int ring=0;ring<ys.Length;ring++)
+        {
+            float hx=halfWidths[ring],hz=halfDepths[ring],cut=Mathf.Min(hx,hz)*.20f;
+            Vector2[] outline={
+                new Vector2(-hx+cut,hz),new Vector2(hx-cut,hz),new Vector2(hx,hz-cut),new Vector2(hx,-hz+cut),
+                new Vector2(hx-cut,-hz),new Vector2(-hx+cut,-hz),new Vector2(-hx,-hz+cut),new Vector2(-hx,hz-cut)
+            };
+            for(int i=0;i<sides;i++)
+            {
+                int index=ring*sides+i;
+                vertices[index]=new Vector3(outline[i].x,ys[ring],outline[i].y);
+                uv[index]=new Vector2((outline[i].x+hx)/(2f*hx),ys[ring]/height);
+            }
+        }
+        var triangles=new List<int>();
+        for(int ring=0;ring<ys.Length-1;ring++)
+        for(int i=0;i<sides;i++)
+        {
+            int next=(i+1)%sides;
+            int a=ring*sides+i,b=ring*sides+next,c=(ring+1)*sides+next,d=(ring+1)*sides+i;
+            triangles.Add(a);triangles.Add(b);triangles.Add(c);
+            triangles.Add(a);triangles.Add(c);triangles.Add(d);
+        }
+        int topCenter=vertices.Length;
+        Array.Resize(ref vertices,vertices.Length+1);
+        Array.Resize(ref uv,uv.Length+1);
+        vertices[topCenter]=new Vector3(0,height,0);uv[topCenter]=new Vector2(.5f,1f);
+        int topRing=(ys.Length-1)*sides;
+        for(int i=0;i<sides;i++){triangles.Add(topCenter);triangles.Add(topRing+i);triangles.Add(topRing+(i+1)%sides);}
+        var mesh=new Mesh();mesh.name="Chamfered harbor shell mesh";mesh.vertices=vertices;mesh.uv=uv;mesh.triangles=triangles.ToArray();mesh.RecalculateNormals();mesh.RecalculateBounds();
+        go.GetComponent<MeshFilter>().sharedMesh=mesh;
+        var material=new Material(Resources.Load<Material>("NacarStandard"));material.color=color;material.SetFloat("_Glossiness",.3f);
+        go.GetComponent<MeshRenderer>().material=material;
+        return go;
+    }
+
+    private GameObject CreateSailCanvas(string label,Transform parent,Vector3 corner00,Vector3 corner10,Vector3 corner11,Vector3 corner01,Color color,bool reverse,float billow)
+    {
+        const int divisions=6;
+        int width=divisions+1;
+        var vertices=new Vector3[width*width];
+        var uv=new Vector2[vertices.Length];
+        for(int y=0;y<=divisions;y++)
+        for(int x=0;x<=divisions;x++)
+        {
+            float u=x/(float)divisions,v=y/(float)divisions;
+            Vector3 low=Vector3.Lerp(corner00,corner10,u),high=Vector3.Lerp(corner01,corner11,u);
+            Vector3 point=Vector3.Lerp(low,high,v);
+            point.y+=Mathf.Sin(u*Mathf.PI)*Mathf.Sin(v*Mathf.PI)*billow;
+            int index=y*width+x;vertices[index]=point;uv[index]=new Vector2(u,v);
+        }
+        var triangles=new List<int>();
+        for(int y=0;y<divisions;y++)
+        for(int x=0;x<divisions;x++)
+        {
+            int a=y*width+x,b=a+1,d=(y+1)*width+x,c=d+1;
+            if(reverse){triangles.Add(a);triangles.Add(c);triangles.Add(b);triangles.Add(a);triangles.Add(d);triangles.Add(c);}
+            else{triangles.Add(a);triangles.Add(b);triangles.Add(c);triangles.Add(a);triangles.Add(c);triangles.Add(d);}
+        }
+        var frontTriangles=triangles.ToArray();
+        var allVertices=new Vector3[vertices.Length*2];var allUv=new Vector2[uv.Length*2];
+        Array.Copy(vertices,0,allVertices,0,vertices.Length);Array.Copy(vertices,0,allVertices,vertices.Length,vertices.Length);
+        Array.Copy(uv,0,allUv,0,uv.Length);Array.Copy(uv,0,allUv,uv.Length,uv.Length);
+        for(int i=0;i<frontTriangles.Length;i+=3)
+        {
+            triangles.Add(frontTriangles[i]+vertices.Length);
+            triangles.Add(frontTriangles[i+2]+vertices.Length);
+            triangles.Add(frontTriangles[i+1]+vertices.Length);
+        }
+        var go=new GameObject(label,typeof(MeshFilter),typeof(MeshRenderer));go.transform.SetParent(parent,false);
+        var mesh=new Mesh();mesh.name=label+" curved canvas";mesh.vertices=allVertices;mesh.uv=allUv;mesh.triangles=triangles.ToArray();mesh.RecalculateNormals();mesh.RecalculateBounds();
+        go.GetComponent<MeshFilter>().sharedMesh=mesh;
+        var material=new Material(Resources.Load<Material>("NacarStandard"));material.color=color;material.SetFloat("_Glossiness",.36f);
+        go.GetComponent<MeshRenderer>().material=material;
+        return go;
+    }
+
+    private void BuildArena()
+    {
+        // Build a broad, pale shellstone terrace that reads as a distinct arena,
+        // with a playable center, concentric inlays and a broken arcade behind it.
+        Primitive(PrimitiveType.Cube,"Floating basalt foundation",arenaWorld.transform,new Vector3(0,-.52f,1f),new Vector3(17.5f,.9f,14.5f),new Color(.12f,.20f,.21f),.16f);
+        var arenaFloor=Primitive(PrimitiveType.Cube,"Nacre arena floor",arenaWorld.transform,new Vector3(0,-.035f,1f),new Vector3(16.6f,.12f,13.6f),new Color(.64f,.63f,.57f),.45f);
+        for(int side=-1;side<=1;side+=2)
+        {
+            Primitive(PrimitiveType.Cube,"Gilded outer course",arenaWorld.transform,new Vector3(side*8.18f,.075f,1f),new Vector3(.11f,.10f,13.25f),new Color(.78f,.61f,.39f),.82f);
+            Primitive(PrimitiveType.Cube,"Gilded outer course",arenaWorld.transform,new Vector3(0,.075f,1f+side*6.67f),new Vector3(16.15f,.10f,.11f),new Color(.78f,.61f,.39f),.82f);
+        }
+
+        Color[] stones={new Color(.94f,.91f,.84f),new Color(.88f,.93f,.91f),new Color(.98f,.93f,.84f),new Color(.86f,.91f,.90f)};
+        Texture2D shellstone=Resources.Load<Texture2D>("Environments/nacre-shellstone-albedo-v01");
+        Material[] pavingMaterials=new Material[stones.Length];
+        if(shellstone!=null)
+        {
+            for(int i=0;i<stones.Length;i++)
+            {
+                pavingMaterials[i]=new Material(Resources.Load<Material>("NacarStandard"));
+                pavingMaterials[i].name="Nacre shellstone paving "+i;
+                pavingMaterials[i].mainTexture=shellstone;
+                pavingMaterials[i].color=stones[i];
+                pavingMaterials[i].SetFloat("_Glossiness",.24f);
+            }
+            var floorMaterial=new Material(pavingMaterials[0]);
+            floorMaterial.name="Nacre shellstone arena base";
+            floorMaterial.color=new Color(.72f,.72f,.69f);
+            floorMaterial.mainTextureScale=new Vector2(8f,7f);
+            arenaFloor.GetComponent<Renderer>().sharedMaterial=floorMaterial;
+        }
+        for(int row=0;row<7;row++)
+        for(int col=0;col<8;col++)
+        {
+            float x=-7.05f+col*2.02f+(row%2)*.12f;
+            float z=-4.65f+row*1.88f;
+            int stoneIndex=(row*3+col*5)%stones.Length;
+            var tile=Primitive(PrimitiveType.Cube,"Cut stone paving",arenaWorld.transform,new Vector3(x,.10f,z),new Vector3(1.96f,.10f,1.80f),stones[stoneIndex],.48f);
+            if(pavingMaterials[stoneIndex]!=null) tile.GetComponent<Renderer>().sharedMaterial=pavingMaterials[stoneIndex];
+            if((row+col)%4==0) tile.transform.rotation=Quaternion.Euler(0,(row*17+col*9)%7-3,0);
+        }
+
+        var daisBase=Primitive(PrimitiveType.Cylinder,"Pearl compass dais",arenaWorld.transform,new Vector3(0,.12f,.6f),new Vector3(5.8f,.22f,5.8f),new Color(.54f,.57f,.54f),.55f);
+        if(pavingMaterials[1]!=null) daisBase.GetComponent<Renderer>().sharedMaterial=pavingMaterials[1];
+        Primitive(PrimitiveType.Cylinder,"Dais gilded step",arenaWorld.transform,new Vector3(0,.245f,.6f),new Vector3(5.38f,.045f,5.38f),new Color(.77f,.61f,.39f),.78f);
+        var daisInset=Primitive(PrimitiveType.Cylinder,"Dais inset",arenaWorld.transform,new Vector3(0,.27f,.6f),new Vector3(5.20f,.035f,5.20f),new Color(.72f,.70f,.61f),.68f);
+        if(pavingMaterials[0]!=null) daisInset.GetComponent<Renderer>().sharedMaterial=pavingMaterials[0];
+        var daisCenter=Primitive(PrimitiveType.Cylinder,"Dais center",arenaWorld.transform,new Vector3(0,.295f,.6f),new Vector3(3.2f,.04f,3.2f),new Color(.43f,.57f,.55f),.76f);
+        if(pavingMaterials[3]!=null) daisCenter.GetComponent<Renderer>().sharedMaterial=pavingMaterials[3];
+        CreateTorus("Outer compass inlay",arenaWorld.transform,new Vector3(0,.11f,1f),6.15f,.075f,96,new Color(.80f,.63f,.39f),.84f,false);
+        CreateTorus("Middle compass inlay",arenaWorld.transform,new Vector3(0,.33f,.6f),2.58f,.038f,80,new Color(.82f,.69f,.45f),.86f,false);
+        CreateTorus("Inner current inlay",arenaWorld.transform,new Vector3(0,.34f,.6f),1.97f,.028f,80,new Color(.35f,.82f,.75f),.82f,false);
+        for(int i=0;i<12;i++)
+        {
+            float a=i*Mathf.PI/6f;
+            float radius=2.25f;
+            var rune=Primitive(PrimitiveType.Cube,"Compass rune",arenaWorld.transform,new Vector3(Mathf.Cos(a)*radius,.34f,.6f+Mathf.Sin(a)*radius),new Vector3(.11f,.028f,.46f),i%3==0?new Color(.34f,.84f,.77f):new Color(.82f,.66f,.42f),.82f);
+            rune.transform.rotation=Quaternion.Euler(0,-i*30f,0);
+        }
+
+        for(int side=-1;side<=1;side+=2)
+        {
+            for(int row=0;row<3;row++)
+            {
+                float z=-3.9f+row*3.1f;
+                Primitive(PrimitiveType.Cylinder,"Carved boundary pillar",arenaWorld.transform,new Vector3(side*7.35f,.95f,z),new Vector3(.42f,1.9f,.42f),new Color(.48f,.54f,.52f),.38f);
+                Primitive(PrimitiveType.Cylinder,"Pillar lower brass ring",arenaWorld.transform,new Vector3(side*7.35f,.31f,z),new Vector3(.58f,.09f,.58f),new Color(.77f,.58f,.35f),.78f);
+                Primitive(PrimitiveType.Cylinder,"Pillar cap",arenaWorld.transform,new Vector3(side*7.35f,1.92f,z),new Vector3(.68f,.16f,.68f),new Color(.77f,.62f,.42f),.72f);
+                var lamp=Primitive(PrimitiveType.Sphere,"Sea-glass boundary lamp",arenaWorld.transform,new Vector3(side*7.35f,2.18f,z),new Vector3(.24f,.30f,.24f),new Color(.49f,.93f,.84f),.92f);
+                AddWorldGlow(lamp.GetComponent<Renderer>(),new Color(.24f,.79f,.70f));
+            }
+            var post=Primitive(PrimitiveType.Cylinder,"Sail banner mast",arenaWorld.transform,new Vector3(side*6.75f,2.1f,5.1f),new Vector3(.10f,2.15f,.10f),new Color(.67f,.46f,.27f),.65f);
+            post.transform.rotation=Quaternion.Euler(0,0,side*2f);
+            var banner=Primitive(PrimitiveType.Cube,"Tide banner",arenaWorld.transform,new Vector3(side*6.18f,2.45f,5.1f),new Vector3(1.05f,.88f,.07f),side<0?new Color(.11f,.43f,.43f):new Color(.61f,.30f,.23f),.18f);
+            banner.transform.rotation=Quaternion.Euler(0,0,side*8f);
+        }
+
+        // Pale stone arches and brass keystones frame the enemy side of the arena.
+        for(int i=0;i<3;i++)
+        {
+            float x=-5.35f+i*5.35f;
+            float halfWidth=i==1?2.50f:1.85f;
+            float height=i==1?3.45f:2.75f;
+            float z=6.85f+(i==1?.25f:0f);
+            CreateArchMesh("Broken nacre arcade",arenaWorld.transform,new Vector3(x,.08f,z),halfWidth,height,.19f,new Color(.67f,.68f,.61f),.58f);
+            Primitive(PrimitiveType.Cylinder,"Arcade foot - left",arenaWorld.transform,new Vector3(x-halfWidth,.75f,z),new Vector3(.46f,1.48f,.48f),new Color(.59f,.62f,.56f),.47f);
+            Primitive(PrimitiveType.Cylinder,"Arcade foot - right",arenaWorld.transform,new Vector3(x+halfWidth,.75f,z),new Vector3(.46f,1.48f,.48f),new Color(.59f,.62f,.56f),.47f);
+            Primitive(PrimitiveType.Cylinder,"Arcade brass foot - left",arenaWorld.transform,new Vector3(x-halfWidth,.14f,z),new Vector3(.66f,.10f,.66f),new Color(.79f,.62f,.39f),.82f);
+            Primitive(PrimitiveType.Cylinder,"Arcade brass foot - right",arenaWorld.transform,new Vector3(x+halfWidth,.14f,z),new Vector3(.66f,.10f,.66f),new Color(.79f,.62f,.39f),.82f);
+            var keystone=Primitive(PrimitiveType.Sphere,"Arcade sea-glass keystone",arenaWorld.transform,new Vector3(x,height+.16f,z),new Vector3(.24f,.31f,.20f),new Color(.42f,.92f,.82f),.9f);
+            AddWorldGlow(keystone.GetComponent<Renderer>(),new Color(.21f,.73f,.68f));
+        }
+
+        // Open side rails, hanging sail pennants and shell-shaped beacon tops.
+        for(int side=-1;side<=1;side+=2)
+        {
+            for(int i=0;i<4;i++)
+            {
+                float z=-4.35f+i*2.75f;
+                Primitive(PrimitiveType.Cylinder,"Terrace baluster",arenaWorld.transform,new Vector3(side*7.9f,.53f,z),new Vector3(.13f,1.05f,.13f),new Color(.68f,.65f,.54f),.72f);
+                Primitive(PrimitiveType.Sphere,"Baluster shell finial",arenaWorld.transform,new Vector3(side*7.9f,1.12f,z),new Vector3(.20f,.20f,.20f),new Color(.43f,.88f,.79f),.9f);
+            }
+            Primitive(PrimitiveType.Cube,"Gilded terrace rail",arenaWorld.transform,new Vector3(side*7.9f,.94f,-.25f),new Vector3(.12f,.12f,9.1f),new Color(.76f,.59f,.38f),.82f);
+            Primitive(PrimitiveType.Cylinder,"Lantern mast footing",arenaWorld.transform,new Vector3(side*6.55f,.24f,5.15f),new Vector3(.95f,.16f,.95f),new Color(.76f,.60f,.39f),.78f);
+            var lantern=Primitive(PrimitiveType.Sphere,"Lantern nacre core",arenaWorld.transform,new Vector3(side*6.55f,2.62f,5.15f),new Vector3(.32f,.42f,.32f),new Color(1f,.72f,.38f),.92f);
+            AddWorldGlow(lantern.GetComponent<Renderer>(),new Color(.90f,.45f,.15f));
+        }
+        for(int i=0;i<9;i++)
+        {
+            float x=-7.4f+i*1.85f;
+            var edge=Primitive(PrimitiveType.Cube,"Aquamarine floor seam",arenaWorld.transform,new Vector3(x,.045f,-5.85f),new Vector3(.035f,.025f,1.6f),new Color(.19f,.59f,.57f),.76f);
+        }
+
+        for(int i=0;i<7;i++)
+        {
+            float x=-9f+i*3f;
+            var cloud=Primitive(PrimitiveType.Sphere,"Distant cloud bank",arenaWorld.transform,new Vector3(x,-1.1f,9.4f+(i%2)*.8f),new Vector3(4.3f,1.3f,2.3f),new Color(.69f,.79f,.77f),.05f);
+        }
+    }
+
+    private GameObject CreateArchMesh(string label,Transform parent,Vector3 position,float halfWidth,float height,float tube,Color color,float gloss)
+    {
+        const int segments=40;
+        const int sides=10;
+        var go=new GameObject(label,typeof(MeshFilter),typeof(MeshRenderer));
+        go.transform.SetParent(parent,false);
+        go.transform.localPosition=position;
+        var vertices=new Vector3[(segments+1)*(sides+1)];
+        for(int i=0;i<=segments;i++)
+        {
+            float angle=Mathf.PI*i/segments;
+            Vector3 center=new Vector3(Mathf.Cos(angle)*halfWidth,Mathf.Sin(angle)*height,0f);
+            Vector3 tangent=new Vector3(-Mathf.Sin(angle)*halfWidth,Mathf.Cos(angle)*height,0f).normalized;
+            Vector3 normal=new Vector3(tangent.y,-tangent.x,0f);
+            for(int j=0;j<=sides;j++)
+            {
+                float sideAngle=Mathf.PI*2f*j/sides;
+                vertices[i*(sides+1)+j]=center+normal*(Mathf.Cos(sideAngle)*tube)+Vector3.forward*(Mathf.Sin(sideAngle)*tube);
+            }
+        }
+        var triangles=new int[segments*sides*6];
+        int index=0;
+        for(int i=0;i<segments;i++)
+        for(int j=0;j<sides;j++)
+        {
+            int a=i*(sides+1)+j,b=(i+1)*(sides+1)+j,c=b+1,d=a+1;
+            triangles[index++]=a;triangles[index++]=b;triangles[index++]=c;
+            triangles[index++]=a;triangles[index++]=c;triangles[index++]=d;
+        }
+        var mesh=new Mesh();
+        mesh.name=label+" mesh";
+        mesh.vertices=vertices;mesh.triangles=triangles;mesh.RecalculateNormals();mesh.RecalculateBounds();
+        go.GetComponent<MeshFilter>().sharedMesh=mesh;
+        var material=new Material(Resources.Load<Material>("NacarStandard"));
+        material.color=color;material.SetFloat("_Glossiness",gloss);
+        go.GetComponent<MeshRenderer>().material=material;
+        return go;
+    }
+
+    private void PositionBackdrop(GameObject backdrop)
+    {
+        if (backdrop == null || gameCamera == null) return;
+        if (backdrop.transform.parent != gameCamera.transform)
+            backdrop.transform.SetParent(gameCamera.transform, false);
+        float distance = 80f;
+        backdrop.transform.localPosition = new Vector3(0,0,distance);
+        // Unity's built-in Quad faces the camera on local forward; keep its
+        // default orientation when it is placed in front of the camera.
+        backdrop.transform.localRotation = Quaternion.identity;
+        float height = gameCamera.orthographic
+            ? gameCamera.orthographicSize * 2f * 1.05f
+            : 2f * distance * Mathf.Tan(gameCamera.fieldOfView * Mathf.Deg2Rad * .5f) * 1.05f;
+        float width = height * Mathf.Max(gameCamera.aspect, 1.78f);
+        backdrop.transform.localScale = new Vector3(width, height, 1f);
+    }
+
+    private GameObject CreateEnvironmentBackdrop(string texturePath,string objectName)
+    {
+        Texture2D sky = Resources.Load<Texture2D>(texturePath);
+        if (sky == null)
+        {
+            Debug.LogError("Panorama não encontrado em Resources/"+texturePath);
+            return null;
+        }
+        var backdrop = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        backdrop.name = objectName;
+        var collider = backdrop.GetComponent<Collider>();
+        if (collider != null)
+        {
+            if (Application.isPlaying) Destroy(collider);
+            else DestroyImmediate(collider);
+        }
+        var renderer = backdrop.GetComponent<Renderer>();
+        Material sharedBackdrop=Resources.Load<Material>("NacarBackdrop");
+        Shader fallbackShader=sharedBackdrop==null?Shader.Find("Unlit/Texture"):null;
+        if(sharedBackdrop==null && fallbackShader==null)
+        {
+            Debug.LogError("Material e shader Unlit/Texture não foram incluídos no build.");
+            if (Application.isPlaying) Destroy(backdrop);
+            else DestroyImmediate(backdrop);
+            return null;
+        }
+        var material = sharedBackdrop!=null?new Material(sharedBackdrop):new Material(fallbackShader);
+        material.mainTexture = sky;
+        renderer.material = material;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+        Debug.Log("Panorama carregado: "+texturePath+" ("+sky.width+"x"+sky.height+")");
+        backdrop.SetActive(false);
+        return backdrop;
+    }
+
+    private void CreateHubBackdrop()
+    {
+        hubBackdrop=CreateEnvironmentBackdrop("Environments/battle-sky-vigil-v01","Bastion sky - distant archipelago");
+    }
+
+    private void CreateArenaBackdrop()
+    {
+        Texture2D sky=Resources.Load<Texture2D>(BattleBackdropPath());
+        if(sky==null) return;
+        loadedBattleBackdrop=sky;
+        arenaBackdrop=CreateEnvironmentBackdrop(BattleBackdropPath(),"Battle sky - distant archipelago");
+    }
+
+    private void SetWorldMode(bool battle,bool harborVisible=true)
+    {
+        if (hubWorld != null) hubWorld.SetActive(!battle && harborVisible);
+        if (arenaWorld != null) arenaWorld.SetActive(battle);
+        if (summonAltarRoot != null) summonAltarRoot.SetActive(page==Page.Summon);
+        if(arenaWorld!=null)
+        {
+            bool summonSet=page==Page.Summon;
+            foreach(Transform piece in arenaWorld.transform)
+                if(IsSummonSetDressing(piece.name)) piece.gameObject.SetActive(!summonSet);
+        }
+        if (hubBackdrop != null) hubBackdrop.SetActive(!battle && harborVisible);
+        RefreshBattleBackdrop();
+        if (arenaBackdrop != null) arenaBackdrop.SetActive(battle);
+        foreach (var actor in actors) if (actor.root != null) actor.root.gameObject.SetActive(battle && page!=Page.Summon);
+        if (gameCamera != null)
+        {
+            if (battle)
+            {
+                if(page==Page.Summon)
+                {
+                    gameCamera.orthographic=false;
+                    gameCamera.fieldOfView=40f;
+                    gameCamera.transform.position=new Vector3(6f,7.5f,-10f);
+                    gameCamera.transform.LookAt(new Vector3(0f,-.55f,1.15f));
+                }
+                else
+                {
+                    gameCamera.orthographic = orthographicCameraPreview;
+                    gameCamera.fieldOfView = 40f;
+                    gameCamera.orthographicSize = 7.7f;
+                    gameCamera.transform.position = new Vector3(6.0f,13.2f,-16.5f);
+                    gameCamera.transform.LookAt(new Vector3(0,.65f,1.15f));
+                }
+            }
+            else
+            {
+                gameCamera.orthographic = orthographicCameraPreview;
+                gameCamera.fieldOfView = 40f;
+                gameCamera.orthographicSize = 7.7f;
+                gameCamera.transform.position = new Vector3(6.0f,12f,-15f);
+                gameCamera.transform.LookAt(new Vector3(0,.2f,1.6f));
+                gameCamera.backgroundColor=harborVisible?new Color(.34f,.54f,.61f):new Color(.07f,.16f,.19f);
+            }
+        }
+        PositionBackdrop(hubBackdrop);
+        PositionBackdrop(arenaBackdrop);
+    }
+
+    private bool IsSummonSetDressing(string name)
+    {
+        return name.StartsWith("Carved boundary pillar") || name.StartsWith("Pillar lower brass ring") ||
+            name.StartsWith("Pillar cap") || name.StartsWith("Sea-glass boundary lamp") ||
+            name.StartsWith("Sail banner mast") || name.StartsWith("Tide banner") ||
+            name.StartsWith("Broken nacre arcade") || name.StartsWith("Arcade foot") ||
+            name.StartsWith("Arcade brass foot") || name.StartsWith("Arcade sea-glass keystone") ||
+            name.StartsWith("Terrace baluster") || name.StartsWith("Baluster shell finial") ||
+            name.StartsWith("Gilded terrace rail") || name.StartsWith("Lantern mast footing") ||
+            name.StartsWith("Lantern nacre core") || name.StartsWith("Aquamarine floor seam") ||
+            name.StartsWith("Distant cloud bank");
+    }
+
+    private void RefreshBattleBackdrop()
+    {
+        if(arenaBackdrop==null) return;
+        Texture2D desired=Resources.Load<Texture2D>(BattleBackdropPath());
+        if(desired==null || desired==loadedBattleBackdrop) return;
+        loadedBattleBackdrop=desired;
+        arenaBackdrop.GetComponent<Renderer>().material.mainTexture=desired;
+        arenaBackdrop.name="Battle sky - "+BattleRegionName();
+    }
+
+    private GameObject Primitive(PrimitiveType type, string label, Transform parent, Vector3 pos, Vector3 scale, Color color, float gloss)
+    {
+        var go = GameObject.CreatePrimitive(type);
+        go.name = label;
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = pos;
+        go.transform.localScale = scale;
+        var col = go.GetComponent<Collider>();
+        if (col != null)
+        {
+            if (Application.isPlaying) Destroy(col);
+            else DestroyImmediate(col);
+        }
+        var shared = Resources.Load<Material>("NacarStandard");
+        if (shared == null) throw new InvalidOperationException("Material Resources/NacarStandard ausente. Use Nácar > Preparar cena jogável.");
+        var mat = new Material(shared);
+        mat.color = color;
+        mat.SetFloat("_Glossiness", gloss);
+        go.GetComponent<Renderer>().material = mat;
+        return go;
+    }
+
+    private GameObject RevolvedMeshPart(string label,Transform parent,Vector3 position,Vector3[] profile,int sides,Color color,float gloss)
+    {
+        var go=new GameObject(label,typeof(MeshFilter),typeof(MeshRenderer));
+        go.transform.SetParent(parent,false); go.transform.localPosition=position;
+        var vertices=new Vector3[profile.Length*sides];
+        for(int r=0;r<profile.Length;r++)
+        for(int s=0;s<sides;s++)
+        {
+            float a=(s+.5f)*Mathf.PI*2f/sides;
+            vertices[r*sides+s]=new Vector3(Mathf.Cos(a)*profile[r].y,profile[r].x,Mathf.Sin(a)*profile[r].z);
+        }
+        var triangles=new List<int>();
+        for(int r=0;r<profile.Length-1;r++)
+        for(int s=0;s<sides;s++)
+        {
+            int a=r*sides+s,b=r*sides+(s+1)%sides,c=(r+1)*sides+s,d=(r+1)*sides+(s+1)%sides;
+            triangles.Add(a);triangles.Add(c);triangles.Add(b);
+            triangles.Add(b);triangles.Add(c);triangles.Add(d);
+        }
+        var bottom=vertices.Length; var top=bottom+1;
+        var allVertices=new Vector3[vertices.Length+2]; Array.Copy(vertices,allVertices,vertices.Length);
+        allVertices[bottom]=new Vector3(0,profile[0].x,0); allVertices[top]=new Vector3(0,profile[profile.Length-1].x,0);
+        for(int s=0;s<sides;s++)
+        {
+            int next=(s+1)%sides;
+            triangles.Add(bottom);triangles.Add(next);triangles.Add(s);
+            int ring=(profile.Length-1)*sides;
+            triangles.Add(top);triangles.Add(ring+s);triangles.Add(ring+next);
+        }
+        var mesh=new Mesh(); mesh.name=label+" Mesh"; mesh.vertices=allVertices; mesh.triangles=triangles.ToArray(); mesh.RecalculateNormals(); mesh.RecalculateBounds();
+        go.GetComponent<MeshFilter>().sharedMesh=mesh;
+        var material=new Material(Resources.Load<Material>("NacarStandard")); material.color=color; material.SetFloat("_Glossiness",gloss);
+        go.GetComponent<MeshRenderer>().material=material;
+        return go;
+    }
+
+    private GameObject SailCapeMesh(string label,Transform parent,Color color)
+    {
+        var go=new GameObject(label,typeof(MeshFilter),typeof(MeshRenderer)); go.transform.SetParent(parent,false);
+        go.transform.localPosition=new Vector3(0,0,-.30f);
+        Vector3[] v={new Vector3(-.30f,1.92f,0),new Vector3(.30f,1.92f,0),new Vector3(-.56f,.24f,-.09f),new Vector3(0,.08f,-.12f),new Vector3(.56f,.24f,-.09f)};
+        int[] triangles={0,1,2,1,3,2,1,4,3,0,2,3};
+        var mesh=new Mesh(); mesh.name=label+" Mesh"; mesh.vertices=v; mesh.triangles=triangles; mesh.RecalculateNormals(); mesh.RecalculateBounds();
+        go.GetComponent<MeshFilter>().sharedMesh=mesh;
+        var material=new Material(Resources.Load<Material>("NacarStandard")); material.color=color; material.SetFloat("_Glossiness",.24f); material.EnableKeyword("_EMISSION"); material.SetColor("_EmissionColor",color*.06f);
+        go.GetComponent<MeshRenderer>().material=material;
+        return go;
+    }
+
+    private void AddWorldGlow(Renderer renderer, Color color)
+    {
+        if (renderer == null) return;
+        var m = Application.isPlaying ? renderer.material : renderer.sharedMaterial;
+        m.EnableKeyword("_EMISSION");
+        m.SetColor("_EmissionColor", color * .7f);
+    }
+
+    private void CreateInterface()
+    {
+        var canvasObj = new GameObject("Nacar Interface", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        canvas = canvasObj.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 5;
+        var scaler = canvasObj.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        // Keep the UI's authored point sizes readable in the 1280x720
+        // development window while CanvasScaler continues adapting to mobile.
+        scaler.referenceResolution = new Vector2(1280,720);
+        scaler.matchWidthOrHeight = .48f;
+        var eventSystem = FindObjectOfType<EventSystem>();
+        if (eventSystem == null)
+        {
+            var es = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+        }
+        var root = new GameObject("Screen Content", typeof(RectTransform));
+        root.transform.SetParent(canvas.transform, false);
+        content = root.GetComponent<RectTransform>();
+        Stretch(content, 0, 0, 0, 0);
+        BuildHeader(canvas.transform);
+        BuildFooter(canvas.transform);
+        hintText = MakeText(canvas.transform, "Notice", 18, muted, TextAnchor.MiddleCenter, FontStyle.Normal);
+        Position(hintText.rectTransform, new Vector2(.22f,.095f), new Vector2(.78f,.14f), new Vector2(.5f,.5f), Vector2.zero, Vector2.zero);
+    }
+
+    private Font DefaultFont(int size,FontStyle style)
+    {
+        if(size>=26)
+        {
+            if(displayFont==null) displayFont=Resources.Load<Font>("Fonts/Marcellus-Regular");
+            if(displayFont!=null) return displayFont;
+        }
+        if(style==FontStyle.Bold)
+        {
+            if(bodyBoldFont==null) bodyBoldFont=Resources.Load<Font>("Fonts/Lato-Bold");
+            if(bodyBoldFont!=null) return bodyBoldFont;
+        }
+        if(bodyFont==null) bodyFont=Resources.Load<Font>("Fonts/Lato-Regular");
+        if(bodyFont!=null) return bodyFont;
+        return Resources.GetBuiltinResource<Font>("Arial.ttf");
+    }
+
+    private void BuildHeader(Transform parent)
+    {
+        var bar = MakePanel(parent, "Top navigation", new Color(.025f,.075f,.085f,.94f));
+        Position(bar.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,-86),new Vector2(0,0));
+        var title = MakeText(bar.transform,"Title",27,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
+        title.text = "NÁCAR";
+        Position(title.rectTransform,new Vector2(0,0),new Vector2(0,1),new Vector2(0,.5f),new Vector2(34,0),new Vector2(170,-12));
+        var sub = MakeText(bar.transform,"Subtitle",10,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+        sub.text = "ECOS DA CORRENTE";
+        Position(sub.rectTransform,new Vector2(0,0),new Vector2(0,1),new Vector2(0,.5f),new Vector2(36,20),new Vector2(200,4));
+
+        resourceText = MakeText(bar.transform,"Resources",16,ink,TextAnchor.MiddleRight,FontStyle.Bold);
+        Position(resourceText.rectTransform,new Vector2(.55f,0),new Vector2(.985f,1),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
+
+        var settings=MakeButton(bar.transform,"SOM",new Color(.06f,.16f,.18f,.97f),gold,12,OpenAudioSettings);
+        Position(settings.GetComponent<RectTransform>(),new Vector2(.46f,.18f),new Vector2(.535f,.82f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+
+        var line = MakePanel(bar.transform,"Gold hairline",new Color(.77f,.61f,.34f,.75f));
+        Position(line.rectTransform,new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(0,0),new Vector2(0,2));
+    }
+
+    private void BuildFooter(Transform parent)
+    {
+        footerButtons.Clear();
+        footerMarkers.Clear();
+        var bar = MakePanel(parent,"Menu dock",new Color(.025f,.075f,.085f,.96f));
+        Position(bar.rectTransform,new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(0,0),new Vector2(0,92));
+        string[] names = { "BASTIÃO", "TRIPULAÇÃO", "CONVOCAR", "ARSENAL", "EXPEDIÇÃO", "CÓDICE" };
+        Page[] pages = { Page.Bastion, Page.Crew, Page.Summon, Page.Armory, Page.Expedition, Page.Codex };
+        for(int i=0;i<names.Length;i++)
+        {
+            int index=i;
+            float left = .12f + index*.145f;
+            var b=MakeButton(bar.transform,names[i],new Color(.06f,.16f,.18f,.97f),gold,16,()=>ChangePage(pages[index]));
+            Position(b.GetComponent<RectTransform>(),new Vector2(left,0),new Vector2(left+.12f,1),new Vector2(.5f,.5f),new Vector2(0,12),new Vector2(-8,-10));
+            footerButtons.Add(b);
+            var marker=MakePanel(bar.transform,"Active route marker - "+names[i],new Color(.91f,.72f,.40f,.96f));
+            Position(marker.rectTransform,new Vector2(left,1),new Vector2(left+.12f,1),new Vector2(.5f,1),new Vector2(8,-3),new Vector2(-8,0));
+            footerMarkers.Add(marker);
+        }
+        UpdateFooterSelection();
+    }
+
+    private void UpdateFooterSelection()
+    {
+        if(footerButtons.Count==0 || footerMarkers.Count!=footerButtons.Count) return;
+        Page activePage=page==Page.Settings?pageBeforeSettings:page;
+        Page[] pages={Page.Bastion,Page.Crew,Page.Summon,Page.Armory,Page.Expedition,Page.Codex};
+        for(int i=0;i<footerButtons.Count;i++)
+        {
+            bool active=activePage==pages[i] || (pages[i]==Page.Expedition && activePage==Page.Journey);
+            Color fill=active?new Color(.16f,.29f,.27f,.99f):new Color(.045f,.10f,.11f,.96f);
+            Button button=footerButtons[i];
+            Image image=button.GetComponent<Image>();
+            // Button's ColorBlock is multiplied by its target Graphic color.
+            // Keep the Image white so the tab tint isn't darkened twice.
+            if(image!=null) image.color=Color.white;
+            Text label=button.GetComponentInChildren<Text>();
+            if(label!=null) label.color=active?new Color(.98f,.86f,.60f):new Color(.80f,.68f,.47f);
+            ColorBlock colors=button.colors;
+            colors.normalColor=fill;
+            colors.highlightedColor=Color.Lerp(fill,Color.white,.14f);
+            colors.pressedColor=Color.Lerp(fill,Color.black,.16f);
+            colors.selectedColor=colors.highlightedColor;
+            button.colors=colors;
+            footerMarkers[i].gameObject.SetActive(active);
+        }
+    }
+
+    private void ChangePage(Page next)
+    {
+        Time.timeScale=next==Page.Settings?0f:1f;
+        if(next!=Page.Expedition && victoryPending)
+        {
+            victoryPending=false;
+            if(victoryRoot!=null){Destroy(victoryRoot);victoryRoot=null;}
+            battleStarted=false;
+        }
+        page=next;
+        UpdateFooterSelection();
+        notice="";
+        if(page==Page.Expedition && !battleStarted) StartBattle();
+        if(page==Page.Bastion) battleStarted=false;
+        SetWorldMode(page==Page.Expedition || page==Page.Summon,page==Page.Bastion);
+        RenderPage();
+    }
+
+    private void OpenAudioSettings()
+    {
+        pageBeforeSettings=page==Page.Settings?Page.Bastion:page;
+        ChangePage(Page.Settings);
+    }
+
+    private bool battleStarted;
+    private bool victoryPending;
+    private GameObject victoryRoot;
+    private int victoryStage;
+    private int victoryStars;
+    private int victoryStarPearls;
+    private int victoryRounds;
+
+    private void RenderPage()
+    {
+        foreach(Transform child in content) Destroy(child.gameObject);
+        UpdateResources();
+        // Keep a visual environment behind every collection/menu page. The
+        // summon screen hides the 3D bastion, so it needs this authored sky too.
+        if(page==Page.Crew || page==Page.Summon || page==Page.Armory || page==Page.Codex || page==Page.Journey || page==Page.Settings) RenderMenuBackdrop();
+        switch(page)
+        {
+            case Page.Bastion: RenderBastion(); break;
+            case Page.Crew: RenderCrew(); break;
+            case Page.Summon: RenderSummon(); break;
+            case Page.Armory: RenderArmory(); break;
+            case Page.Expedition: RenderBattle(); break;
+            case Page.Codex: RenderCodex(); break;
+            case Page.Journey: RenderJourney(); break;
+            case Page.Settings: RenderAudioSettings(); break;
+        }
+        if(!string.IsNullOrEmpty(notice))
+        {
+            hintText.text=notice;
+            hintText.gameObject.SetActive(true);
+        }
+        else hintText.gameObject.SetActive(false);
+        if(revealRelicId>=0) RenderRelicReveal();
+        else if(revealHeroId>=0)
+        {
+            if(revealBatchIds.Count>1) RenderCrewBatchReveal();
+            else RenderCrewReveal();
+        }
+    }
+
+    private void RenderMenuBackdrop()
+    {
+        var texture=Resources.Load<Texture2D>("Environments/terraces-vigil-v01");
+        // Convocation uses the live 3D arena behind its translucent shade so
+        // the Meridian altar remains visible. Other menu pages keep the
+        // illustrated terrace as a full-screen UI background.
+        if(texture!=null && page!=Page.Summon)
+        {
+            var imageObject=new GameObject("Original sky-terrace menu backdrop",typeof(RectTransform),typeof(RawImage));
+            imageObject.transform.SetParent(content,false);
+            var image=imageObject.GetComponent<RawImage>(); image.texture=texture; image.color=Color.white; image.raycastTarget=false;
+            Stretch(image.rectTransform,0,0,0,0);
+        }
+        var shade=MakePanel(content,"Menu backdrop shade",new Color(.025f,.075f,.085f,page==Page.Summon?.28f:.54f));
+        Stretch(shade.rectTransform,0,0,0,0);
+    }
+
+    private void UpdateResources()
+    {
+        RefreshEnergy();
+        if(resourceText!=null) resourceText.text="◈  "+shells.ToString("N0")+"     ✦  "+pearls.ToString("N0")+"     ⚡  "+energy+" / "+MaxEnergy;
+    }
+
+    private void RenderBastion()
+    {
+        var shade=MakePanel(content,"Bastion vignette",new Color(.025f,.08f,.09f,.36f));
+        Position(shade.rectTransform,new Vector2(0,.15f),new Vector2(.45f,.88f),new Vector2(0,.5f),new Vector2(0,0),new Vector2(0,0));
+        var eyebrow=MakeText(content,"Act",13,gold,TextAnchor.MiddleLeft,FontStyle.Bold); eyebrow.text="ARQUIPELAGO DA NÁCAR   /   CAPÍTULO I";
+        Position(eyebrow.rectTransform,new Vector2(.045f,.68f),new Vector2(.48f,.74f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var h=MakeText(content,"Hub title",39,ink,TextAnchor.MiddleLeft,FontStyle.Bold); h.text="Bastião das Correntes";
+        Position(h.rectTransform,new Vector2(.045f,.60f),new Vector2(.53f,.68f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var desc=MakeText(content,"Hub description",18,new Color(.83f,.86f,.81f),TextAnchor.UpperLeft,FontStyle.Normal);
+        desc.text="Rotas antigas despertam sob as nuvens.\nReúna sua tripulação e siga o mapa de maré.";
+        Position(desc.rectTransform,new Vector2(.047f,.48f),new Vector2(.43f,.58f),new Vector2(0,1),Vector2.zero,Vector2.zero);
+        var mission=MakePanel(content,"Campaign card",new Color(.035f,.13f,.15f,.9f));
+        Position(mission.rectTransform,new Vector2(.04f,.17f),new Vector2(.39f,.41f),new Vector2(0,.5f),new Vector2(0,0),new Vector2(0,0));
+        var mtitle=MakeText(mission.transform,"Mission title",20,ink,TextAnchor.MiddleLeft,FontStyle.Bold); mtitle.text="Expedição "+stage.ToString("00")+"  ·  "+BattleRegionName();
+        Position(mtitle.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(24,-54),new Vector2(-22,-18));
+        var mdesc=MakeText(mission.transform,"Mission details",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal); mdesc.text="3 ondas  ·  Nível "+(2+(stage-1)*2)+"+  ·  "+ExpeditionEnergyCost+" energia\nRecompensa  90 Conchas  +  XP";
+        Position(mdesc.rectTransform,new Vector2(0,0),new Vector2(1,1),new Vector2(0,.5f),new Vector2(24,48),new Vector2(-22,-56));
+        var enter=MakeButton(mission.transform,"INICIAR EXPEDIÇÃO     ›",new Color(.67f,.40f,.24f),Color.white,17,()=>ChangePage(Page.Expedition));
+        Position(enter.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(20,8),new Vector2(-20,44));
+        var task=MakePanel(content,"Contract card",new Color(.035f,.12f,.14f,.91f));
+        Position(task.rectTransform,new Vector2(.68f,.50f),new Vector2(.96f,.80f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var ttitle=MakeText(task.transform,"Contract",11,gold,TextAnchor.MiddleLeft,FontStyle.Bold); ttitle.text="JORNADA DIÁRIA   ›";
+        Position(ttitle.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(22,-38),new Vector2(-18,-16));
+        var taskButton=task.gameObject.AddComponent<Button>(); taskButton.targetGraphic=task; taskButton.onClick.AddListener(()=>ChangePage(Page.Journey));
+        bool contractComplete=JourneyContractCompleteToday();
+        var tdesc=MakeText(task.transform,"Contract desc",14,ink,TextAnchor.UpperLeft,FontStyle.Normal);
+        tdesc.text=contractComplete?"Rota concluída por hoje.\nA próxima chega amanhã.":"Conclua uma expedição de três ondas.";
+        Position(tdesc.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(22,-78),new Vector2(-18,-48));
+        var tprize=MakeText(task.transform,"Contract prize",10,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+        tprize.text=contractComplete?"CONCLUÍDO  ·  RECEBIDO":"0 / 1   ·   +60 CONCHAS   ·   +1 SELO";
+        Position(tprize.rectTransform,new Vector2(0,0),new Vector2(1,0),new Vector2(0,0),new Vector2(22,13),new Vector2(-18,35));
+        RenderCrewStrip(content,new Vector2(.55f,.22f),new Vector2(.95f,.42f));
+        var tag=MakeText(content,"World tag",11,muted,TextAnchor.MiddleRight,FontStyle.Bold); tag.text="HUB  /  MARÉ ALTA";
+        Position(tag.rectTransform,new Vector2(.76f,.16f),new Vector2(.96f,.20f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
+    }
+
+    private void RenderAudioSettings()
+    {
+        var eyebrow=MakeText(content,"Settings eyebrow",12,gold,TextAnchor.MiddleLeft,FontStyle.Bold); eyebrow.text="BASTIÃO   /   PREFERÊNCIAS";
+        Position(eyebrow.rectTransform,new Vector2(.045f,.88f),new Vector2(.68f,.94f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(content,"Settings title",34,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text="Som do arquipélago";
+        Position(title.rectTransform,new Vector2(.045f,.78f),new Vector2(.68f,.88f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var intro=MakeText(content,"Settings introduction",15,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
+        intro.text="Ajuste a música e os efeitos. A batalha fica pausada enquanto este painel estiver aberto.";
+        Position(intro.rectTransform,new Vector2(.045f,.71f),new Vector2(.78f,.78f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        RenderVolumeCard(content,new Vector2(.09f,.26f),new Vector2(.48f,.65f),"MÚSICA E AMBIÊNCIA","Trilha contínua e temas de vitória.",musicMix,new Color(.50f,.79f,.73f),SetMusicMix);
+        RenderVolumeCard(content,new Vector2(.52f,.26f),new Vector2(.91f,.65f),"EFEITOS SONOROS","Interface, golpes, técnicas e impactos.",sfxMix,new Color(.88f,.68f,.39f),SetSfxMix);
+        var back=MakeButton(content,"VOLTAR",new Color(.055f,.15f,.16f,.96f),gold,14,()=>ChangePage(pageBeforeSettings));
+        Position(back.GetComponent<RectTransform>(),new Vector2(.39f,.13f),new Vector2(.61f,.13f),new Vector2(.5f,0),new Vector2(0,8),new Vector2(0,56));
+    }
+
+    private void RenderVolumeCard(Transform parent,Vector2 min,Vector2 max,string heading,string description,float initial,Color accent,Action<float> changed)
+    {
+        var card=MakePanel(parent,"Audio setting card",new Color(.035f,.12f,.14f,.95f));
+        Position(card.rectTransform,min,max,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(card.transform,"Audio setting title",17,accent,TextAnchor.MiddleLeft,FontStyle.Bold); title.text=heading;
+        Position(title.rectTransform,new Vector2(.08f,.77f),new Vector2(.92f,.94f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var detail=MakeText(card.transform,"Audio setting detail",14,ink,TextAnchor.UpperLeft,FontStyle.Normal); detail.text=description;
+        Position(detail.rectTransform,new Vector2(.08f,.55f),new Vector2(.92f,.75f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var amount=MakeText(card.transform,"Audio setting amount",14,muted,TextAnchor.MiddleRight,FontStyle.Bold);
+        amount.text=Mathf.RoundToInt(initial*100f)+"%";
+        Position(amount.rectTransform,new Vector2(.68f,.38f),new Vector2(.92f,.52f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
+        var track=MakePanel(card.transform,"Audio setting track",new Color(.02f,.065f,.075f,.98f));
+        Position(track.rectTransform,new Vector2(.08f,.36f),new Vector2(.92f,.43f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var slider=track.gameObject.AddComponent<Slider>();
+        slider.minValue=0f; slider.maxValue=1f; slider.wholeNumbers=false; slider.direction=Slider.Direction.LeftToRight; slider.navigation=new Navigation{mode=Navigation.Mode.None};
+        var fill=MakePanel(track.transform,"Audio setting fill",accent);
+        Position(fill.rectTransform,new Vector2(0,.18f),new Vector2(1,.82f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var handle=MakePanel(track.transform,"Audio setting handle",new Color(.95f,.91f,.78f,1f));
+        Position(handle.rectTransform,new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(-10,-10),new Vector2(10,10));
+        slider.fillRect=fill.rectTransform; slider.handleRect=handle.rectTransform; slider.targetGraphic=handle;
+        slider.value=Mathf.Clamp01(initial);
+        slider.onValueChanged.AddListener(value=>{amount.text=Mathf.RoundToInt(value*100f)+"%";changed(value);});
+    }
+
+    private void SetMusicMix(float value)
+    {
+        musicMix=Mathf.Clamp01(value);
+        if(musicSource!=null) musicSource.volume=.17f*musicMix;
+        PlayerPrefs.SetFloat("nacar_music_mix",musicMix); PlayerPrefs.Save();
+    }
+
+    private void SetSfxMix(float value)
+    {
+        sfxMix=Mathf.Clamp01(value);
+        if(sfxSource!=null) sfxSource.volume=.48f*sfxMix;
+        PlayerPrefs.SetFloat("nacar_sfx_mix",sfxMix); PlayerPrefs.Save();
+    }
+
+    private void RenderJourney()
+    {
+        EnsureDailyTaskProgressIsCurrent();
+        var eyebrow=MakeText(content,"Journey eyebrow",12,gold,TextAnchor.MiddleLeft,FontStyle.Bold); eyebrow.text="BASTIÃO   /   ROTAS CURTAS";
+        Position(eyebrow.rectTransform,new Vector2(.045f,.88f),new Vector2(.68f,.94f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(content,"Journey title",34,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text="Jornada diária";
+        Position(title.rectTransform,new Vector2(.045f,.78f),new Vector2(.68f,.88f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var intro=MakeText(content,"Journey introduction",15,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
+        intro.text="Pequenos rumos para fortalecer a tripulação. O progresso renova a cada dia local.";
+        Position(intro.rectTransform,new Vector2(.045f,.72f),new Vector2(.72f,.78f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var back=MakeButton(content,"VOLTAR AO BASTIÃO",new Color(.055f,.15f,.16f,.96f),gold,13,()=>ChangePage(Page.Bastion));
+        Position(back.GetComponent<RectTransform>(),new Vector2(.78f,.82f),new Vector2(.96f,.92f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
+
+        bool expeditionComplete=JourneyContractCompleteToday();
+        bool summonComplete=dailySummonCount>=1;
+        bool improvementComplete=dailyImprovementCount>=1;
+        RenderDailyTaskCard(content,new Vector2(.045f,.25f),new Vector2(.335f,.68f),"ROTA 01   /   EXPEDIÇÃO",
+            "Conclua uma expedição de três ondas.","60 Conchas  +  1 Selo de Corrente",expeditionComplete?1:0,1,
+            expeditionComplete,true,expeditionComplete?"RECOMPENSA RECEBIDA":"IR À EXPEDIÇÃO",
+            ()=>ChangePage(Page.Expedition),new Color(.37f,.76f,.74f));
+        bool summonClaimed=IsDailyTaskClaimed(1);
+        Action summonAction;
+        if(summonClaimed) summonAction=()=>{};
+        else if(summonComplete) summonAction=()=>ClaimDailyTaskReward(1);
+        else summonAction=()=>ChangePage(Page.Summon);
+        RenderDailyTaskCard(content,new Vector2(.355f,.25f),new Vector2(.645f,.68f),"ROTA 02   /   CONVOCAÇÃO",
+            "Convoque pelo menos um navegante.","80 Conchas",Mathf.Min(1,dailySummonCount),1,
+            summonComplete,summonClaimed,summonClaimed?"RECOMPENSA RECEBIDA":summonComplete?"RESGATAR RECOMPENSA":"IR A CONVOCAR",
+            summonAction,new Color(.89f,.67f,.37f));
+        bool improvementClaimed=IsDailyTaskClaimed(2);
+        Action improvementAction;
+        if(improvementClaimed) improvementAction=()=>{};
+        else if(improvementComplete) improvementAction=()=>ClaimDailyTaskReward(2);
+        else improvementAction=()=>ChangePage(Page.Crew);
+        RenderDailyTaskCard(content,new Vector2(.665f,.25f),new Vector2(.955f,.68f),"ROTA 03   /   APERFEIÇOAMENTO",
+            "Treine, promova, ascenda ou aprimore uma técnica.","80 Conchas  +  1 Selo de Corrente",Mathf.Min(1,dailyImprovementCount),1,
+            improvementComplete,improvementClaimed,improvementClaimed?"RECOMPENSA RECEBIDA":improvementComplete?"RESGATAR RECOMPENSA":"IR À TRIPULAÇÃO",
+            improvementAction,new Color(.68f,.53f,.84f));
+        var footer=MakeText(content,"Journey progress note",12,muted,TextAnchor.MiddleCenter,FontStyle.Normal);
+        footer.text="As recompensas de convocação e aperfeiçoamento podem ser resgatadas uma vez por dia.";
+        Position(footer.rectTransform,new Vector2(.12f,.16f),new Vector2(.88f,.21f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+    }
+
+    private void RenderDailyTaskCard(Transform parent,Vector2 min,Vector2 max,string heading,string description,string reward,
+        int progress,int target,bool complete,bool claimed,string buttonLabel,Action buttonAction,Color accent)
+    {
+        var card=MakePanel(parent,"Daily route card",new Color(.035f,.12f,.14f,.94f));
+        Position(card.rectTransform,min,max,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var marker=MakePanel(card.transform,"Route marker",accent);
+        Position(marker.rectTransform,new Vector2(0,0),new Vector2(.018f,1),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(card.transform,"Route heading",12,accent,TextAnchor.MiddleLeft,FontStyle.Bold); title.text=heading;
+        Position(title.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(20,-48),new Vector2(-16,-18));
+        var detail=MakeText(card.transform,"Route description",16,ink,TextAnchor.UpperLeft,FontStyle.Normal); detail.text=description;
+        Position(detail.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(20,-115),new Vector2(-18,-65));
+        string state=claimed?"CONCLUÍDA":"PROGRESSO   "+Mathf.Clamp(progress,0,target)+" / "+target;
+        if(complete && !claimed) state="PRONTA PARA RESGATE";
+        var status=MakeText(card.transform,"Route status",12,claimed?muted:complete?accent:ink,TextAnchor.MiddleLeft,FontStyle.Bold); status.text=state;
+        Position(status.rectTransform,new Vector2(0,.42f),new Vector2(1,.58f),new Vector2(0,.5f),new Vector2(20,0),new Vector2(-18,0));
+        var prize=MakeText(card.transform,"Route reward",13,gold,TextAnchor.MiddleLeft,FontStyle.Bold); prize.text="RECOMPENSA   /   "+reward;
+        Position(prize.rectTransform,new Vector2(0,.25f),new Vector2(1,.40f),new Vector2(0,.5f),new Vector2(20,0),new Vector2(-18,0));
+        var button=MakeButton(card.transform,buttonLabel,complete?new Color(.16f,.30f,.27f,.98f):new Color(.08f,.22f,.23f,.98f),Color.white,12,buttonAction);
+        Position(button.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(18,14),new Vector2(-18,58));
+    }
+
+    private void RenderCrewStrip(Transform parent,Vector2 min,Vector2 max)
+    {
+        var title=MakeText(parent,"Crew label",12,gold,TextAnchor.MiddleLeft,FontStyle.Bold); title.text="TRIPULAÇÃO ATIVA";
+        Position(title.rectTransform,new Vector2(min.x,min.y+.22f),new Vector2(max.x,max.y),new Vector2(0,1),Vector2.zero,Vector2.zero);
+        for(int i=0;i<crew.Count && i<3;i++)
+        {
+            Hero hero=Roster[crew[i]];
+            int slot=i;
+            float x=min.x+i*.137f;
+            var card=MakePanel(parent,"Crew card",new Color(.035f,.14f,.15f,.92f));
+            Position(card.rectTransform,new Vector2(x,min.y),new Vector2(x+.125f,min.y+.20f),new Vector2(0,0),Vector2.zero,Vector2.zero);
+            bool illustrated=AddPortrait(card.transform,hero,new Vector2(.04f,.08f),new Vector2(.47f,.92f));
+            if(!illustrated)
+            {
+                var orb=MakePanel(card.transform,"Portrait orb",hero.color);
+                Position(orb.rectTransform,new Vector2(0,.12f),new Vector2(.23f,.88f),new Vector2(.5f,.5f),new Vector2(10,0),new Vector2(-4,0));
+            }
+            var n=MakeText(card.transform,"Crew name",17,ink,TextAnchor.MiddleLeft,FontStyle.Bold); n.text=hero.name;
+            Position(n.rectTransform,new Vector2(illustrated ? .50f : .27f,0),new Vector2(.98f,.68f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            var role=MakeText(card.transform,"Crew role",11,muted,TextAnchor.MiddleLeft,FontStyle.Normal); role.text=hero.title;
+            Position(role.rectTransform,new Vector2(illustrated ? .50f : .27f,.1f),new Vector2(.98f,.42f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            var click=card.gameObject.AddComponent<Button>(); click.targetGraphic=card; click.onClick.AddListener(()=>{selectedHero=crew[slot];ChangePage(Page.Crew);});
+        }
+    }
+
+    private void RenderCrew()
+    {
+        Hero selected=Roster[selectedHero];
+        var left=MakeFramedPanel(content,"Roster panel");
+        Position(left.rectTransform,new Vector2(.035f,.13f),new Vector2(.30f,.88f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(left.transform,"Roster title",17,gold,TextAnchor.MiddleLeft,FontStyle.Bold); title.text="COLEÇÃO  /  "+owned.Count.ToString("00");
+        Position(title.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(72,-86),new Vector2(-72,-54));
+        var viewport=MakePanel(left.transform,"Roster viewport",new Color(.01f,.04f,.045f,.015f));
+        Position(viewport.rectTransform,new Vector2(0,0),new Vector2(1,1),new Vector2(.5f,.5f),new Vector2(64,64),new Vector2(-72,-112));
+        var mask=viewport.gameObject.AddComponent<Mask>(); mask.showMaskGraphic=false;
+        var scroll=viewport.gameObject.AddComponent<ScrollRect>(); scroll.horizontal=false; scroll.vertical=true; scroll.movementType=ScrollRect.MovementType.Clamped;
+        var listObject=new GameObject("Crew roster content",typeof(RectTransform)); listObject.transform.SetParent(viewport.transform,false);
+        var listRect=listObject.GetComponent<RectTransform>();
+        float listHeight=Mathf.Max(420f,owned.Count*45f);
+        Position(listRect,new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,-listHeight),Vector2.zero);
+        scroll.content=listRect; scroll.viewport=viewport.rectTransform;
+        var scrollTrack=MakePanel(left.transform,"Roster scrollbar track",new Color(.015f,.055f,.06f,.90f));
+        Position(scrollTrack.rectTransform,new Vector2(.78f,.04f),new Vector2(.81f,.78f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var scrollHandle=MakePanel(scrollTrack.transform,"Roster scrollbar handle",new Color(.72f,.59f,.36f,.92f));
+        Position(scrollHandle.rectTransform,Vector2.zero,Vector2.one,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var scrollbar=scrollTrack.gameObject.AddComponent<Scrollbar>(); scrollbar.direction=Scrollbar.Direction.BottomToTop; scrollbar.handleRect=scrollHandle.rectTransform; scrollbar.targetGraphic=scrollHandle;
+        scroll.verticalScrollbar=scrollbar; scroll.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.AutoHide;
+        for(int i=0;i<owned.Count;i++)
+        {
+            int id=owned[i]; Hero h=Roster[id]; int row=i;
+            var card=MakeButton(listRect,"",selectedHero==id?new Color(.16f,.30f,.29f,.98f):new Color(.06f,.16f,.17f,.95f),ink,13,()=>{selectedHero=owned[row];RenderPage();});
+            float rowTop=-i*45f;
+            Position(card.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,rowTop-45f),new Vector2(0,rowTop));
+            var portrait=card.GetComponentInChildren<Text>();
+            portrait.text=h.name.ToUpper()+"   ·   NV. "+levels[id]+"\n"+h.rarity.ToUpper()+"  /  "+h.role.ToString().ToUpper();
+            portrait.fontSize=11; portrait.alignment=TextAnchor.MiddleLeft;
+            Position(portrait.rectTransform,new Vector2(.21f,0),new Vector2(.98f,1),new Vector2(0,.5f),new Vector2(2,1),new Vector2(-2,-1));
+            AddPortrait(card.transform,h,new Vector2(.025f,.08f),new Vector2(.17f,.92f));
+            var rarityMark=MakePanel(card.transform,"Rarity marker",RarityColor(h.rarity));
+            rarityMark.raycastTarget=false;
+            Position(rarityMark.rectTransform,new Vector2(.18f,.12f),new Vector2(.195f,.88f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
+        RenderSelectedHero(selected,new Vector2(.31f,.17f),new Vector2(.62f,.90f));
+        var info=MakeFramedPanel(content,"Hero details");
+        Position(info.rectTransform,new Vector2(.64f,.18f),new Vector2(.95f,.83f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var name=MakeText(info.transform,"Hero name",32,ink,TextAnchor.MiddleLeft,FontStyle.Bold); name.text=selected.name;
+        Position(name.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(74,-82),new Vector2(-74,-36));
+        var heroTitle=MakeText(info.transform,"Hero title",17,gold,TextAnchor.MiddleLeft,FontStyle.Normal); heroTitle.text=selected.title;
+        Position(heroTitle.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(74,-112),new Vector2(-74,-84));
+        var rarity=MakeText(info.transform,"Hero rarity",12,gold,TextAnchor.MiddleLeft,FontStyle.Bold); rarity.text=selected.rarity.ToUpper()+"  ·  "+selected.role.ToString().ToUpper()+"\n"+selected.affinity.ToUpper()+"  ·  "+selected.faction.ToUpper();
+        Position(rarity.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(74,-164),new Vector2(-74,-118));
+        var bio=MakeText(info.transform,"Bio",17,muted,TextAnchor.UpperLeft,FontStyle.Normal); bio.text=selected.biography+"\n\nTécnica: "+selected.skill+".";
+        Position(bio.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(74,-254),new Vector2(-74,-170));
+        RenderProgressionTracks(info.transform,selected.id);
+        var stats=MakeText(info.transform,"Stats",16,ink,TextAnchor.UpperLeft,FontStyle.Normal); stats.text="VIDA   "+HeroMaxHp(selected.id)+"     ATAQUE   "+HeroAttack(selected.id)+"     VEL.   "+HeroSpeed(selected.id)+"\nNÍVEL   "+levels[selected.id]+" / "+LevelCap(selected.id)+"      ·      XP   "+(levels[selected.id]>=LevelCap(selected.id)?"LIMITE":xp[selected.id]+" / 100")+"\nMATERIAIS   Núcleos "+echoCores+"   Bruma "+tideMist+"   Selos "+skillSeals;
+        Position(stats.rectTransform,new Vector2(0,0),new Vector2(1,0),new Vector2(0,0),new Vector2(74,208),new Vector2(-74,348));
+        var train=MakeButton(info.transform,"TREINAR\n80 CONCHAS",new Color(.13f,.38f,.36f),Color.white,12,()=>TrainHero(selected.id));
+        Position(train.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(.235f,0),new Vector2(0,0),new Vector2(70,77),new Vector2(-4,137));
+        var promote=MakeButton(info.transform,"PROMOVER\n"+(ranks[selected.id]<6? (ranks[selected.id]*2)+" NÚCLEOS · "+(ranks[selected.id]*60)+" C":"MÁXIMO"),new Color(.36f,.29f,.18f),Color.white,11,()=>PromoteHero(selected.id));
+        Position(promote.GetComponent<RectTransform>(),new Vector2(.25f,0),new Vector2(.49f,0),new Vector2(0,0),new Vector2(0,77),new Vector2(-4,137));
+        int nextAscension=ascensions[selected.id]+1;
+        var ascend=MakeButton(info.transform,"ASCENDER\n"+nextAscension+" BRUMA · "+(nextAscension*70)+" C",new Color(.20f,.31f,.42f),Color.white,11,()=>AscendHero(selected.id));
+        Position(ascend.GetComponent<RectTransform>(),new Vector2(.50f,0),new Vector2(.74f,0),new Vector2(0,0),new Vector2(0,77),new Vector2(-4,137));
+        var skill=MakeButton(info.transform,"TÉCNICA +\n"+(skillRanks[selected.id]*2)+" SELOS · "+(skillRanks[selected.id]*90)+" C",new Color(.33f,.25f,.39f),Color.white,11,()=>ImproveSkill(selected.id));
+        Position(skill.GetComponent<RectTransform>(),new Vector2(.75f,0),new Vector2(1,0),new Vector2(1,0),new Vector2(4,77),new Vector2(-18,137));
+        var place=MakeButton(info.transform,crew.Contains(selected.id)?"NA TRIPULAÇÃO":"ADICIONAR À EQUIPE",new Color(.66f,.42f,.25f),Color.white,15,()=>ToggleCrew(selected.id));
+        Position(place.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(18,20),new Vector2(-18,70));
+        int factionCount=FactionCount(selected.id); int resonance=FactionResonancePercent(selected.id);
+        var mlabel=MakeText(content,"Collection note",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal); mlabel.text="RESSONÂNCIA  /  "+selected.faction.ToUpper()+"   ·   "+factionCount+" NA TRIPULAÇÃO   ·   "+(resonance>0?"+"+resonance+"% VIDA E ATAQUE":"ADICIONE 2 PARA +4%, 3 PARA +8%");
+        Position(mlabel.rectTransform,new Vector2(.34f,.13f),new Vector2(.95f,.18f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+    }
+
+    private void RenderProgressionTracks(Transform parent,int id)
+    {
+        int cap=LevelCap(id);
+        int ascensionCap=Math.Min(6,ranks[id]);
+        MakeProgressionTrack(parent,0f,.32f,"RUMO  "+ranks[id]+" / 6","NÍVEL "+levels[id]+" / "+cap,levels[id]-1,Math.Max(1,cap-1),new Color(.83f,.69f,.40f));
+        MakeProgressionTrack(parent,.34f,.66f,"ASCENSÃO  "+ascensions[id]+" / "+ascensionCap,levels[id]>=5?"ATRIBUTOS-BASE ↑":"DESBLOQUEIA NO NV. 5",ascensions[id],Math.Max(1,ascensionCap),new Color(.35f,.66f,.78f));
+        MakeProgressionTrack(parent,.68f,1f,"TÉCNICA  "+skillRanks[id]+" / 5","APRIMORA A HABILIDADE",skillRanks[id]-1,4,new Color(.65f,.49f,.79f));
+    }
+
+    private void MakeProgressionTrack(Transform parent,float left,float right,string heading,string detail,int current,int total,Color accent)
+    {
+        var card=MakePanel(parent,"Progression track",new Color(.055f,.16f,.18f,.94f));
+        Position(card.rectTransform,new Vector2(left,1),new Vector2(right,1),new Vector2(0,1),new Vector2(0,-410),new Vector2(0,-260));
+        var title=MakeText(card.transform,"Track title",13,accent,TextAnchor.MiddleLeft,FontStyle.Bold); title.text=heading;
+        Position(title.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(12,-42),new Vector2(-8,-10));
+        var sub=MakeText(card.transform,"Track detail",11,muted,TextAnchor.MiddleLeft,FontStyle.Normal); sub.text=detail;
+        Position(sub.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(12,-69),new Vector2(-8,-43));
+        var back=MakePanel(card.transform,"Track meter background",new Color(.015f,.055f,.06f,.96f));
+        Position(back.rectTransform,new Vector2(0,0),new Vector2(1,0),new Vector2(0,0),new Vector2(12,15),new Vector2(-12,24));
+        var fill=MakePanel(back.transform,"Track meter fill",accent);
+        float amount=total<=0?1f:Mathf.Clamp01((float)current/total);
+        Position(fill.rectTransform,new Vector2(0,0),new Vector2(amount,1),new Vector2(0,.5f),Vector2.zero,new Vector2(0,0));
+    }
+
+    private void RenderSelectedHero(Hero hero,Vector2 min,Vector2 max)
+    {
+        var back=MakePanel(content,"Character preview backdrop",new Color(.07f,.20f,.21f,.55f));
+        Position(back.rectTransform,min,max,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        bool illustrated=hero.id==0
+            ?AddNemiKeyArt(back.transform,new Vector2(.04f,.13f),new Vector2(.96f,.99f))
+            :AddFullBodyIllustration(back.transform,hero,new Vector2(.04f,.13f),new Vector2(.96f,.99f));
+        if(!illustrated) illustrated=AddPortrait(back.transform,hero,new Vector2(.30f,.16f),new Vector2(.70f,.91f));
+        if(!illustrated)
+        {
+            var bigOrb=MakePanel(back.transform,"Hero color",hero.color);
+            Position(bigOrb.rectTransform,new Vector2(.22f,.46f),new Vector2(.78f,.95f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            var initial=MakeText(bigOrb.transform,"Hero mark",74,Color.white,TextAnchor.MiddleCenter,FontStyle.Bold); initial.text=hero.name.Substring(0,1);
+            Stretch(initial.rectTransform,18,18,18,18);
+        }
+        var label=MakeText(back.transform,"Hero preview title",17,ink,TextAnchor.MiddleCenter,FontStyle.Bold); label.text=hero.name+"  /  "+hero.rarity;
+        Position(label.rectTransform,new Vector2(0,0),new Vector2(1,.14f),new Vector2(.5f,.5f),new Vector2(10,3),new Vector2(-10,-2));
+    }
+
+    private bool AddNemiKeyArt(Transform parent,Vector2 anchorMin,Vector2 anchorMax)
+    {
+        Texture2D texture=Resources.Load<Texture2D>("Characters/nemi-tide-cartographer-keyart-v01");
+        if(texture==null) return false;
+        var frame=new GameObject("Key art frame - Nemi",typeof(RectTransform));
+        frame.transform.SetParent(parent,false);
+        Position(frame.GetComponent<RectTransform>(),anchorMin,anchorMax,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var go=new GameObject("Key art - Nemi",typeof(RectTransform),typeof(RawImage),typeof(AspectRatioFitter));
+        go.transform.SetParent(frame.transform,false);
+        var image=go.GetComponent<RawImage>(); image.texture=texture; image.color=Color.white; image.raycastTarget=false;
+        Stretch(image.rectTransform,0,0,0,0);
+        var fitter=go.GetComponent<AspectRatioFitter>();
+        fitter.aspectMode=AspectRatioFitter.AspectMode.FitInParent;
+        fitter.aspectRatio=texture.width/(float)texture.height;
+        return true;
+    }
+
+    private bool AddFullBodyIllustration(Transform parent,Hero hero,Vector2 anchorMin,Vector2 anchorMax)
+    {
+        Texture2D texture=LoadHeroBattleArt(hero.id);
+        if(texture==null) return false;
+        var frame=new GameObject("Full body frame - "+hero.name,typeof(RectTransform));
+        frame.transform.SetParent(parent,false);
+        Position(frame.GetComponent<RectTransform>(),anchorMin,anchorMax,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var go=new GameObject("Full body - "+hero.name,typeof(RectTransform),typeof(RawImage),typeof(AspectRatioFitter));
+        go.transform.SetParent(frame.transform,false);
+        var image=go.GetComponent<RawImage>(); image.texture=texture; image.color=Color.white; image.raycastTarget=false;
+        Stretch(image.rectTransform,0,0,0,0);
+        var fitter=go.GetComponent<AspectRatioFitter>();
+        fitter.aspectMode=AspectRatioFitter.AspectMode.FitInParent;
+        fitter.aspectRatio=texture.width/(float)texture.height;
+        return true;
+    }
+
+    private bool AddPortrait(Transform parent,Hero hero,Vector2 anchorMin,Vector2 anchorMax)
+    {
+        Texture2D texture;
+        if(!heroPortraits.TryGetValue(hero.id,out texture))
+        {
+            string[] paths={"Portraits/nemi-tide-cartographer-v01","Portraits/orun-shell-guardian-v01","Portraits/tavi-windspear-v01","Portraits/eloa-skyglass-v01","Portraits/veyra-mistweaver-v01","Portraits/kallun-wandering-beacon-v01","Portraits/saelu-wind-scout-v01","Portraits/maela-wake-lancer-v01","Portraits/yori-bellweaver-v01","Portraits/amaru-shellwarden-v01","Portraits/ruun-skyforge-v01","Portraits/iara-glasswatch-v01","Portraits/sovel-wakecutter-v01"};
+            string path=hero.id>=0 && hero.id<paths.Length?paths[hero.id]:null;
+            texture=string.IsNullOrEmpty(path)?null:Resources.Load<Texture2D>(path);
+            heroPortraits[hero.id]=texture;
+        }
+        if(texture==null) return false;
+        var go=new GameObject("Portrait - "+hero.name,typeof(RectTransform),typeof(RawImage));
+        go.transform.SetParent(parent,false);
+        var image=go.GetComponent<RawImage>(); image.texture=texture; image.color=Color.white; image.raycastTarget=false;
+        Position(image.rectTransform,anchorMin,anchorMax,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        return true;
+    }
+
+    private void RenderSummon()
+    {
+        var left=MakeFramedPanel(content,"Summon panel");
+        Position(left.rectTransform,new Vector2(.04f,.18f),new Vector2(.39f,.86f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var eyebrow=MakeText(left.transform,"Summon eyebrow",12,gold,TextAnchor.MiddleLeft,FontStyle.Bold); eyebrow.text="BÚSSOLA DO MERIDIANO  /  RECRUTAMENTO";
+        Position(eyebrow.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(72,-100),new Vector2(-72,-70));
+        var heading=MakeText(left.transform,"Summon title",32,ink,TextAnchor.MiddleLeft,FontStyle.Bold); heading.text="Convocar tripulação";
+        Position(heading.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(72,-132),new Vector2(-72,-90));
+        var sub=MakeText(left.transform,"Summon description",16,muted,TextAnchor.UpperLeft,FontStyle.Normal); sub.text="A bússola de nácar encontra navegantes perdidos nas correntes do céu.";
+        Position(sub.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(72,-188),new Vector2(-72,-138));
+        var odds=MakeText(left.transform,"Summon odds",15,ink,TextAnchor.UpperLeft,FontStyle.Normal); odds.text="CHANCES DE PERSONAGEM\n56%  ·  Vela     30%  ·  Cardume\n12%  ·  Maré      2%  ·  Aurora\n\nA cada 10 chamadas: Maré+ garantida.\nInéditos priorizados na raridade sorteada.\n\nCAIXA DE RELÍQUIAS\nMesmas chances. Lente, Casco ou Selo;\nbônus para quem equipa.";
+        Position(odds.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(22,-364),new Vector2(-20,-174));
+        var summon=MakeButton(left.transform,"CONVOCAR   ·   200 CONCHAS",new Color(.68f,.43f,.24f),Color.white,17,OpenCrewPack);
+        Position(summon.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(72,16),new Vector2(-72,76));
+        var itemPack=MakeButton(left.transform,"CAIXA DE RELÍQUIAS   ·   120 CONCHAS",new Color(.11f,.32f,.34f),ink,14,OpenRelicPack);
+        Position(itemPack.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(22,86),new Vector2(-22,138));
+        var bundle=MakeButton(content,"10 ROTAS   ·   1.800 CONCHAS   /   −10%",new Color(.63f,.39f,.24f),Color.white,16,OpenCrewBundle);
+        Position(bundle.GetComponent<RectTransform>(),new Vector2(.52f,.30f),new Vector2(.95f,.37f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var pearlPack=MakeButton(content,"GARANTIR MARÉ+   ·   60 PÉROLAS",new Color(.34f,.25f,.44f),Color.white,14,OpenPearlRoute);
+        Position(pearlPack.GetComponent<RectTransform>(),new Vector2(.52f,.22f),new Vector2(.95f,.29f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        RenderAltar();
+        int callsUntilGuarantee=10-(summons%10);
+        var small=MakeText(content,"Summon guarantee counter",12,gold,TextAnchor.MiddleRight,FontStyle.Bold);
+        small.text="PRÓXIMA GARANTIA MARÉ+ EM "+callsUntilGuarantee+" "+(callsUntilGuarantee==1?"CHAMADA":"CHAMADAS")+"   ·   CONTADOR "+(summons%10)+" / 10";
+        Position(small.rectTransform,new Vector2(.48f,.17f),new Vector2(.95f,.21f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
+        var purchaseNote=MakeText(content,"Purchase note",10,muted,TextAnchor.MiddleRight,FontStyle.Normal); purchaseNote.text="Protótipo: compras reais desativadas; moedas vêm de batalhas.";
+        Position(purchaseNote.rectTransform,new Vector2(.48f,.13f),new Vector2(.95f,.17f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
+    }
+
+    private void RenderAltar()
+    {
+        if(summonAltarRoot==null)
+        {
+            summonAltarRoot=new GameObject("Bússola do Meridiano - summon altar");
+            summonAltarRoot.transform.SetParent(arenaWorld.transform,false);
+            summonAltarRoot.transform.localPosition=new Vector3(3.5f,0f,1.3f);
+
+            Primitive(PrimitiveType.Cylinder,"Nacre altar plinth",summonAltarRoot.transform,new Vector3(0f,.12f,0f),new Vector3(2.65f,.34f,2.65f),new Color(.38f,.50f,.47f),.58f);
+            Primitive(PrimitiveType.Cylinder,"Inlaid altar cap",summonAltarRoot.transform,new Vector3(0f,.32f,0f),new Vector3(2.18f,.10f,2.18f),new Color(.75f,.72f,.59f),.72f);
+            var floorRing=CreateTorus("Meridian floor ring - brass",summonAltarRoot.transform,new Vector3(0f,.39f,0f),1.82f,.052f,72,new Color(.82f,.61f,.35f),.84f,false);
+            AddWorldGlow(floorRing.GetComponent<Renderer>(),new Color(.42f,.22f,.08f));
+            var innerFloor=CreateTorus("Meridian floor ring - tideglass",summonAltarRoot.transform,new Vector3(0f,.405f,0f),1.34f,.029f,64,new Color(.34f,.78f,.71f),.9f,false);
+            AddWorldGlow(innerFloor.GetComponent<Renderer>(),new Color(.12f,.48f,.42f));
+            var sigilOuter=CreateTorus("Altar sigil - brass orbit",summonAltarRoot.transform,new Vector3(0f,.425f,0f),.93f,.025f,64,new Color(.68f,.50f,.31f),.82f,false);
+            AddWorldGlow(sigilOuter.GetComponent<Renderer>(),new Color(.20f,.105f,.035f));
+            var sigilInner=CreateTorus("Altar sigil - tideglass orbit",summonAltarRoot.transform,new Vector3(0f,.437f,0f),.69f,.018f,56,new Color(.38f,.79f,.71f),.9f,false);
+            AddWorldGlow(sigilInner.GetComponent<Renderer>(),new Color(.12f,.47f,.39f));
+            for(int i=0;i<12;i++)
+            {
+                float angle=i*Mathf.PI/6f;
+                var mark=Primitive(PrimitiveType.Cube,"Compass inlay - altar mark "+(i+1),summonAltarRoot.transform,
+                    new Vector3(Mathf.Cos(angle)*.99f,.44f,Mathf.Sin(angle)*.99f),new Vector3(.13f,.05f,.032f),
+                    i%3==0?new Color(.40f,.83f,.74f):new Color(.72f,.55f,.34f),.82f);
+                mark.transform.localRotation=Quaternion.Euler(0f,-angle*Mathf.Rad2Deg,0f);
+                if(i%3==0) AddWorldGlow(mark.GetComponent<Renderer>(),new Color(.10f,.42f,.35f));
+            }
+
+            for(int side=-1;side<=1;side+=2)
+            {
+                var pillar=Primitive(PrimitiveType.Cylinder,"Gate support - brass",summonAltarRoot.transform,new Vector3(side*1.49f,1.02f,.02f),new Vector3(.095f,.77f,.095f),new Color(.68f,.49f,.30f),.78f);
+                AddWorldGlow(pillar.GetComponent<Renderer>(),new Color(.14f,.065f,.025f));
+                Primitive(PrimitiveType.Sphere,"Gate support - nacre cap",summonAltarRoot.transform,new Vector3(side*1.49f,1.82f,.02f),new Vector3(.19f,.23f,.16f),new Color(.75f,.87f,.79f),.88f);
+            }
+
+            summonAltarSpin=new GameObject("Meridian floating frame").transform;
+            summonAltarSpin.SetParent(summonAltarRoot.transform,false);
+            summonAltarSpin.localPosition=new Vector3(0f,2.12f,.04f);
+            var outer=CreateTorus("Gate - aged brass meridian",summonAltarSpin,Vector3.zero,1.47f,.095f,80,new Color(.64f,.47f,.30f),.88f,true);
+            AddWorldGlow(outer.GetComponent<Renderer>(),new Color(.13f,.055f,.018f));
+            var inner=CreateTorus("Gate - tideglass current",summonAltarSpin,new Vector3(0f,0f,.10f),1.24f,.042f,72,new Color(.36f,.88f,.78f),.96f,true);
+            AddWorldGlow(inner.GetComponent<Renderer>(),new Color(.13f,.74f,.64f));
+            var crossing=CreateTorus("Gate - crossed route",summonAltarSpin,new Vector3(0f,0f,.17f),1.04f,.027f,64,new Color(.78f,.65f,.43f),.9f,true);
+            crossing.transform.localRotation=Quaternion.Euler(52f,26f,18f);
+            AddWorldGlow(crossing.GetComponent<Renderer>(),new Color(.24f,.13f,.035f));
+
+            var center=Primitive(PrimitiveType.Sphere,"Meridian pearl nucleus",summonAltarSpin,new Vector3(0f,0f,.28f),Vector3.one*.56f,new Color(.32f,.94f,.84f),.96f);
+            summonAltarCore=center.transform;
+            AddWorldGlow(center.GetComponent<Renderer>(),new Color(.16f,.88f,.72f));
+            var innerPearl=Primitive(PrimitiveType.Sphere,"Nacre nucleus highlight",summonAltarSpin,new Vector3(-.12f,.15f,.64f),Vector3.one*.17f,new Color(.88f,1f,.89f),.98f);
+            AddWorldGlow(innerPearl.GetComponent<Renderer>(),new Color(.56f,.92f,.78f));
+
+            summonAltarOrbit=new GameObject("Six pearl route motes").transform;
+            summonAltarOrbit.SetParent(summonAltarSpin,false);
+            summonAltarOrbit.localPosition=new Vector3(0f,0f,.25f);
+            for(int i=0;i<8;i++)
+            {
+                float angle=i*Mathf.PI/4f;
+                float radius=i%2==0?1.10f:1.34f;
+                var mote=Primitive(PrimitiveType.Sphere,"Orbiting route pearl - "+(i+1),summonAltarOrbit,
+                    new Vector3(Mathf.Cos(angle)*radius,Mathf.Sin(angle)*radius,0f),new Vector3(.095f,.13f,.095f),
+                    i%2==0?new Color(.94f,.79f,.50f):new Color(.66f,.95f,.87f),.94f);
+                AddWorldGlow(mote.GetComponent<Renderer>(),i%2==0?new Color(.36f,.18f,.04f):new Color(.2f,.82f,.67f));
+            }
+        }
+        summonAltarRoot.SetActive(true);
+    }
+
+    private void OpenCrewPack()
+    {
+        if(shells<200){notice="Faltam Conchas. Complete uma expedição para receber mais.";RenderPage();return;}
+        revealBatchIds.Clear(); revealBatchDuplicates.Clear();
+        PlaySfx("ui-recruit-reveal-v01");
+        shells-=200; summons++;
+        RecordDailySummons(1);
+        int id=PickHero();
+        bool duplicate=owned.Contains(id);
+        if(!duplicate) owned.Add(id);
+        else pearls+=12;
+        SaveGame();
+        notice="";
+        selectedHero=id;
+        revealHeroId=id;
+        revealDuplicate=duplicate;
+        revealFromPearlExchange=false;
+        RenderPage();
+    }
+
+    private void OpenCrewBundle()
+    {
+        const int calls=10;
+        const int cost=1800;
+        if(shells<cost){notice="O lote de 10 rotas requer 1.800 Conchas. Complete expedições para acumular mais.";RenderPage();return;}
+        PlaySfx("ui-recruit-reveal-v01");
+        shells-=cost;
+        revealBatchIds.Clear(); revealBatchDuplicates.Clear();
+        for(int i=0;i<calls;i++)
+        {
+            summons++;
+            int id=PickHero();
+            bool duplicate=owned.Contains(id);
+            if(!duplicate) owned.Add(id);
+            else pearls+=12;
+            revealBatchIds.Add(id);
+            revealBatchDuplicates.Add(duplicate);
+        }
+        RecordDailySummons(calls);
+        SaveGame();
+        notice="";
+        int firstNew=revealBatchDuplicates.FindIndex(isDuplicate=>!isDuplicate);
+        selectedHero=firstNew>=0?revealBatchIds[firstNew]:revealBatchIds[0];
+        revealHeroId=revealBatchIds[0];
+        revealDuplicate=false;
+        revealFromPearlExchange=false;
+        RenderPage();
+    }
+
+    private void OpenPearlRoute()
+    {
+        const int cost=60;
+        if(pearls<cost){notice="A rota garantida requer 60 Pérolas de Maré.";RenderPage();return;}
+        revealBatchIds.Clear(); revealBatchDuplicates.Clear();
+        PlaySfx("ui-recruit-reveal-v01");
+        int[] rareRoutes={4,11,5};
+        int[] undiscovered=rareRoutes.Where(id=>!owned.Contains(id)).ToArray();
+        int id=undiscovered.Length>0?undiscovered[UnityEngine.Random.Range(0,undiscovered.Length)]:rareRoutes[UnityEngine.Random.Range(0,rareRoutes.Length)];
+        pearls-=cost;
+        bool duplicate=owned.Contains(id);
+        if(!duplicate) owned.Add(id);
+        else pearls+=12;
+        SaveGame();
+        notice="";
+        selectedHero=id;
+        revealHeroId=id;
+        revealDuplicate=duplicate;
+        revealFromPearlExchange=true;
+        RenderPage();
+    }
+
+    private void RenderCrewBatchReveal()
+    {
+        if(crewRevealRoot!=null) Destroy(crewRevealRoot);
+        int newCount=revealBatchDuplicates.Count(isDuplicate=>!isDuplicate);
+        int duplicateCount=revealBatchDuplicates.Count(isDuplicate=>isDuplicate);
+        var veil=MakePanel(canvas.transform,"Ten route reveal veil",new Color(.008f,.022f,.028f,.96f));
+        crewRevealRoot=veil.gameObject;
+        Stretch(veil.rectTransform,0,0,0,0);
+        var eyebrow=MakeText(veil.transform,"Batch reveal eyebrow",13,gold,TextAnchor.MiddleCenter,FontStyle.Bold);
+        eyebrow.text="BÚSSOLA DO MERIDIANO   /   LOTE DE DEZ ROTAS";
+        Position(eyebrow.rectTransform,new Vector2(.08f,.91f),new Vector2(.92f,.97f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var heading=MakeText(veil.transform,"Batch reveal title",32,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+        heading.text="DEZ ROTAS ABERTAS";
+        Position(heading.rectTransform,new Vector2(.08f,.84f),new Vector2(.92f,.91f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var summary=MakeText(veil.transform,"Batch reveal summary",16,muted,TextAnchor.MiddleCenter,FontStyle.Normal);
+        summary.text="MARÉ OU AURORA GARANTIDA NO LOTE   ·   "+newCount+" NOVAS   /   "+duplicateCount+" ECOS   ·   CADA ECO RENDE 12 PÉROLAS";
+        Position(summary.rectTransform,new Vector2(.04f,.80f),new Vector2(.96f,.84f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+
+        Transform[] cards=new Transform[revealBatchIds.Count];
+        for(int i=0;i<revealBatchIds.Count;i++)
+        {
+            Hero hero=Roster[revealBatchIds[i]];
+            Color accent=RarityColor(hero.rarity);
+            int column=i%5, row=i/5;
+            float x=.011f+column*.198f;
+            float y=row==0?.17f:.50f;
+            var card=MakePanel(veil.transform,"Route card - "+hero.name,new Color(.035f,.105f,.12f,.985f));
+            Position(card.rectTransform,new Vector2(x,y),new Vector2(x+.184f,y+.31f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            card.transform.localScale=Vector3.one*.78f;
+            cards[i]=card.transform;
+            var rarityBand=MakePanel(card.transform,"Rarity band",accent);
+            Position(rarityBand.rectTransform,new Vector2(0,0),new Vector2(.018f,1),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            var rarity=MakeText(card.transform,"Route rarity",12,accent,TextAnchor.MiddleCenter,FontStyle.Bold);
+            rarity.text=hero.rarity.ToUpper()+"  ·  "+hero.role.ToString().ToUpper();
+            Position(rarity.rectTransform,new Vector2(.04f,.88f),new Vector2(.96f,.99f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            AddFullBodyIllustration(card.transform,hero,new Vector2(.08f,.18f),new Vector2(.92f,.88f));
+            var name=MakeText(card.transform,"Route name",18,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+            name.text=hero.name;
+            Position(name.rectTransform,new Vector2(.04f,.08f),new Vector2(.96f,.19f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            bool duplicate=i<revealBatchDuplicates.Count && revealBatchDuplicates[i];
+            var result=MakeText(card.transform,"Route result",12,duplicate?gold:new Color(.58f,.83f,.72f),TextAnchor.MiddleCenter,FontStyle.Bold);
+            result.text=duplicate?"ECO  +12 PÉROLAS":"NOVA ROTA";
+            Position(result.rectTransform,new Vector2(.04f,.015f),new Vector2(.96f,.085f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
+        bool hasNew=newCount>0;
+        var close=MakeButton(veil.transform,hasNew?"VER NA TRIPULAÇÃO":"CONTINUAR",new Color(.66f,.42f,.25f),Color.white,18,DismissCrewReveal);
+        Position(close.GetComponent<RectTransform>(),new Vector2(.36f,.055f),new Vector2(.64f,.125f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var group=veil.gameObject.AddComponent<CanvasGroup>();
+        group.alpha=0f;
+        StartCoroutine(AnimateCrewBatchReveal(group,cards));
+    }
+
+    private IEnumerator AnimateCrewBatchReveal(CanvasGroup group,Transform[] cards)
+    {
+        float elapsed=0f;
+        const float duration=1.05f;
+        while(group!=null && elapsed<duration)
+        {
+            elapsed+=Time.unscaledDeltaTime;
+            group.alpha=Mathf.Clamp01(elapsed/.2f);
+            for(int i=0;i<cards.Length;i++)
+            {
+                if(cards[i]==null) continue;
+                float phase=Mathf.Clamp01((elapsed-i*.035f)/.38f);
+                cards[i].localScale=Vector3.one*Mathf.Lerp(.78f,1f,Mathf.SmoothStep(0f,1f,phase));
+            }
+            yield return null;
+        }
+        if(group!=null) group.alpha=1f;
+    }
+
+    private void RenderCrewReveal()
+    {
+        if(crewRevealRoot!=null) Destroy(crewRevealRoot);
+        Hero hero=Roster[revealHeroId];
+        Color accent=RarityColor(hero.rarity);
+        var veil=MakePanel(canvas.transform,"Crew reveal veil",new Color(.008f,.022f,.028f,.91f));
+        crewRevealRoot=veil.gameObject;
+        Stretch(veil.rectTransform,0,0,0,0);
+        var card=MakePanel(veil.transform,"Nacre recruitment card",new Color(.035f,.105f,.12f,.985f));
+        Position(card.rectTransform,new Vector2(.14f,.07f),new Vector2(.86f,.93f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var inlay=MakePanel(card.transform,"Rarity inlay",accent);
+        Position(inlay.rectTransform,new Vector2(0,0),new Vector2(.012f,1),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var burst=MakeRevealImage(card.transform,"Tideburst - reveal",GetRevealSprite(false),new Color(accent.r,accent.g,accent.b,.36f));
+        Position(burst.rectTransform,new Vector2(.025f,.08f),new Vector2(.47f,.96f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        burst.preserveAspect=true;
+        var ringOuter=MakeRevealImage(card.transform,"Outer route ring",GetRevealSprite(true),new Color(accent.r,accent.g,accent.b,.78f));
+        Position(ringOuter.rectTransform,new Vector2(.045f,.12f),new Vector2(.45f,.92f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        ringOuter.preserveAspect=true;
+        var ringInner=MakeRevealImage(card.transform,"Inner route ring",GetRevealSprite(true),new Color(gold.r,gold.g,gold.b,.64f));
+        Position(ringInner.rectTransform,new Vector2(.085f,.20f),new Vector2(.41f,.84f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        ringInner.preserveAspect=true;
+        var sparks=new Image[12];
+        for(int i=0;i<sparks.Length;i++)
+        {
+            sparks[i]=MakePanel(card.transform,"Current shard - "+(i+1),new Color(accent.r,accent.g,accent.b,0f));
+            RectTransform shard=sparks[i].rectTransform;
+            shard.anchorMin=shard.anchorMax=new Vector2(.25f,.52f);
+            shard.pivot=new Vector2(.5f,.5f);
+            shard.sizeDelta=new Vector2(i%3==0?12f:8f,i%3==0?12f:8f);
+            shard.localRotation=Quaternion.Euler(0,0,45f+i*17f);
+            sparks[i].raycastTarget=false;
+        }
+        AddFullBodyIllustration(card.transform,hero,new Vector2(.025f,.08f),new Vector2(.47f,.96f));
+
+        var stamp=MakeText(card.transform,"Reveal stamp",12,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+        stamp.text=revealFromPearlExchange?"FRAGMENTO DO MERIDIANO   /   ROTA GARANTIDA":"BÚSSOLA DO MERIDIANO   /   REGISTRO DE ROTA";
+        Position(stamp.rectTransform,new Vector2(.52f,.84f),new Vector2(.95f,.91f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var rarity=MakeText(card.transform,"Reveal rarity",18,accent,TextAnchor.MiddleLeft,FontStyle.Bold);
+        rarity.text=hero.rarity.ToUpper()+"   ·   "+hero.role.ToString().ToUpper();
+        Position(rarity.rectTransform,new Vector2(.52f,.76f),new Vector2(.95f,.83f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var name=MakeText(card.transform,"Reveal hero name",42,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
+        name.text=hero.name;
+        Position(name.rectTransform,new Vector2(.52f,.65f),new Vector2(.95f,.77f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(card.transform,"Reveal hero title",20,gold,TextAnchor.MiddleLeft,FontStyle.Normal);
+        title.text=hero.title;
+        Position(title.rectTransform,new Vector2(.52f,.59f),new Vector2(.95f,.66f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var bio=MakeText(card.transform,"Reveal hero biography",17,muted,TextAnchor.UpperLeft,FontStyle.Normal);
+        bio.text=hero.biography+"\n\nTÉCNICA   /   "+hero.skill;
+        Position(bio.rectTransform,new Vector2(.52f,.35f),new Vector2(.95f,.55f),new Vector2(0,1),Vector2.zero,Vector2.zero);
+
+        var result=MakePanel(card.transform,"Reveal result",revealDuplicate?new Color(.18f,.14f,.10f,.96f):new Color(.08f,.24f,.22f,.96f));
+        Position(result.rectTransform,new Vector2(.52f,.22f),new Vector2(.95f,.33f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var resultText=MakeText(result.transform,"Reveal result text",15,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
+        resultText.text=revealDuplicate?"ECO DUPLICADO   ·   +12 PÉROLAS DE MARÉ":"NOVA ROTA DESCOBERTA   ·   ADICIONADA AO CÓDICE";
+        Stretch(resultText.rectTransform,14,8,14,8);
+        var guarantee=MakeText(card.transform,"Summon guarantee progress",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
+        int callsUntilGuarantee=10-(summons%10);
+        guarantee.text=revealFromPearlExchange
+            ?"TROCA DE 60 PÉROLAS   /   FORA DA GARANTIA POR CHAMADAS"
+            :"PRÓXIMA GARANTIA DE MARÉ   /   "+callsUntilGuarantee+" CHAMADA"+(callsUntilGuarantee==1?"":"S");
+        Position(guarantee.rectTransform,new Vector2(.52f,.15f),new Vector2(.95f,.20f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var close=MakeButton(card.transform,revealDuplicate?"CONTINUAR":"VER NA TRIPULAÇÃO",new Color(.66f,.42f,.25f),Color.white,16,DismissCrewReveal);
+        Position(close.GetComponent<RectTransform>(),new Vector2(.52f,.06f),new Vector2(.95f,.145f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+
+        var group=veil.gameObject.AddComponent<CanvasGroup>();
+        group.alpha=0f;
+        card.transform.localScale=Vector3.one*.94f;
+        StartCoroutine(AnimateCrewReveal(group,card.transform,burst.rectTransform,ringOuter.rectTransform,ringInner.rectTransform,sparks,accent));
+    }
+
+    private void RenderRelicReveal()
+    {
+        if(revealRelicId<0 || revealRelicId>=relics.Count) { revealRelicId=-1; return; }
+        if(crewRevealRoot!=null) Destroy(crewRevealRoot);
+        Relic relic=relics[revealRelicId];
+        Color accent=RarityColor(relic.rarity);
+        var veil=MakePanel(canvas.transform,"Relic reveal veil",new Color(.008f,.022f,.028f,.93f));
+        crewRevealRoot=veil.gameObject;
+        Stretch(veil.rectTransform,0,0,0,0);
+        var card=MakePanel(veil.transform,"Nacre equipment reveal card",new Color(.035f,.105f,.12f,.985f));
+        Position(card.rectTransform,new Vector2(.14f,.07f),new Vector2(.86f,.93f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var inlay=MakePanel(card.transform,"Equipment rarity inlay",accent);
+        Position(inlay.rectTransform,new Vector2(0,0),new Vector2(.012f,1),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+
+        var burst=MakeRevealImage(card.transform,"Equipment tideburst",GetRevealSprite(false),new Color(accent.r,accent.g,accent.b,.32f));
+        Position(burst.rectTransform,new Vector2(.035f,.12f),new Vector2(.47f,.91f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        burst.preserveAspect=true;
+        var ringOuter=MakeRevealImage(card.transform,"Equipment outer meridian",GetRevealSprite(true),new Color(accent.r,accent.g,accent.b,.82f));
+        Position(ringOuter.rectTransform,new Vector2(.055f,.17f),new Vector2(.45f,.87f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        ringOuter.preserveAspect=true;
+        var ringInner=MakeRevealImage(card.transform,"Equipment inner meridian",GetRevealSprite(true),new Color(gold.r,gold.g,gold.b,.72f));
+        Position(ringInner.rectTransform,new Vector2(.105f,.26f),new Vector2(.40f,.78f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        ringInner.preserveAspect=true;
+        var emblem=MakePanel(card.transform,"Equipment seal",new Color(.025f,.09f,.10f,.88f));
+        Position(emblem.rectTransform,new Vector2(.19f,.35f),new Vector2(.32f,.69f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var glyph=MakeText(emblem.transform,"Equipment slot glyph",76,accent,TextAnchor.MiddleCenter,FontStyle.Bold);
+        glyph.text=relic.slot=="Lente"?"L":relic.slot=="Casco"?"C":"S";
+        Stretch(glyph.rectTransform,4,4,4,4);
+        var slotSeal=MakeText(card.transform,"Equipment slot seal label",13,gold,TextAnchor.MiddleCenter,FontStyle.Bold);
+        slotSeal.text=relic.slot.ToUpper()+"   /   ESPAÇO";
+        Position(slotSeal.rectTransform,new Vector2(.07f,.20f),new Vector2(.43f,.27f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+
+        var sparks=new Image[12];
+        for(int i=0;i<sparks.Length;i++)
+        {
+            sparks[i]=MakePanel(card.transform,"Equipment current shard - "+(i+1),new Color(accent.r,accent.g,accent.b,0f));
+            RectTransform shard=sparks[i].rectTransform;
+            shard.anchorMin=shard.anchorMax=new Vector2(.255f,.52f);
+            shard.pivot=new Vector2(.5f,.5f);
+            shard.sizeDelta=new Vector2(i%3==0?12f:8f,i%3==0?12f:8f);
+            shard.localRotation=Quaternion.Euler(0,0,45f+i*17f);
+            sparks[i].raycastTarget=false;
+        }
+
+        var stamp=MakeText(card.transform,"Equipment reveal stamp",12,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+        stamp.text="CAIXA DE RELÍQUIAS   /   PEÇA DESCOBERTA";
+        Position(stamp.rectTransform,new Vector2(.52f,.84f),new Vector2(.95f,.91f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var rarity=MakeText(card.transform,"Equipment reveal rarity",18,accent,TextAnchor.MiddleLeft,FontStyle.Bold);
+        rarity.text=relic.rarity.ToUpper()+"   ·   "+relic.slot.ToUpper();
+        Position(rarity.rectTransform,new Vector2(.52f,.76f),new Vector2(.95f,.83f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var name=MakeText(card.transform,"Equipment reveal name",36,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
+        name.text=relic.name;
+        Position(name.rectTransform,new Vector2(.52f,.63f),new Vector2(.95f,.77f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var detail=MakeText(card.transform,"Equipment reveal stats",20,ink,TextAnchor.MiddleLeft,FontStyle.Normal);
+        detail.text=relic.detail;
+        Position(detail.rectTransform,new Vector2(.52f,.48f),new Vector2(.95f,.58f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var bag=MakePanel(card.transform,"Equipment bag status",new Color(.08f,.24f,.22f,.96f));
+        Position(bag.rectTransform,new Vector2(.52f,.31f),new Vector2(.95f,.42f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var bagText=MakeText(bag.transform,"Equipment bag status text",15,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
+        bagText.text="GUARDADA NA BOLSA   ·   EQUIPE NO ARSENAL";
+        Stretch(bagText.rectTransform,14,6,12,6);
+        var keep=MakeButton(card.transform,"CONTINUAR",new Color(.11f,.32f,.34f),ink,14,()=>DismissRelicReveal(false));
+        Position(keep.GetComponent<RectTransform>(),new Vector2(.52f,.07f),new Vector2(.72f,.15f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var armory=MakeButton(card.transform,"IR AO ARSENAL",new Color(.66f,.42f,.25f),Color.white,14,()=>DismissRelicReveal(true));
+        Position(armory.GetComponent<RectTransform>(),new Vector2(.75f,.07f),new Vector2(.95f,.15f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+
+        var group=veil.gameObject.AddComponent<CanvasGroup>();
+        group.alpha=0f;
+        card.transform.localScale=Vector3.one*.94f;
+        StartCoroutine(AnimateCrewReveal(group,card.transform,burst.rectTransform,ringOuter.rectTransform,ringInner.rectTransform,sparks,accent));
+    }
+
+    private void DismissRelicReveal(bool openArmory)
+    {
+        revealRelicId=-1;
+        if(crewRevealRoot!=null) Destroy(crewRevealRoot);
+        crewRevealRoot=null;
+        notice="";
+        if(openArmory) ChangePage(Page.Armory);
+        else RenderPage();
+    }
+
+    private Image MakeRevealImage(Transform parent,string name,Sprite sprite,Color color)
+    {
+        var go=new GameObject(name,typeof(RectTransform),typeof(Image));
+        go.transform.SetParent(parent,false);
+        var image=go.GetComponent<Image>(); image.sprite=sprite; image.color=color; image.raycastTarget=false;
+        return image;
+    }
+
+    private Sprite GetRevealSprite(bool ring)
+    {
+        if(ring && revealRingSprite!=null) return revealRingSprite;
+        if(!ring && revealBurstSprite!=null) return revealBurstSprite;
+        const int size=192;
+        var texture=new Texture2D(size,size,TextureFormat.RGBA32,false);
+        texture.name=ring?"Nacar Reveal Ring Texture":"Nacar Reveal Tideburst Texture";
+        texture.filterMode=FilterMode.Bilinear;
+        texture.wrapMode=TextureWrapMode.Clamp;
+        var pixels=new Color[size*size];
+        for(int y=0;y<size;y++)
+        for(int x=0;x<size;x++)
+        {
+            float nx=(x+.5f)/size*2f-1f, ny=(y+.5f)/size*2f-1f;
+            float radius=Mathf.Sqrt(nx*nx+ny*ny), angle=Mathf.Atan2(ny,nx);
+            float alpha;
+            if(ring)
+            {
+                float band=Mathf.Exp(-Mathf.Pow((radius-.78f)/.035f,2f));
+                float dash=.58f+.42f*Mathf.Max(0f,Mathf.Sin(angle*12f+.6f));
+                alpha=band*dash*.9f;
+            }
+            else
+            {
+                float rays=Mathf.Pow(Mathf.Max(0f,Mathf.Cos(angle*9f)),20f);
+                float edge=Mathf.Clamp01((1.04f-radius)*3.8f);
+                alpha=Mathf.Clamp01((.08f+rays*.78f)*edge);
+            }
+            pixels[y*size+x]=new Color(1f,1f,1f,alpha);
+        }
+        texture.SetPixels(pixels); texture.Apply(false,true);
+        var sprite=Sprite.Create(texture,new Rect(0,0,size,size),new Vector2(.5f,.5f),size);
+        sprite.name=ring?"Nacar Reveal Ring":"Nacar Reveal Tideburst";
+        if(ring) revealRingSprite=sprite; else revealBurstSprite=sprite;
+        return sprite;
+    }
+
+    private Color RarityColor(string rarity)
+    {
+        if(rarity=="Aurora") return new Color(.97f,.76f,.39f);
+        if(rarity=="Maré") return new Color(.72f,.55f,.91f);
+        if(rarity=="Cardume") return new Color(.49f,.78f,.87f);
+        return new Color(.66f,.81f,.72f);
+    }
+
+    private IEnumerator AnimateCrewReveal(CanvasGroup group,Transform card,RectTransform burst,RectTransform outer,RectTransform inner,Image[] sparks,Color accent)
+    {
+        const float duration=.72f; float elapsed=0f;
+        while(group!=null && card!=null)
+        {
+            elapsed+=Time.unscaledDeltaTime;
+            float phase=Mathf.Clamp01(elapsed/duration);
+            float t=Mathf.SmoothStep(0f,1f,phase);
+            group.alpha=t;
+            card.localScale=Vector3.one*Mathf.Lerp(.94f,1f,t)*(phase>=1f?1f+Mathf.Sin(elapsed*1.2f)*.006f:1f);
+            if(burst!=null) burst.localRotation=Quaternion.Euler(0,0,elapsed*10f);
+            if(outer!=null) { outer.localRotation=Quaternion.Euler(0,0,-elapsed*25f); outer.localScale=Vector3.one*(1f+Mathf.Sin(elapsed*1.7f)*.025f); }
+            if(inner!=null) inner.localRotation=Quaternion.Euler(0,0,elapsed*38f);
+            if(sparks!=null)
+            for(int i=0;i<sparks.Length;i++)
+            {
+                if(sparks[i]==null) continue;
+                float angle=(i/(float)sparks.Length)*Mathf.PI*2f+elapsed*.7f;
+                float travel=Mathf.SmoothStep(10f,138f,phase);
+                sparks[i].rectTransform.anchoredPosition=new Vector2(Mathf.Cos(angle)*travel,Mathf.Sin(angle)*travel);
+                sparks[i].rectTransform.localRotation=Quaternion.Euler(0,0,45f+i*17f+elapsed*115f);
+                float alpha=(1f-phase)*Mathf.Clamp01(elapsed*4f);
+                sparks[i].color=new Color(accent.r,accent.g,accent.b,alpha);
+            }
+            yield return null;
+        }
+    }
+
+    private void DismissCrewReveal()
+    {
+        bool batch=revealBatchIds.Count>0;
+        int firstNew=batch?revealBatchDuplicates.FindIndex(isDuplicate=>!isDuplicate):-1;
+        bool goToCrew=batch?firstNew>=0:!revealDuplicate;
+        int id=batch?(firstNew>=0?revealBatchIds[firstNew]:revealBatchIds[0]):revealHeroId;
+        revealHeroId=-1;
+        revealFromPearlExchange=false;
+        revealBatchIds.Clear(); revealBatchDuplicates.Clear();
+        if(crewRevealRoot!=null) Destroy(crewRevealRoot);
+        crewRevealRoot=null;
+        notice="";
+        if(goToCrew)
+        {
+            selectedHero=id;
+            page=Page.Crew;
+            SetWorldMode(false,false);
+        }
+        RenderPage();
+    }
+
+    private int PickHero()
+    {
+        if(summons%10==0) return PickGuaranteedHighHero();
+        float roll=UnityEngine.Random.value;
+        if(roll<.56f) return PickHeroFromRarity(new[]{0,1,6,7,10});
+        if(roll<.86f) return PickHeroFromRarity(new[]{2,3,8,9});
+        if(roll<.98f) return PickHeroFromRarity(new[]{4,11});
+        return 5;
+    }
+
+    private int PickHeroFromRarity(int[] rarityPool)
+    {
+        int[] undiscovered=rarityPool.Where(id=>!owned.Contains(id)).ToArray();
+        int[] eligible=undiscovered.Length>0?undiscovered:rarityPool;
+        return eligible[UnityEngine.Random.Range(0,eligible.Length)];
+    }
+
+    private int PickGuaranteedHighHero()
+    {
+        int[] tideRoutes={4,11};
+        int[] auroraRoutes={5};
+        int[] newTide=tideRoutes.Where(id=>!owned.Contains(id)).ToArray();
+        int[] newAurora=auroraRoutes.Where(id=>!owned.Contains(id)).ToArray();
+
+        // The guarantee keeps the published high-rarity split (12:2), while
+        // falling back to the other high tier if it still has an unseen hero.
+        bool chooseTide=UnityEngine.Random.value<(12f/14f);
+        int[] chosen=chooseTide?newTide:newAurora;
+        if(chosen.Length==0) chosen=chooseTide?newAurora:newTide;
+        if(chosen.Length>0) return chosen[UnityEngine.Random.Range(0,chosen.Length)];
+
+        int[] duplicatePool=chooseTide?tideRoutes:auroraRoutes;
+        return duplicatePool[UnityEngine.Random.Range(0,duplicatePool.Length)];
+    }
+
+    private void OpenRelicPack()
+    {
+        if(shells<120){notice="Faltam Conchas para a caixa de relíquias.";RenderPage();return;}
+        PlaySfx("ui-recruit-reveal-v01");
+        shells-=120;
+        var relic=CreateRandomRelic();
+        relics.Add(relic);
+        SaveGame();
+        notice="";
+        revealRelicId=relic.id;
+        RenderPage();
+    }
+
+    private Relic CreateRandomRelic()
+    {
+        string rarity=PickRelicRarity();
+        int tier=rarity=="Aurora"?3:rarity=="Maré"?2:rarity=="Cardume"?1:0;
+        int multiplier=tier==3?4:tier==2?3:tier==1?2:1;
+        int effect=UnityEngine.Random.Range(0,3);
+        string[] attackNames={"Bússola de Vento","Agulha do Horizonte","Fio de Tempestade"};
+        string[] healthNames={"Âmbar de Calmaria","Concha-Coração","Nó do Farol"};
+        string[] hybridNames={"Astrolábio de Maré","Broche do Arquipélago","Selo das Correntes"};
+        int atk=effect==0||effect==2?UnityEngine.Random.Range(2,5)*multiplier:0;
+        int hp=effect==1||effect==2?UnityEngine.Random.Range(10,19)*multiplier:0;
+        string relicName=effect==0?attackNames[UnityEngine.Random.Range(0,attackNames.Length)]:effect==1?healthNames[UnityEngine.Random.Range(0,healthNames.Length)]:hybridNames[UnityEngine.Random.Range(0,hybridNames.Length)];
+        string slot=effect==0?"Lente":effect==1?"Casco":"Selo";
+        return new Relic { id=relics.Count,name=relicName,rarity=rarity,detail=RelicDetail(atk,hp),attack=atk,health=hp,slot=slot,equippedHero=-1 };
+    }
+
+    private string PickRelicRarity()
+    {
+        float roll=UnityEngine.Random.value;
+        return roll<.56f?"Vela":roll<.86f?"Cardume":roll<.98f?"Maré":"Aurora";
+    }
+
+    private string RelicDetail(int attack,int health)
+    {
+        string detail=attack>0?"ATQ +"+attack:"";
+        if(health>0) detail+=(detail.Length>0?"  ·  ":"")+"VIDA +"+health;
+        return detail;
+    }
+
+    private void EquipRelic(int relicId)
+    {
+        if(relicId<0 || relicId>=relics.Count || !owned.Contains(selectedHero)) return;
+        Relic target=relics[relicId];
+        if(target.equippedHero==selectedHero) target.equippedHero=-1;
+        else
+        {
+            foreach(Relic old in relics.Where(x=>x.equippedHero==selectedHero && x.slot==target.slot).ToArray()) old.equippedHero=-1;
+            target.equippedHero=selectedHero;
+        }
+        SaveGame();
+        notice=target.equippedHero==selectedHero?target.name+" equipado em "+Roster[selectedHero].name+".":target.name+" voltou à bolsa.";
+        RenderPage();
+    }
+
+    private void RenderArmory()
+    {
+        var panel=MakePanel(content,"Armory",new Color(.03f,.11f,.13f,.92f));
+        Position(panel.rectTransform,new Vector2(.12f,.15f),new Vector2(.88f,.87f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(panel.transform,"Armory title",32,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text="Arsenal das Correntes";
+        Position(title.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(28,-68),new Vector2(-28,-24));
+        var sub=MakeText(panel.transform,"Armory sub",15,muted,TextAnchor.MiddleLeft,FontStyle.Normal); sub.text="Equipamento de "+Roster[selectedHero].name+" · ATQ +"+HeroRelicAttackBonus(selectedHero)+" · VIDA +"+HeroRelicHealthBonus(selectedHero)+". Uma peça por espaço.";
+        Position(sub.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(28,-112),new Vector2(-28,-72));
+        var heroButton=MakeButton(panel.transform,"TROCAR NAVEGANTE",new Color(.12f,.27f,.29f),ink,13,()=>ChangePage(Page.Crew));
+        Position(heroButton.GetComponent<RectTransform>(),new Vector2(.72f,1),new Vector2(.96f,1),new Vector2(.5f,1),new Vector2(0,-72),new Vector2(0,-36));
+        Transform relicList=panel.transform;
+        if(relics.Count==0)
+        {
+            var empty=MakeText(panel.transform,"Empty",20,muted,TextAnchor.MiddleCenter,FontStyle.Normal); empty.text="Seu arsenal está vazio.\n\nAbra uma Caixa de Relíquias ou ganhe recompensas nas expedições.";
+            Position(empty.rectTransform,new Vector2(.18f,.28f),new Vector2(.82f,.70f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            var go=MakeButton(panel.transform,"ABRIR CÂMARA DE CARTAS",new Color(.66f,.42f,.25f),Color.white,16,()=>ChangePage(Page.Summon));
+            Position(go.GetComponent<RectTransform>(),new Vector2(.32f,0),new Vector2(.68f,0),new Vector2(.5f,0),new Vector2(0,32),new Vector2(0,88));
+        }
+        else
+        {
+            var viewport=MakePanel(panel.transform,"Armory viewport",new Color(.025f,.08f,.09f,.35f));
+            RectTransform viewportRt=viewport.rectTransform;
+            Position(viewportRt,new Vector2(.035f,.055f),new Vector2(.965f,.68f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var scroll=viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport=viewportRt; scroll.horizontal=false; scroll.vertical=true; scroll.movementType=ScrollRect.MovementType.Clamped; scroll.scrollSensitivity=42f;
+            var list=new GameObject("Armory relic list",typeof(RectTransform));
+            RectTransform listRt=list.GetComponent<RectTransform>(); listRt.SetParent(viewportRt,false);
+            listRt.anchorMin=new Vector2(0,1); listRt.anchorMax=new Vector2(1,1); listRt.pivot=new Vector2(.5f,1);
+            listRt.anchoredPosition=Vector2.zero; listRt.sizeDelta=new Vector2(-20f,Mathf.Max(480f,Mathf.Ceil(relics.Count/3f)*150f));
+            scroll.content=listRt; relicList=listRt;
+            var barObject=new GameObject("Armory scroll indicator",typeof(RectTransform),typeof(Image),typeof(Scrollbar));
+            RectTransform barRt=barObject.GetComponent<RectTransform>(); barRt.SetParent(viewportRt,false);
+            barRt.anchorMin=new Vector2(1f,.08f); barRt.anchorMax=new Vector2(1f,.92f); barRt.pivot=new Vector2(1f,.5f);
+            barRt.anchoredPosition=new Vector2(-3f,0); barRt.sizeDelta=new Vector2(5f,0);
+            Image barImage=barObject.GetComponent<Image>(); barImage.color=new Color(.20f,.31f,.30f,.9f);
+            Scrollbar bar=barObject.GetComponent<Scrollbar>(); bar.direction=Scrollbar.Direction.BottomToTop;
+            var handleObject=new GameObject("Armory scroll handle",typeof(RectTransform),typeof(Image));
+            RectTransform handleRt=handleObject.GetComponent<RectTransform>(); handleRt.SetParent(barRt,false);
+            handleRt.anchorMin=Vector2.zero; handleRt.anchorMax=Vector2.one; handleRt.offsetMin=Vector2.zero; handleRt.offsetMax=Vector2.zero;
+            Image handleImage=handleObject.GetComponent<Image>(); handleImage.color=gold;
+            bar.targetGraphic=handleImage; bar.handleRect=handleRt;
+            scroll.verticalScrollbar=bar; scroll.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.Permanent;
+        }
+        for(int i=0;i<relics.Count;i++)
+        {
+            int index=i;
+            var card=MakePanel(relicList,"Relic card",new Color(.06f,.17f,.18f,.95f));
+            RectTransform cardRt=card.rectTransform;
+            if(relicList!=panel.transform)
+            {
+                int col=i%3,row=i/3;
+                cardRt.anchorMin=new Vector2(col/3f,1); cardRt.anchorMax=new Vector2((col+1)/3f,1); cardRt.pivot=new Vector2(.5f,1);
+                cardRt.anchoredPosition=new Vector2(0,-row*150f-6f); cardRt.sizeDelta=new Vector2(-14f,138f);
+            }
+            else
+            {
+                float x=.05f+(i%3)*.31f; float y=.68f-(i/3)*.27f;
+                Position(cardRt,new Vector2(x,y-.22f),new Vector2(x+.28f,y),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            }
+            var name=MakeText(card.transform,"Relic name",19,ink,TextAnchor.MiddleLeft,FontStyle.Bold); name.text=relics[i].rarity+"  ·  "+relics[i].name;
+            Position(name.rectTransform,new Vector2(0,.55f),new Vector2(1,1),new Vector2(0,1),new Vector2(14,0),new Vector2(-12,-8));
+            Relic relic=relics[i];
+            var detail=MakeText(card.transform,"Relic detail",13,gold,TextAnchor.MiddleLeft,FontStyle.Normal); detail.text=relic.slot=="Legado"?relic.detail:"ESPAÇO "+relic.slot+"  ·  "+relic.detail;
+            Position(detail.rectTransform,new Vector2(0,.30f),new Vector2(1,.52f),new Vector2(0,1),new Vector2(14,0),new Vector2(-12,0));
+            string state=relic.equippedHero==-2?"BÔNUS LEGADO":relic.equippedHero==selectedHero?"REMOVER":relic.equippedHero>=0?"USADO · "+Roster[relic.equippedHero].name:"EQUIPAR";
+            var action=MakeButton(card.transform,state,new Color(.16f,.34f,.34f),ink,11,()=>EquipRelic(index));
+            action.interactable=relic.equippedHero!=-2;
+            Position(action.GetComponent<RectTransform>(),new Vector2(.08f,.02f),new Vector2(.92f,.29f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
+    }
+
+    private void RenderCodex()
+    {
+        var title=MakeText(content,"Codex title",34,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text="Códice de Navegantes";
+        Position(title.rectTransform,new Vector2(.06f,.79f),new Vector2(.70f,.86f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var subtitle=MakeText(content,"Codex subtitle",16,muted,TextAnchor.MiddleLeft,FontStyle.Normal); subtitle.text="Cada retrato guarda uma rota. Descubra a tripulação completa.";
+        Position(subtitle.rectTransform,new Vector2(.06f,.73f),new Vector2(.75f,.78f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        for(int i=0;i<Roster.Length;i++)
+        {
+            Hero h=Roster[i]; int idx=i;
+            var card=MakeButton(content,"",owned.Contains(i)?new Color(.07f,.20f,.20f,.95f):new Color(.06f,.12f,.14f,.83f),owned.Contains(i)?ink:muted,13,()=>{if(owned.Contains(idx)){selectedHero=idx;ChangePage(Page.Crew);}else{notice="Essa rota ainda está por descobrir. Tente a convocação ou eventos.";RenderPage();}});
+            int col=i%5,row=i/5; float x=.035f+col*.19f, y=.72f-row*.20f;
+            Position(card.GetComponent<RectTransform>(),new Vector2(x,y-.17f),new Vector2(x+.17f,y),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            var label=card.GetComponentInChildren<Text>(); label.text=(owned.Contains(i)?"◆ ":"◇ ")+h.name+"\n"+h.rarity.ToUpper()+" · "+h.role.ToString().ToUpper(); label.alignment=TextAnchor.MiddleLeft; label.fontSize=13;
+            Position(label.rectTransform,new Vector2(.31f,0),new Vector2(1,1),new Vector2(0,.5f),new Vector2(7,2),new Vector2(-4,-2));
+            AddPortrait(card.transform,h,new Vector2(.02f,.06f),new Vector2(.28f,.94f));
+        }
+    }
+
+    private void RenderExpedition()
+    {
+        RenderBattle();
+    }
+
+    private void StartBattle()
+    {
+        RefreshEnergy();
+        if(energy<ExpeditionEnergyCost)
+        {
+            battleStarted=false;
+            page=Page.Bastion;
+            notice="Energia insuficiente. A expedição requer "+ExpeditionEnergyCost+"; recupera 1 a cada 10 minutos.";
+            SetWorldMode(false);
+            return;
+        }
+        energy-=ExpeditionEnergyCost;
+        SaveGame();
+        battleStarted=true;
+        round=1; campaignWave=1; enemiesAlive=2; roundTurnOrder.Clear();
+        combatTurnMeters.Clear(); actorsThisRound.Clear(); activeTurnActor=int.MinValue; enemyPhase=false;
+        enemyHp=GetWaveEnemyHealth(campaignWave);
+        Array.Clear(enemyDragTurns,0,enemyDragTurns.Length); Array.Clear(enemyFractureTurns,0,enemyFractureTurns.Length);
+        markedEnemy=-1;
+        foreach(int id in Roster.Select(h=>h.id)) wardPoints[id]=0;
+        wardSources.Clear();
+        foreach(var h in Roster) heroHp[h.id]=HeroMaxHp(h.id);
+        skillCooldown.Clear(); foreach(int id in crew) skillCooldown[id]=0;
+        PrepareRoundTurnOrder();
+        CreateBattleActors();
+        enemyPhase=activeTurnActor<0;
+        notice=enemyPhase?"Encontro iniciado. A maré inimiga abre o combate.":"Encontro iniciado. Escolha uma ação para "+Roster[CurrentHero()].name+".";
+        if(enemyPhase) StartCoroutine(EnemyTurn(-activeTurnActor-1));
+    }
+
+    private void CreateBattleActors()
+    {
+        foreach(int id in wardVisuals.Keys.ToArray()) ClearWardVisual(id);
+        foreach(var actor in actors) if(actor.root!=null) Destroy(actor.root.gameObject);
+        actors.Clear();
+        for(int i=0;i<crew.Count && i<3;i++)
+        {
+            int id=crew[i];
+            Vector3 pos=new Vector3(-3.9f+i*2.35f,0f,-1.4f+(i%2)*.25f);
+            actors.Add(BuildHeroModel(id,pos,false));
+        }
+        for(int i=0;i<2;i++)
+        {
+            Vector3 pos=new Vector3(-1.55f+i*3.1f,0f,3.1f);
+            actors.Add(BuildEnemyModel(i,pos));
+        }
+        foreach(var actor in actors) if(actor.root!=null) actor.root.gameObject.SetActive(true);
+        foreach(int id in crew) if(wardPoints.ContainsKey(id) && wardPoints[id]>0 && heroHp.ContainsKey(id) && heroHp[id]>0) SyncWardVisual(id);
+    }
+
+    private VisualActor BuildHeroModel(int id,Vector3 position,bool preview)
+    {
+        Hero h=Roster[id];
+        Texture2D fullBody=LoadHeroBattleArt(id);
+        float pixelsPerUnit=(id==3 || id==5 || id==10)?400f:320f;
+        // Keep the crew visually dominant against the arena without changing
+        // the camera framing used by the mobile layout.
+        if(fullBody!=null) return BuildIllustratedActor("Navegante - "+h.name,id,position,fullBody,false,1.34f,pixelsPerUnit);
+        var root=new GameObject("Navegante - "+h.name).transform;
+        root.SetParent(arenaWorld.transform,false); root.localPosition=position; root.localRotation=Quaternion.Euler(0,0,0); root.localScale=Vector3.one*1.14f;
+        Color cloth=h.color;
+        Color shadow=Color.Lerp(cloth,new Color(.035f,.10f,.12f),.42f);
+        Color metal=Color.Lerp(new Color(.72f,.68f,.55f),h.color,.2f);
+        Color skin=new Color(.72f,.54f,.39f);
+        Primitive(PrimitiveType.Cylinder,"Pearl-footed stance",root,new Vector3(0,.06f,0),new Vector3(.92f,.09f,.82f),Color.Lerp(cloth,Color.white,.2f),.72f);
+        SailCapeMesh("Split-tail sail mantle",root,shadow);
+        Primitive(PrimitiveType.Cube,"Wake-thread cape stitch",root,new Vector3(0,1.00f,-.405f),new Vector3(.055f,.92f,.025f),metal,.78f);
+        for(int side=-1;side<=1;side+=2)
+            Primitive(PrimitiveType.Sphere,"Cape-shell pin",root,new Vector3(side*.20f,1.79f,-.31f),new Vector3(.12f,.10f,.07f),metal,.82f);
+        RevolvedMeshPart("Tailored tidecoat",root,new Vector3(0,0,0),new[]{new Vector3(.48f,.38f,.28f),new Vector3(.78f,.53f,.35f),new Vector3(1.08f,.43f,.31f),new Vector3(1.34f,.36f,.28f),new Vector3(1.70f,.48f,.31f),new Vector3(1.88f,.31f,.24f)},10,cloth,.3f);
+        Primitive(PrimitiveType.Cube,"Split sail tabard",root,new Vector3(-.20f,.72f,.31f),new Vector3(.23f,.52f,.08f),cloth,.24f);
+        Primitive(PrimitiveType.Cube,"Split sail tabard",root,new Vector3(.20f,.72f,.31f),new Vector3(.23f,.52f,.08f),Color.Lerp(cloth,Color.white,.16f),.24f);
+        Primitive(PrimitiveType.Cube,"Cross-current chestguard",root,new Vector3(0,1.53f,.31f),new Vector3(.46f,.47f,.12f),Color.Lerp(shadow,metal,.46f),.56f);
+        Primitive(PrimitiveType.Cube,"Gilt waist clasp",root,new Vector3(0,1.05f,.27f),new Vector3(.34f,.15f,.10f),metal,.74f);
+        for(int side=-1;side<=1;side+=2)
+        {
+            Primitive(PrimitiveType.Capsule,"Legging",root,new Vector3(side*.19f,.57f,.01f),new Vector3(.18f,.46f,.2f),shadow,.16f);
+            Primitive(PrimitiveType.Cube,"Deck boot",root,new Vector3(side*.20f,.15f,.15f),new Vector3(.32f,.24f,.48f),new Color(.17f,.20f,.20f),.23f);
+            Primitive(PrimitiveType.Capsule,"Sleeve",root,new Vector3(side*.48f,1.50f,.01f),new Vector3(.20f,.48f,.21f),cloth,.22f);
+            var pauldron=Primitive(PrimitiveType.Sphere,"Brass-shell pauldron",root,new Vector3(side*.48f,1.78f,0),new Vector3(.34f,.22f,.34f),metal,.66f);
+            Primitive(PrimitiveType.Cube,"Forearm tideguard",root,new Vector3(side*.55f,1.27f,.20f),new Vector3(.25f,.18f,.22f),metal,.58f);
+            Primitive(PrimitiveType.Sphere,"Gloved hand",root,new Vector3(side*.52f,1.18f,.12f),new Vector3(.19f,.17f,.18f),skin,.18f);
+        }
+        Primitive(PrimitiveType.Sphere,"Nacre compass brooch",root,new Vector3(0,1.58f,.34f),new Vector3(.17f,.19f,.08f),new Color(.48f,.94f,.86f),.91f);
+        if(h.id==6) for(int i=0;i<3;i++) Primitive(PrimitiveType.Capsule,"Saelu wind-feather",root,new Vector3(-.52f+i*.08f,1.77f,-.22f),new Vector3(.06f,.34f,.06f),new Color(.76f,.78f,.71f),.22f);
+        if(h.id==7) for(int side=-1;side<=1;side+=2) Primitive(PrimitiveType.Sphere,"Maela coral pauldron",root,new Vector3(side*.53f,1.86f,.03f),new Vector3(.28f,.20f,.24f),new Color(.84f,.55f,.39f),.32f);
+        if(h.id==9) for(int i=0;i<3;i++) Primitive(PrimitiveType.Sphere,"Amaru shell ridge",root,new Vector3(.91f,1.12f+i*.28f,.35f),new Vector3(.16f,.13f,.08f),Color.Lerp(h.color,Color.white,.35f),.62f);
+        if(h.id==11) { var prism=Primitive(PrimitiveType.Cube,"Iara skyglass prism",root,new Vector3(-.24f,2.48f,.28f),new Vector3(.14f,.27f,.12f),new Color(.52f,.91f,.91f),.9f); prism.transform.rotation=Quaternion.Euler(0,0,26); AddWorldGlow(prism.GetComponent<Renderer>(),new Color(.28f,.76f,.82f)); }
+        Primitive(PrimitiveType.Capsule,"Neck",root,new Vector3(0,2.03f,.02f),new Vector3(.16f,.19f,.16f),skin,.12f);
+        Primitive(PrimitiveType.Sphere,"Face",root,new Vector3(0,2.28f,.08f),new Vector3(.37f,.41f,.32f),skin,.18f);
+        if(h.role==Role.Guardiao)
+        {
+            Primitive(PrimitiveType.Sphere,"Harbor-guard helm",root,new Vector3(0,2.49f,-.04f),new Vector3(.42f,.37f,.38f),metal,.62f);
+            Primitive(PrimitiveType.Cube,"Helm nose ridge",root,new Vector3(0,2.29f,.36f),new Vector3(.12f,.40f,.11f),shadow,.36f);
+        }
+        else
+        {
+            Primitive(PrimitiveType.Sphere,"Wind-woven hood",root,new Vector3(0,2.48f,-.08f),new Vector3(.43f,.37f,.38f),id==1?new Color(.20f,.18f,.16f):shadow,.14f);
+            var brow=RevolvedMeshPart("Tideglass hood brow",root,new Vector3(0,0,0),new[]{new Vector3(2.36f,.39f,.23f),new Vector3(2.48f,.33f,.20f),new Vector3(2.56f,.10f,.08f)},10,metal,.72f);
+        }
+        for(int side=-1;side<=1;side+=2)
+            Primitive(PrimitiveType.Sphere,"Pearl eye",root,new Vector3(side*.115f,2.30f,.373f),new Vector3(.052f,.052f,.026f),new Color(.10f,.28f,.28f),.78f);
+        AddHeroWeapon(root,h,metal);
+        WorldLabel(root,h.name,new Vector3(0,3.17f,0),h.color);
+        return new VisualActor{root=root,home=position,phase=id*.85f,id=id,enemy=false};
+    }
+
+    private void AddHeroWeapon(Transform root,Hero h,Color metal)
+    {
+        float x=.69f;
+        if(h.role==Role.Guardiao)
+        {
+            Primitive(PrimitiveType.Cylinder,"Tideward shield grip",root,new Vector3(.65f,1.05f,.12f),new Vector3(.085f,.48f,.085f),metal,.66f);
+            var shield=Primitive(PrimitiveType.Cube,"Tideward shell shield",root,new Vector3(.70f,1.43f,.25f),new Vector3(.58f,.82f,.16f),Color.Lerp(h.color,metal,.35f),.58f);
+            shield.transform.rotation=Quaternion.Euler(0,0,-10);
+            Primitive(PrimitiveType.Sphere,"Shield pearl",root,new Vector3(.70f,1.43f,.35f),new Vector3(.18f,.18f,.07f),new Color(.57f,.95f,.86f),.93f);
+            return;
+        }
+        if(h.id==10)
+        {
+            var haft=Primitive(PrimitiveType.Cylinder,"Ruun forge-hammer haft",root,new Vector3(x,1.18f,.10f),new Vector3(.08f,1.03f,.08f),new Color(.25f,.19f,.15f),.48f);
+            haft.transform.rotation=Quaternion.Euler(0,0,-12);
+            var head=Primitive(PrimitiveType.Cube,"Ruun cloud-forge hammer",root,new Vector3(x+.19f,2.23f,.11f),new Vector3(.72f,.34f,.30f),metal,.78f);
+            head.transform.rotation=Quaternion.Euler(0,0,-12);
+            var core=Primitive(PrimitiveType.Sphere,"Ruun pearl forge core",root,new Vector3(x+.19f,2.23f,.28f),new Vector3(.18f,.18f,.08f),new Color(.96f,.73f,.37f),.92f);
+            AddWorldGlow(core.GetComponent<Renderer>(),new Color(.88f,.46f,.17f));
+            return;
+        }
+        if(h.role==Role.Tecela)
+        {
+            var staff=Primitive(PrimitiveType.Cylinder,"Current-weaver staff",root,new Vector3(x,1.20f,.13f),new Vector3(.075f,1.08f,.075f),metal,.72f);
+            staff.transform.rotation=Quaternion.Euler(0,0,-5);
+            if(h.id==8) for(int i=-1;i<=1;i++) { var bell=Primitive(PrimitiveType.Sphere,"Yori tide bell",root,new Vector3(x+i*.19f,2.05f,.13f),new Vector3(.17f,.20f,.14f),metal,.8f); }
+            var orb=Primitive(PrimitiveType.Sphere,"Tideglass focus",root,new Vector3(x+.08f,2.30f,.13f),new Vector3(.28f,.28f,.28f),new Color(.30f,.92f,.82f),.96f);
+            AddWorldGlow(orb.GetComponent<Renderer>(),new Color(.17f,.75f,.69f));
+            return;
+        }
+        if(h.role==Role.Vigia)
+        {
+            var bow=Primitive(PrimitiveType.Capsule,"Tideglass longbow",root,new Vector3(x,1.48f,.1f),new Vector3(.13f,.88f,.12f),metal,.72f);
+            bow.transform.rotation=Quaternion.Euler(0,0,-18);
+            Primitive(PrimitiveType.Cylinder,"Bow grip",root,new Vector3(x,1.48f,.20f),new Vector3(.035f,.28f,.035f),h.color,.45f);
+            if(h.id==6) for(int i=0;i<3;i++) { var arrow=Primitive(PrimitiveType.Cylinder,"Saelu arrow",root,new Vector3(.25f+i*.11f,.86f,-.25f),new Vector3(.025f,.48f,.025f),metal,.35f); arrow.transform.rotation=Quaternion.Euler(0,0,-65); }
+            if(h.id==11) { var lens=Primitive(PrimitiveType.Sphere,"Iara bow lens",root,new Vector3(x+.06f,1.86f,.20f),new Vector3(.20f,.20f,.12f),new Color(.51f,.88f,.90f),.94f); AddWorldGlow(lens.GetComponent<Renderer>(),new Color(.25f,.65f,.7f)); }
+            return;
+        }
+        var spear=Primitive(PrimitiveType.Cylinder,"Windspear haft",root,new Vector3(x,1.25f,.08f),new Vector3(.065f,1.15f,.065f),new Color(.48f,.31f,.22f),.32f);
+        spear.transform.rotation=Quaternion.Euler(0,0,-12);
+        var blade=Primitive(PrimitiveType.Capsule,"Pearl spearhead",root,new Vector3(x+.23f,2.40f,.08f),new Vector3(.15f,.35f,.14f),metal,.72f);
+        blade.transform.rotation=Quaternion.Euler(0,0,-12);
+    }
+
+    private Texture2D LoadHeroBattleArt(int id)
+    {
+        Texture2D art;
+        if(heroBattleArt.TryGetValue(id,out art)) return art;
+        string[] paths={
+            "Characters/Battle/nemi-fullbody-v01",
+            "Characters/Battle/orun-fullbody-v01",
+            "Characters/Battle/tavi-fullbody-v01",
+            "Characters/Battle/eloa-fullbody-v01",
+            "Characters/Battle/veyra-fullbody-v01",
+            "Characters/Battle/kallun-fullbody-v01",
+            "Characters/Battle/saelu-fullbody-v01",
+            "Characters/Battle/maela-fullbody-v01",
+            "Characters/Battle/yori-fullbody-v01",
+            "Characters/Battle/amaru-fullbody-v01",
+            "Characters/Battle/ruun-fullbody-v01",
+            "Characters/Battle/iara-fullbody-v01",
+            "Characters/Battle/sovel-fullbody-v01"
+        };
+        string path=id>=0 && id<paths.Length?paths[id]:null;
+        art=string.IsNullOrEmpty(path)?null:Resources.Load<Texture2D>(path);
+        heroBattleArt[id]=art;
+        return art;
+    }
+
+    private VisualActor BuildIllustratedActor(string actorName,int id,Vector3 position,Texture2D art,bool enemy,float scale,float pixelsPerUnit=320f)
+    {
+        return BuildIllustratedActor(arenaWorld.transform,actorName,id,position,art,enemy,scale,pixelsPerUnit);
+    }
+
+    private VisualActor BuildIllustratedActor(Transform parent,string actorName,int id,Vector3 position,Texture2D art,bool enemy,float scale,float pixelsPerUnit=320f)
+    {
+        var root=new GameObject(actorName).transform;
+        root.SetParent(parent,false);
+        root.localPosition=position;
+        root.localScale=Vector3.one*scale;
+        Vector3 facing=gameCamera!=null?gameCamera.transform.position-position:Vector3.back;
+        facing.y=0f;
+        if(facing.sqrMagnitude<.001f) facing=Vector3.back;
+        root.rotation=Quaternion.LookRotation(facing.normalized,Vector3.up);
+        AddIllustratedGroundShadow(root,enemy);
+        var image=new GameObject("Illustrated battle figure",typeof(SpriteRenderer));
+        image.transform.SetParent(root,false);
+        image.transform.localPosition=Vector3.zero;
+        var spriteRenderer=image.GetComponent<SpriteRenderer>();
+        int textureKey=art.GetInstanceID();
+        Sprite sprite;
+        if(!battleSprites.TryGetValue(textureKey,out sprite))
+        {
+            sprite=Sprite.Create(art,new Rect(0,0,art.width,art.height),new Vector2(.5f,0f),pixelsPerUnit);
+            battleSprites[textureKey]=sprite;
+        }
+        spriteRenderer.sprite=sprite;
+        spriteRenderer.sortingOrder=0;
+        return new VisualActor{root=root,home=position,baseScale=root.localScale,baseRotation=root.rotation,phase=id*.85f,id=id,enemy=enemy,billboard=true};
+    }
+
+    private void AddIllustratedGroundShadow(Transform actor,bool enemy)
+    {
+        Material spriteBase=Resources.Load<Material>("NacarSprite");
+        if(spriteBase==null) return;
+        var shadow=GameObject.CreatePrimitive(PrimitiveType.Quad);
+        shadow.name="Soft contact shadow";
+        shadow.transform.SetParent(actor,false);
+        shadow.transform.localPosition=new Vector3(0,.105f,0);
+        shadow.transform.localRotation=Quaternion.Euler(-90f,0,0);
+        shadow.transform.localScale=new Vector3(1.55f,.76f,1f);
+        var collider=shadow.GetComponent<Collider>();
+        if(collider!=null) Destroy(collider);
+        var material=new Material(spriteBase);
+        material.mainTexture=IllustratedShadowTexture();
+        material.color=enemy?new Color(.13f,.052f,.038f,.42f):new Color(.018f,.06f,.068f,.39f);
+        var renderer=shadow.GetComponent<Renderer>();
+        renderer.material=material;
+        renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.receiveShadows=false;
+    }
+
+    private Texture2D IllustratedShadowTexture()
+    {
+        if(illustratedShadowTexture!=null) return illustratedShadowTexture;
+        const int size=96;
+        illustratedShadowTexture=new Texture2D(size,size,TextureFormat.RGBA32,false);
+        illustratedShadowTexture.name="Nacar soft ground shadow";
+        illustratedShadowTexture.wrapMode=TextureWrapMode.Clamp;
+        illustratedShadowTexture.filterMode=FilterMode.Bilinear;
+        var pixels=new Color[size*size];
+        for(int y=0;y<size;y++)
+        for(int x=0;x<size;x++)
+        {
+            float u=((x+.5f)/size)*2f-1f;
+            float v=((y+.5f)/size)*2f-1f;
+            float radius=Mathf.Sqrt(u*u+v*v);
+            float alpha=1f-Mathf.SmoothStep(.16f,1f,radius);
+            pixels[y*size+x]=new Color(1f,1f,1f,alpha);
+        }
+        illustratedShadowTexture.SetPixels(pixels);
+        illustratedShadowTexture.Apply(false,true);
+        return illustratedShadowTexture;
+    }
+
+    private VisualActor BuildEnemyModel(int id,Vector3 position)
+    {
+        string artPath=IsNeedleRegion()
+            ?(id==0?"Characters/Battle/needle-sentinel-fullbody-v01":"Characters/Battle/needle-manta-fullbody-v01")
+            :(id==0?"Characters/Battle/saline-keeper-fullbody-v02":"Characters/Battle/brine-raker-fullbody-v02");
+        Texture2D fullBody=Resources.Load<Texture2D>(artPath);
+        float illustratedScale=IsNeedleRegion()?(id==0?1f:campaignWave>=3?1.14f:.92f):(id==0?1.14f:.95f);
+        float pixelsPerUnit=IsNeedleRegion()?400f:320f;
+        if(campaignWave>=3 && id==1 && !IsNeedleRegion()) illustratedScale=1.24f;
+        illustratedScale*=1.15f;
+        if(fullBody!=null) return BuildIllustratedActor("Inimigo - "+EnemyName(id),id,position,fullBody,true,illustratedScale,pixelsPerUnit);
+        var root=new GameObject("Salt wraith "+(id+1)).transform;
+        root.SetParent(arenaWorld.transform,false); root.localPosition=position; root.localRotation=Quaternion.Euler(0,180,0);
+        bool keeper=id==0;
+        Color body=keeper?new Color(.36f,.39f,.35f):new Color(.23f,.36f,.37f);
+        Color shell=keeper?new Color(.63f,.56f,.42f):new Color(.35f,.58f,.55f);
+        float scale=IsNeedleRegion()?(id==0?1f:campaignWave>=3?1.14f:.92f):campaignWave>=3 && id==1?1.15f:keeper?1.16f:.92f;
+        root.localScale=Vector3.one*scale;
+        Primitive(PrimitiveType.Cylinder,"Saltworn foot ring",root,new Vector3(0,.06f,0),new Vector3(.92f,.10f,.78f),new Color(.36f,.27f,.21f),.2f);
+        RevolvedMeshPart("Eroded salt cuirass",root,Vector3.zero,new[]{new Vector3(.48f,.44f,.30f),new Vector3(.72f,.57f,.36f),new Vector3(1.12f,.39f,.30f),new Vector3(1.52f,.52f,.34f),new Vector3(1.78f,.28f,.24f)},9,body,.18f);
+        RevolvedMeshPart("Broken salt skirt",root,Vector3.zero,new[]{new Vector3(.48f,.56f,.38f),new Vector3(.70f,.42f,.32f),new Vector3(.92f,.32f,.28f)},8,shell,.22f);
+        Primitive(PrimitiveType.Sphere,"Carved wraith mask",root,new Vector3(0,2.30f,.08f),new Vector3(.49f,.52f,.38f),shell,.24f);
+        Primitive(PrimitiveType.Cube,"Mask brow",root,new Vector3(0,2.49f,.36f),new Vector3(.82f,.16f,.18f),body,.18f);
+        for(int side=-1;side<=1;side+=2)
+        {
+            var arm=Primitive(PrimitiveType.Capsule,"Brine-worn arm",root,new Vector3(side*.53f,1.43f,0),new Vector3(.23f,.54f,.24f),body,.12f);
+            arm.transform.localRotation=Quaternion.Euler(0,0,side*14f);
+            Primitive(PrimitiveType.Sphere,"Amber eye",root,new Vector3(side*.17f,2.31f,.415f),new Vector3(.075f,.085f,.035f),new Color(.96f,.50f,.16f),.8f);
+            var crest=Primitive(PrimitiveType.Capsule,"Coral salt crest",root,new Vector3(side*.28f,2.78f,-.04f),new Vector3(.18f,.56f,.18f),shell,.16f);
+            crest.transform.localRotation=Quaternion.Euler(0,0,side*-18f);
+        }
+        Primitive(PrimitiveType.Cube,"Tide-etched breastplate",root,new Vector3(0,1.56f,.40f),new Vector3(.55f,.46f,.16f),shell,.55f);
+        var weapon=Primitive(PrimitiveType.Cylinder,keeper?"Keeper's tide staff":"Raker's reef cleaver",root,new Vector3(.70f,1.25f,.02f),new Vector3(.095f,1.13f,.095f),new Color(.31f,.24f,.20f),.21f);
+        weapon.transform.rotation=Quaternion.Euler(0,0,-12);
+        var shard=Primitive(PrimitiveType.Capsule,"Saltglass weapon head",root,new Vector3(.94f,2.40f,.02f),new Vector3(.20f,.48f,.20f),new Color(.69f,.82f,.71f),.7f);
+        shard.transform.rotation=Quaternion.Euler(0,0,-12);
+        WorldLabel(root,keeper?"Saline Keeper":"Brine Raker",new Vector3(0,3.35f,0),new Color(.91f,.74f,.53f));
+        return new VisualActor{root=root,home=position,phase=id*1.6f,id=id,enemy=true};
+    }
+
+    private Texture2D LoadEnemyBattleArt(int id)
+    {
+        string path=id==0?"Characters/Battle/saline-keeper-fullbody-v02":"Characters/Battle/brine-raker-fullbody-v02";
+        return Resources.Load<Texture2D>(path);
+    }
+
+    private TextMesh WorldLabel(Transform parent,string text,Vector3 pos,Color color)
+    {
+        var go=new GameObject("Nameplate"); go.transform.SetParent(parent,false); go.transform.localPosition=pos;
+        if(Camera.main!=null) go.transform.rotation=Camera.main.transform.rotation*Quaternion.Euler(0,180,0);
+        go.transform.localScale=new Vector3(-1,1,1);
+        var tm=go.AddComponent<TextMesh>(); tm.text=text; tm.fontSize=52; tm.characterSize=.09f; tm.anchor=TextAnchor.MiddleCenter; tm.alignment=TextAlignment.Center; tm.color=color;
+        return tm;
+    }
+
+    private int CurrentHero()
+    {
+        if(crew.Count==0) return 0;
+        if(activeTurnActor>=0 && activeTurnActor<Roster.Length && heroHp.ContainsKey(activeTurnActor) && heroHp[activeTurnActor]>0) return activeTurnActor;
+        return crew.FirstOrDefault(id=>heroHp.ContainsKey(id) && heroHp[id]>0);
+    }
+
+    private void PrepareRoundTurnOrder()
+    {
+        roundTurnOrder.Clear();
+        var living=crew.Where(id=>heroHp.ContainsKey(id) && heroHp[id]>0).ToList();
+        for(int i=0;i<enemyHp.Length;i++) if(enemyHp[i]>0) living.Add(-i-1);
+        if(living.Count==0){activeTurnActor=int.MinValue;enemyPhase=false;return;}
+        foreach(int actor in living) if(!combatTurnMeters.ContainsKey(actor)) combatTurnMeters[actor]=0f;
+        bool ready=living.Any(actor=>combatTurnMeters[actor]>=100f);
+        if(!ready)
+        {
+            float untilNext=living.Min(actor=>Mathf.Max(0f,100f-combatTurnMeters[actor])/CombatActorSpeed(actor));
+            foreach(int actor in living) combatTurnMeters[actor]+=CombatActorSpeed(actor)*untilNext;
+        }
+        activeTurnActor=living.OrderByDescending(actor=>combatTurnMeters[actor])
+            .ThenBy(actor=>actor<0?1:0).ThenBy(actor=>actor).First();
+        combatTurnMeters[activeTurnActor]=Mathf.Max(0f,combatTurnMeters[activeTurnActor]-100f);
+        roundTurnOrder.AddRange(living.OrderByDescending(actor=>combatTurnMeters[actor]));
+    }
+
+    private int CombatActorSpeed(int actor)
+    {
+        if(actor>=0) return Mathf.Max(1,HeroSpeed(actor));
+        int enemy=-actor-1;
+        int speed=24+enemy*4+Mathf.Max(0,campaignWave-1)*2+Mathf.Max(0,stage-1)/2;
+        if(enemy>=0 && enemy<enemyDragTurns.Length && enemyDragTurns[enemy]>0) speed=Mathf.RoundToInt(speed*.68f);
+        return Mathf.Max(1,speed);
+    }
+
+    private void RenderBattle()
+    {
+        SetWorldMode(true);
+        if(victoryPending){RenderVictory();return;}
+        if(!battleStarted)
+        {
+            StartBattle();
+            if(!battleStarted){RenderBastion();return;}
+        }
+        var top=MakePanel(content,"Battle info",new Color(.025f,.09f,.10f,.90f));
+        Position(top.rectTransform,new Vector2(.035f,.77f),new Vector2(.37f,.92f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(top.transform,"Stage title",20,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text=BattleRegionShortName().ToUpper()+"   /   FASE "+stage.ToString("00");
+        Position(title.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(18,-48),new Vector2(-16,-14));
+        var subtitle=MakeText(top.transform,"Stage sub",13,muted,TextAnchor.MiddleLeft,FontStyle.Normal); subtitle.text="Onda  "+campaignWave+" de 3      ·      Rodada "+round+"      ·      RESSONÂNCIA +"+CrewResonancePercent()+"%";
+        Position(subtitle.rectTransform,new Vector2(0,0),new Vector2(1,1),new Vector2(0,1),new Vector2(18,-52),new Vector2(-16,-80));
+        RenderBattleRoster();
+        var action=MakePanel(content,"Battle actions",new Color(.025f,.09f,.10f,.94f));
+        Position(action.rectTransform,new Vector2(.68f,.13f),new Vector2(.96f,.45f),new Vector2(1,0),Vector2.zero,Vector2.zero);
+        int active=CurrentHero(); Hero hero=Roster[active];
+        var prompt=MakeText(action.transform,"Active prompt",15,gold,TextAnchor.MiddleLeft,FontStyle.Bold); prompt.text=enemyPhase?"TURNO DA MARÉ":"TURNO DE  "+hero.name.ToUpper();
+        Position(prompt.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(18,-44),new Vector2(-16,-14));
+        var target=MakeText(action.transform,"Target prompt",11,muted,TextAnchor.MiddleLeft,FontStyle.Normal); target.text="Alvo: "+EnemyName(selectedTarget)+"    ·    Onda "+campaignWave;
+        if(selectedTarget>=0 && selectedTarget<enemyHp.Length)
+        {
+            List<string> states=new List<string>();
+            if(enemyFractureTurns[selectedTarget]>0) states.Add("CASCO ROMPIDO  "+enemyFractureTurns[selectedTarget]);
+            if(enemyDragTurns[selectedTarget]>0) states.Add("ARRASTO  "+enemyDragTurns[selectedTarget]);
+            if(states.Count>0) target.text+="\n"+string.Join("    /    ",states.ToArray());
+        }
+        Position(target.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(18,-103),new Vector2(-16,-48));
+        var basic=MakeButton(action.transform,"GOLPE",new Color(.20f,.36f,.35f),Color.white,16,()=>PlayerAction(false));
+        Position(basic.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(.48f,0),new Vector2(0,0),new Vector2(18,15),new Vector2(-6,68));
+        var special=MakeButton(action.transform,hero.skill.ToUpper(),new Color(.69f,.43f,.24f),Color.white,14,()=>PlayerAction(true));
+        Position(special.GetComponent<RectTransform>(),new Vector2(.52f,0),new Vector2(1,0),new Vector2(1,0),new Vector2(6,15),new Vector2(-18,68));
+        basic.interactable=!enemyPhase; special.interactable=!enemyPhase;
+        var targetButtons=MakeButton(content,"TROCAR ALVO   ↻",new Color(.035f,.10f,.12f,.9f),gold,13,()=>{selectedTarget=1-selectedTarget;RenderPage();});
+        Position(targetButtons.GetComponent<RectTransform>(),new Vector2(.76f,.48f),new Vector2(.96f,.48f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,42));
+        var auto=MakeButton(content,autoBattle?"AUTO   /   LIGADO":"AUTO   /   DESLIGADO",autoBattle?new Color(.20f,.36f,.30f,.96f):new Color(.035f,.10f,.12f,.9f),autoBattle?new Color(.72f,.92f,.68f):gold,12,ToggleAutoBattle);
+        Position(auto.GetComponent<RectTransform>(),new Vector2(.55f,.48f),new Vector2(.74f,.48f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,42));
+        var autoTarget=MakeButton(content,"ALVO AUTO  ·  "+AutomaticTargetPolicyLabel(),new Color(.035f,.10f,.12f,.91f),new Color(.74f,.84f,.78f),11,CycleAutomaticTargetPolicy);
+        Position(autoTarget.GetComponent<RectTransform>(),new Vector2(.55f,.55f),new Vector2(.96f,.55f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,40));
+        var guard=MakeButton(content,"RECUAR AO BASTIÃO",new Color(.035f,.10f,.12f,.82f),muted,12,()=>ChangePage(Page.Bastion));
+        Position(guard.GetComponent<RectTransform>(),new Vector2(.04f,.14f),new Vector2(.24f,.14f),new Vector2(0,0),new Vector2(0,12),new Vector2(0,50));
+    }
+
+    private void RenderBattleRoster()
+    {
+        var bar=MakePanel(content,"Battle roster",new Color(.025f,.09f,.10f,.91f));
+        Position(bar.rectTransform,new Vector2(.25f,.14f),new Vector2(.65f,.36f),new Vector2(.5f,0),Vector2.zero,Vector2.zero);
+        for(int i=0;i<crew.Count && i<3;i++)
+        {
+            int id=crew[i]; Hero h=Roster[id];
+            float left=.03f+i*.32f;
+            bool active=!enemyPhase && id==activeTurnActor;
+            var card=MakePanel(bar.transform,"Hero battle card",active?new Color(.17f,.32f,.29f,.98f):new Color(.05f,.16f,.17f,.96f));
+            Position(card.rectTransform,new Vector2(left,.1f),new Vector2(left+.29f,.9f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            bool illustrated=AddPortrait(card.transform,h,new Vector2(.02f,.10f),new Vector2(.41f,.90f));
+            if(!illustrated)
+            {
+                var dot=MakePanel(card.transform,"Hero color",h.color);
+                Position(dot.rectTransform,new Vector2(0,.18f),new Vector2(.20f,.82f),new Vector2(.5f,.5f),new Vector2(10,0),new Vector2(-4,0));
+            }
+            var name=MakeText(card.transform,"Hero name",15,ink,TextAnchor.MiddleLeft,FontStyle.Bold); name.text=h.name+"   Nv."+levels[id];
+            Position(name.rectTransform,new Vector2(illustrated ? .43f : .23f,.45f),new Vector2(.98f,1),new Vector2(0,1),new Vector2(0,-6),new Vector2(-6,-32));
+            var hp=MakeText(card.transform,"Hero hp",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal); hp.text="VIDA   "+heroHp[id]+" / "+HeroMaxHp(id);
+            Position(hp.rectTransform,new Vector2(illustrated ? .43f : .23f,.18f),new Vector2(.98f,.48f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            float meter=active?100f:(combatTurnMeters.ContainsKey(id)?Mathf.Clamp(combatTurnMeters[id],0f,100f):0f);
+            var speed=MakeText(card.transform,"Hero turn speed",10,gold,TextAnchor.MiddleRight,FontStyle.Bold); speed.text="RITMO  "+Mathf.RoundToInt(meter)+"%   ·   VEL. "+HeroSpeed(id);
+            Position(speed.rectTransform,new Vector2(.58f,.02f),new Vector2(.98f,.16f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
+            var meterBack=MakePanel(card.transform,"Current meter track",new Color(.015f,.055f,.06f,.95f));
+            Position(meterBack.rectTransform,new Vector2(illustrated ? .43f : .23f,.03f),new Vector2(.56f,.13f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            var meterFill=MakePanel(meterBack.transform,"Current meter fill",active?gold:Color.Lerp(h.color,gold,.28f));
+            Position(meterFill.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(Mathf.Max(.01f,meter/100f),1),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        }
+    }
+
+    private void PlayerAction(bool special)
+    {
+        if(enemyPhase || enemiesAlive<=0) return;
+        int heroId=CurrentHero(); Hero hero=Roster[heroId];
+        if(special && skillCooldown.ContainsKey(heroId) && skillCooldown[heroId]>0)
+        {
+            notice=hero.skill+" recarrega por mais "+skillCooldown[heroId]+" rodada(s)."; RenderPage(); return;
+        }
+        if(special && hero.role==Role.Guardiao)
+        {
+            PlaySfx("skill-shell-ward-v01");
+            int ward=24+(skillRanks[heroId]-1)*6+(hero.id==9?12:0);
+            foreach(int id in crew) if(heroHp[id]>0){wardPoints[id]+=ward;wardSources[id]=heroId;}
+            PlayTeamSupportEffect(heroId,new Color(.44f,.76f,.96f),true);
+            foreach(int id in crew) if(heroHp[id]>0) SyncWardVisual(id);
+            notice=hero.name+" ergue "+hero.skill+"; a equipe recebe "+ward+" de proteção.";
+            skillCooldown[heroId]=2;
+        }
+        else if(special && hero.id==0)
+        {
+            PlaySfx("skill-nacre-heal-v01");
+            PlayTeamSupportEffect(heroId,new Color(.45f,.91f,.86f),false);
+            PlayNemiChartEffect(heroId);
+            int lowest=crew.Where(id=>heroHp[id]>0).OrderBy(id=>heroHp[id]).FirstOrDefault();
+            int healed=38+(skillRanks[heroId]-1)*5;
+            heroHp[lowest]=Math.Min(HeroMaxHp(lowest),heroHp[lowest]+healed);
+            notice=hero.name+" entoa "+hero.skill+" e envia uma corrente de cura pela tripulação.";
+            skillCooldown[heroId]=2;
+        }
+        else if(special && hero.id==8)
+        {
+            PlaySfx("skill-nacre-heal-v01");
+            PlayTeamSupportEffect(heroId,new Color(.55f,.94f,.78f),false);
+            int healed=26+(skillRanks[heroId]-1)*5;
+            foreach(int id in crew) if(heroHp[id]>0) heroHp[id]=Math.Min(HeroMaxHp(id),heroHp[id]+healed);
+            notice=hero.name+" toca "+hero.skill+" e restaura toda a equipe.";
+            skillCooldown[heroId]=2;
+        }
+        else if(hero.role==Role.Tecela && special)
+        {
+            PlaySfx("skill-nacre-heal-v01");
+            PlayTeamSupportEffect(heroId,new Color(.55f,.94f,.78f),false);
+            int lowest=crew.Where(id=>heroHp[id]>0).OrderBy(id=>heroHp[id]).FirstOrDefault();
+            heroHp[lowest]=Math.Min(HeroMaxHp(lowest),heroHp[lowest]+38+(skillRanks[heroId]-1)*5);
+            notice=hero.name+" usa "+hero.skill+" e restaura a tripulação.";
+            skillCooldown[heroId]=2;
+        }
+        else
+        {
+            PlaySfx(special?"skill-current-burst-v01":"combat-wake-sweep-v01");
+            int target=Mathf.Clamp(selectedTarget,0,1);
+            int damage=Mathf.Max(8,HeroAttack(heroId)+(skillRanks[heroId]-1)*2);
+            Color strikeColor=Color.Lerp(hero.color,new Color(1f,.84f,.52f),special?.42f:.12f);
+            StartCoroutine(LungeActor(heroId,false));
+            if(special && hero.id==7)
+            {
+                int total=0;
+                for(int i=0;i<enemyHp.Length;i++) if(enemyHp[i]>0){QueueStrikeEffect(heroId,i,strikeColor,true);total+=DealHeroDamage(i,Mathf.RoundToInt(damage*1.25f));}
+                notice=hero.name+" gira "+hero.skill+" e atinge a linha inimiga · "+total+" de dano.";
+                skillCooldown[heroId]=2;
+            }
+            else if(special && hero.id==6)
+            {
+                QueueStrikeEffect(heroId,target,strikeColor,true);
+                int first=DealHeroDamage(target,Mathf.RoundToInt(damage*.82f));
+                int secondTarget=enemyHp[1-target]>0?1-target:target;
+                QueueStrikeEffect(heroId,secondTarget,strikeColor,true);
+                int second=DealHeroDamage(secondTarget,Mathf.RoundToInt(damage*.82f));
+                notice=hero.name+" dispara "+hero.skill+" · dois impactos, "+(first+second)+" de dano.";
+                skillCooldown[heroId]=2;
+            }
+            else if(special && hero.id==3)
+            {
+                QueueStrikeEffect(heroId,target,strikeColor,true);
+                int total=DealHeroDamage(target,Mathf.RoundToInt(damage*1.22f));
+                if(enemyHp[target]>0)
+                {
+                    int actorKey=-target-1;
+                    enemyDragTurns[target]=1;
+                    combatTurnMeters[actorKey]=Mathf.Max(0f,(combatTurnMeters.ContainsKey(actorKey)?combatTurnMeters[actorKey]:0f)-28f);
+                    VisualActor targetActor=actors.FirstOrDefault(x=>x.id==target && x.enemy);
+                    if(targetActor!=null && targetActor.root!=null)
+                    {
+                        Vector3 point=targetActor.root.position+Vector3.up*(targetActor.billboard?1.0f:.9f);
+                        SpawnGroundRipple(point,new Color(.43f,.72f,1f),1.05f);
+                        SpawnOrbitHalo(point,new Color(.43f,.72f,1f),.85f);
+                    }
+                    notice=hero.name+" refrata "+hero.skill+" · "+total+" de dano; Arrasto reduz o Ritmo do alvo.";
+                }
+                else notice=hero.name+" refrata "+hero.skill+" · "+total+" de dano.";
+                skillCooldown[heroId]=2;
+            }
+            else if(special && hero.id==12)
+            {
+                PlaySfx("skill-nacre-heal-v01");
+                QueueStrikeEffect(heroId,target,strikeColor,true);
+                int dealt=DealHeroDamage(target,Mathf.RoundToInt(damage*1.72f));
+                int restored=Mathf.CeilToInt(dealt*(.28f+(skillRanks[heroId]-1)*.025f));
+                heroHp[heroId]=Mathf.Min(HeroMaxHp(heroId),heroHp[heroId]+restored);
+                VisualActor actor=actors.FirstOrDefault(x=>x.id==heroId && !x.enemy);
+                if(actor!=null && actor.root!=null)
+                {
+                    Vector3 point=actor.root.position+Vector3.up*(actor.billboard?1.05f:.95f);
+                    SpawnGroundRipple(point,new Color(.42f,.88f,.77f),.92f);
+                    SpawnOrbitHalo(point,new Color(.55f,.94f,.78f),.96f);
+                    SpawnImpactBurst(point,new Color(.55f,.94f,.78f),12,.82f);
+                }
+                notice=hero.name+" rasga a corrente com "+hero.skill+" e recupera "+restored+" de vida.";
+                skillCooldown[heroId]=2;
+            }
+            else
+            {
+                float multiplier=special?(hero.id==10?2.35f:hero.id==11?1.7f:1.85f):1f;
+                QueueStrikeEffect(heroId,target,strikeColor,special);
+                int total=DealHeroDamage(target,Mathf.RoundToInt(damage*multiplier));
+                if(special){skillCooldown[heroId]=2; if(hero.id==11 && enemyHp[target]>0) markedEnemy=target;}
+                if(hero.id==10 && special && enemyHp[target]>0)
+                {
+                    enemyFractureTurns[target]=Mathf.Max(enemyFractureTurns[target],2);
+                    VisualActor targetActor=actors.FirstOrDefault(x=>x.id==target && x.enemy);
+                    if(targetActor!=null && targetActor.root!=null)
+                    {
+                        Vector3 point=targetActor.root.position+Vector3.up*(targetActor.billboard?1.0f:.9f);
+                        SpawnGroundRipple(point,new Color(1f,.55f,.30f),1.15f);
+                        SpawnImpactBurst(point,new Color(1f,.55f,.30f),14,.92f);
+                    }
+                    notice=hero.name+" rompe o casco com "+hero.skill+" · "+total+" de dano; o alvo recebe 25% a mais por 2 ações.";
+                }
+                else if(hero.id==11 && special) notice=hero.name+" revela a brecha com "+hero.skill+" · "+total+" de dano; o próximo golpe contra o alvo será ampliado.";
+                else notice=special?hero.name+" ativa "+hero.skill+" · "+total+" de dano!":hero.name+" ataca · "+total+" de dano.";
+            }
+        }
+        AdvanceTurn();
+        RenderPage();
+        QueueAutoBattleAction();
+    }
+
+    private void ToggleAutoBattle()
+    {
+        autoBattle=!autoBattle;
+        PlaySfx("ui-shell-click-v01");
+        RenderPage();
+        QueueAutoBattleAction();
+    }
+
+    private string AutomaticTargetPolicyLabel()
+    {
+        switch(automaticTargetPolicy)
+        {
+            case AutomaticTargetPolicy.MenorVida: return "MENOR VIDA";
+            case AutomaticTargetPolicy.ProximoTurno: return "PRÓXIMO TURNO";
+            default: return "BRECHA";
+        }
+    }
+
+    private void CycleAutomaticTargetPolicy()
+    {
+        automaticTargetPolicy=(AutomaticTargetPolicy)(((int)automaticTargetPolicy+1)%3);
+        PlayerPrefs.SetInt("nacar_auto_target_policy",(int)automaticTargetPolicy);
+        PlayerPrefs.Save();
+        PlaySfx("ui-shell-click-v01");
+        notice="Prioridade automática: "+AutomaticTargetPolicyLabel()+".";
+        RenderPage();
+    }
+
+    private int ChooseAutomaticTarget()
+    {
+        int[] alive=Enumerable.Range(0,enemyHp.Length).Where(i=>enemyHp[i]>0).ToArray();
+        if(alive.Length==0) return -1;
+        int weakest=alive.OrderBy(i=>enemyHp[i]/(float)GetWaveEnemyHealth(campaignWave)[i]).ThenBy(i=>i).First();
+        switch(automaticTargetPolicy)
+        {
+            case AutomaticTargetPolicy.MenorVida:
+                return weakest;
+            case AutomaticTargetPolicy.ProximoTurno:
+                return alive.OrderByDescending(i=>combatTurnMeters.ContainsKey(-i-1)?combatTurnMeters[-i-1]:0f)
+                    .ThenByDescending(i=>CombatActorSpeed(-i-1)).ThenBy(i=>i).First();
+            default:
+                if(markedEnemy>=0 && markedEnemy<enemyHp.Length && enemyHp[markedEnemy]>0) return markedEnemy;
+                int fractured=alive.Where(i=>enemyFractureTurns[i]>0).OrderBy(i=>enemyHp[i]/(float)GetWaveEnemyHealth(campaignWave)[i]).ThenBy(i=>i).DefaultIfEmpty(-1).First();
+                return fractured>=0?fractured:weakest;
+        }
+    }
+
+    private void QueueAutoBattleAction()
+    {
+        if(!autoBattle || autoBattleRoutine!=null || enemyPhase || page!=Page.Expedition || !battleStarted || victoryPending || enemiesAlive<=0) return;
+        autoBattleRoutine=StartCoroutine(AutoBattleAction());
+    }
+
+    private IEnumerator AutoBattleAction()
+    {
+        yield return new WaitForSeconds(.38f);
+        autoBattleRoutine=null;
+        if(!autoBattle || enemyPhase || page!=Page.Expedition || !battleStarted || victoryPending || enemiesAlive<=0) yield break;
+        int heroId=CurrentHero();
+        Hero hero=Roster[heroId];
+        selectedTarget=ChooseAutomaticTarget();
+        if(selectedTarget<0) yield break;
+        bool special=skillCooldown.ContainsKey(heroId) && skillCooldown[heroId]<=0;
+        if(special && hero.role==Role.Guardiao)
+            special=crew.Any(id=>heroHp[id]>0 && (!wardPoints.ContainsKey(id) || wardPoints[id]<8));
+        else if(special && hero.role==Role.Tecela)
+        {
+            if(hero.id==8)
+                special=crew.Where(id=>heroHp[id]>0).Sum(id=>HeroMaxHp(id)-heroHp[id])>=52;
+            else
+                special=crew.Any(id=>heroHp[id]>0 && heroHp[id]<=HeroMaxHp(id)*.68f);
+        }
+        else if(special && hero.id==3)
+            special=enemyDragTurns[selectedTarget]<=0;
+        PlayerAction(special);
+    }
+
+    private void QueueStrikeEffect(int heroId,int enemyId,Color tint,bool charged)
+    {
+        VisualActor source=actors.FirstOrDefault(x=>x.id==heroId && !x.enemy);
+        VisualActor target=actors.FirstOrDefault(x=>x.id==enemyId && x.enemy);
+        if(source==null || target==null || source.root==null || target.root==null) return;
+        Vector3 from=source.root.position+Vector3.up*(source.billboard?1.30f:1.48f);
+        Vector3 to=target.root.position+Vector3.up*(target.billboard?1.28f:1.42f);
+        StartCoroutine(StrikeEffect(from,to,tint,charged));
+    }
+
+    private IEnumerator StrikeEffect(Vector3 from,Vector3 to,Color tint,bool charged)
+    {
+        var beamObject=new GameObject(charged?"Skill wake arc":"Nacre wake slash");
+        var beam=beamObject.AddComponent<LineRenderer>();
+        beam.useWorldSpace=true; beam.positionCount=7; beam.loop=false; beam.alignment=LineAlignment.View;
+        beam.numCapVertices=3; beam.widthMultiplier=charged?.17f:.095f;
+        Material beamMaterial=CreateVfxMaterial(); beam.material=beamMaterial;
+        Gradient gradient=new Gradient();
+        gradient.SetKeys(new[]{new GradientColorKey(Color.white,0f),new GradientColorKey(tint,.42f),new GradientColorKey(tint,1f)},new[]{new GradientAlphaKey(.96f,0f),new GradientAlphaKey(.78f,.72f),new GradientAlphaKey(.02f,1f)});
+        beam.colorGradient=gradient;
+        for(int i=0;i<beam.positionCount;i++)
+        {
+            float u=i/(float)(beam.positionCount-1);
+            Vector3 point=Vector3.Lerp(from,to,u);
+            point.y+=Mathf.Sin(u*Mathf.PI)*(charged?.70f:.42f);
+            point+=Vector3.forward*(Mathf.Sin(u*Mathf.PI)*.10f);
+            beam.SetPosition(i,point);
+        }
+        SpawnGroundRipple(to,tint,charged?1.5f:1f);
+        yield return new WaitForSeconds(.12f);
+        TriggerCameraShake(charged?.14f:.07f);
+        SpawnOrbitHalo(to,tint,charged?1.08f:.78f);
+        SpawnImpactBurst(to,tint,charged?32:22,charged?1.45f:1.18f);
+        float time=0f; const float duration=.82f;
+        while(time<duration)
+        {
+            time+=Time.deltaTime;
+            float fade=1f-Mathf.Clamp01(time/duration);
+            beam.widthMultiplier=(charged?.17f:.095f)*fade;
+            yield return null;
+        }
+        Destroy(beamObject); Destroy(beamMaterial);
+    }
+
+    private void QueueIncomingImpact(int heroId,int damage)
+    {
+        VisualActor target=actors.FirstOrDefault(x=>x.id==heroId && !x.enemy);
+        if(target==null || target.root==null) return;
+        Vector3 point=target.root.position+Vector3.up*(target.billboard?1.18f:1.35f);
+        SpawnCombatNumber(point,damage,new Color(1f,.55f,.32f));
+        StartCoroutine(IncomingImpactEffect(point));
+    }
+
+    private IEnumerator IncomingImpactEffect(Vector3 point)
+    {
+        yield return new WaitForSeconds(.16f);
+        Color impact=new Color(1f,.48f,.25f);
+        TriggerCameraShake(.055f);
+        SpawnImpactBurst(point,impact,10,.85f);
+        SpawnGroundRipple(point,impact,.72f);
+    }
+
+    private void PlayTeamSupportEffect(int casterId,Color tint,bool shield)
+    {
+        foreach(int id in crew)
+        {
+            if(heroHp.ContainsKey(id) && heroHp[id]>0)
+            {
+                VisualActor actor=actors.FirstOrDefault(x=>x.id==id && !x.enemy);
+                if(actor!=null && actor.root!=null)
+                {
+                    Vector3 point=actor.root.position+Vector3.up*(actor.billboard?1.05f:.95f);
+                    SpawnGroundRipple(point,tint,shield?1.65f:1.28f);
+                    SpawnOrbitHalo(point,tint,shield?1.48f:1.38f);
+                    SpawnOrbitHalo(point+Vector3.up*.24f,Color.Lerp(tint,Color.white,.24f),shield?1.08f:1.02f);
+                    SpawnImpactBurst(point+Vector3.up*.28f,tint,shield?20:26,shield?1.15f:1.10f);
+                }
+            }
+        }
+        VisualActor caster=actors.FirstOrDefault(x=>x.id==casterId && !x.enemy);
+        if(caster!=null && caster.root!=null) SpawnGroundRipple(caster.root.position+Vector3.up*.12f,Color.white,shield?1.8f:1.2f);
+    }
+
+    private void PlayNemiChartEffect(int heroId)
+    {
+        VisualActor caster=actors.FirstOrDefault(x=>x.id==heroId && !x.enemy);
+        if(caster==null || caster.root==null) return;
+        var chart=new GameObject("Canto de Ressaca - charting current");
+        chart.transform.SetParent(caster.root,false);
+        chart.transform.localPosition=Vector3.up*1.18f;
+        Color tide=new Color(.43f,.91f,.86f);
+        var outer=CreateTorus("Meridian ring - outer",chart.transform,Vector3.zero,.72f,.026f,56,tide,.88f,true);
+        var inner=CreateTorus("Meridian ring - inner",chart.transform,Vector3.zero,.49f,.018f,48,new Color(.88f,.83f,.60f),.84f,true);
+        outer.transform.localRotation=Quaternion.Euler(0,0,8f);
+        inner.transform.localRotation=Quaternion.Euler(0,0,-28f);
+        AddWorldGlow(outer.GetComponent<Renderer>(),new Color(.18f,.76f,.71f));
+        AddWorldGlow(inner.GetComponent<Renderer>(),new Color(.68f,.50f,.24f));
+        var pearls=new Transform[4];
+        for(int i=0;i<pearls.Length;i++)
+        {
+            var pearl=Primitive(PrimitiveType.Sphere,"Current pearl - "+(i+1),chart.transform,Vector3.zero,new Vector3(.105f,.105f,.105f),new Color(.72f,1f,.91f),.94f);
+            AddWorldGlow(pearl.GetComponent<Renderer>(),new Color(.25f,.86f,.72f));
+            pearls[i]=pearl.transform;
+        }
+        StartCoroutine(AnimateNemiChart(chart.transform,outer.transform,inner.transform,pearls));
+    }
+
+    private IEnumerator AnimateNemiChart(Transform chart,Transform outer,Transform inner,Transform[] pearls)
+    {
+        const float duration=1.45f;
+        float elapsed=0f;
+        while(elapsed<duration && chart!=null)
+        {
+            elapsed+=Time.deltaTime;
+            float t=Mathf.Clamp01(elapsed/duration);
+            float reveal=Mathf.SmoothStep(0f,.38f,t);
+            chart.localScale=Vector3.one*(.35f+.82f*reveal)*(1f-.18f*t);
+            if(outer!=null) outer.Rotate(0f,0f,118f*Time.deltaTime,Space.Self);
+            if(inner!=null) inner.Rotate(0f,0f,-166f*Time.deltaTime,Space.Self);
+            for(int i=0;i<pearls.Length;i++)
+            {
+                if(pearls[i]==null) continue;
+                float angle=Time.time*2.7f+i*Mathf.PI*.5f;
+                float radius=.72f+Mathf.Sin(Time.time*3f+i)*.055f;
+                pearls[i].localPosition=new Vector3(Mathf.Cos(angle)*radius,Mathf.Sin(angle)*radius,.035f);
+            }
+            yield return null;
+        }
+        if(chart!=null)
+        {
+            foreach(Renderer renderer in chart.GetComponentsInChildren<Renderer>(true))
+                if(renderer.sharedMaterial!=null) Destroy(renderer.sharedMaterial);
+            Destroy(chart.gameObject);
+        }
+    }
+
+    private void SyncWardVisual(int heroId)
+    {
+        bool hasWard=wardPoints.ContainsKey(heroId) && wardPoints[heroId]>0;
+        bool alive=heroHp.ContainsKey(heroId) && heroHp[heroId]>0;
+        if(!hasWard || !alive){wardSources.Remove(heroId);ClearWardVisual(heroId);return;}
+        if(page!=Page.Expedition){ClearWardVisual(heroId);return;}
+        GameObject existing;
+        if(wardVisuals.TryGetValue(heroId,out existing) && existing!=null) return;
+        VisualActor actor=actors.FirstOrDefault(x=>x.id==heroId && !x.enemy);
+        if(actor==null || actor.root==null) return;
+        var root=new GameObject("Persistent shell ward - "+Roster[heroId].name);
+        root.transform.SetParent(actor.root,false);root.transform.localPosition=Vector3.zero;root.transform.localRotation=Quaternion.identity;
+        Color wardColor=new Color(.48f,.83f,.98f);
+        var outer=CreateTorus("Ward orbit - outer",root.transform,new Vector3(0,1.28f,.12f),.76f,.038f,48,wardColor,.88f,true);
+        var inner=CreateTorus("Ward orbit - inner",root.transform,new Vector3(0,1.28f,.15f),.62f,.027f,48,new Color(.77f,.94f,1f),.82f,true);
+        inner.transform.localRotation=Quaternion.Euler(0,0,38f);
+        wardVisuals[heroId]=root;
+        StartCoroutine(AnimateWardVisual(heroId,root.transform,outer.transform,inner.transform));
+    }
+
+    private void ClearWardVisual(int heroId)
+    {
+        GameObject visual;
+        if(!wardVisuals.TryGetValue(heroId,out visual)) return;
+        wardVisuals.Remove(heroId);
+        if(visual==null) return;
+        foreach(Renderer renderer in visual.GetComponentsInChildren<Renderer>(true))
+            if(renderer.sharedMaterial!=null) Destroy(renderer.sharedMaterial);
+        Destroy(visual);
+    }
+
+    private IEnumerator AnimateWardVisual(int heroId,Transform root,Transform outer,Transform inner)
+    {
+        float elapsed=0f;
+        while(root!=null && wardPoints.ContainsKey(heroId) && wardPoints[heroId]>0 && heroHp.ContainsKey(heroId) && heroHp[heroId]>0 && page==Page.Expedition)
+        {
+            elapsed+=Time.deltaTime;
+            float pulse=1f+Mathf.Sin(elapsed*2.8f)*.035f;
+            root.localScale=Vector3.one*pulse;
+            if(outer!=null) outer.localRotation=Quaternion.Euler(0,0,elapsed*27f);
+            if(inner!=null) inner.localRotation=Quaternion.Euler(0,0,38f-elapsed*43f);
+            yield return null;
+        }
+        if(root!=null) ClearWardVisual(heroId);
+    }
+
+    private void SpawnImpactBurst(Vector3 position,Color tint,int count,float size)
+    {
+        var effect=new GameObject("Nacre motes"); effect.transform.position=position;
+        var particles=effect.AddComponent<ParticleSystem>();
+        var main=particles.main; main.duration=.62f; main.loop=false; main.playOnAwake=false;
+        main.startLifetime=new ParticleSystem.MinMaxCurve(.72f,1.45f);
+        main.startSpeed=new ParticleSystem.MinMaxCurve(.9f*size,2.7f*size);
+        main.startSize=new ParticleSystem.MinMaxCurve(.065f*size,.15f*size);
+        main.startColor=Color.white; main.gravityModifier=-.16f; main.maxParticles=count;
+        main.simulationSpace=ParticleSystemSimulationSpace.World;
+        var emission=particles.emission; emission.rateOverTime=0f;
+        emission.SetBursts(new[]{new ParticleSystem.Burst(0f,(short)count)});
+        var shape=particles.shape; shape.shapeType=ParticleSystemShapeType.Sphere; shape.radius=.15f;
+        shape.randomDirectionAmount=.85f;
+        var colorOverLife=particles.colorOverLifetime; colorOverLife.enabled=true;
+        Gradient particleGradient=new Gradient();
+        particleGradient.SetKeys(new[]{new GradientColorKey(Color.white,0f),new GradientColorKey(tint,.38f),new GradientColorKey(tint,1f)},new[]{new GradientAlphaKey(.98f,0f),new GradientAlphaKey(.82f,.38f),new GradientAlphaKey(0f,1f)});
+        colorOverLife.color=particleGradient;
+        var sizeOverLife=particles.sizeOverLifetime; sizeOverLife.enabled=true;
+        sizeOverLife.size=new ParticleSystem.MinMaxCurve(1f,new AnimationCurve(new Keyframe(0f,.55f),new Keyframe(.22f,1f),new Keyframe(1f,0f)));
+        var renderer=particles.GetComponent<ParticleSystemRenderer>(); renderer.renderMode=ParticleSystemRenderMode.Billboard;
+        Material particleMaterial=CreateVfxMaterial(); renderer.material=particleMaterial;
+        particles.Play(); Destroy(effect,3f); Destroy(particleMaterial,3f);
+    }
+
+    private void SpawnGroundRipple(Vector3 position,Color tint,float scale)
+    {
+        var rippleObject=new GameObject("Current ripple"); rippleObject.transform.position=new Vector3(position.x,.115f,position.z);
+        var ripple=rippleObject.AddComponent<LineRenderer>(); ripple.useWorldSpace=false; ripple.loop=true; ripple.positionCount=49;
+        ripple.alignment=LineAlignment.View; ripple.widthMultiplier=.065f; ripple.numCapVertices=2;
+        for(int i=0;i<ripple.positionCount;i++){float angle=i/(float)(ripple.positionCount-1)*Mathf.PI*2f;ripple.SetPosition(i,new Vector3(Mathf.Cos(angle)*.5f,0f,Mathf.Sin(angle)*.5f));}
+        Material material=CreateVfxMaterial(); ripple.material=material;
+        float elapsed=0f; StartCoroutine(AnimateGroundRipple(rippleObject,ripple,material,tint,scale,elapsed));
+    }
+
+    private void SpawnOrbitHalo(Vector3 position,Color tint,float scale)
+    {
+        var root=new GameObject("Orbiting current halo");
+        root.transform.position=position;
+        if(gameCamera!=null) root.transform.rotation=Quaternion.LookRotation(-gameCamera.transform.forward,Vector3.up);
+        var halo=root.AddComponent<LineRenderer>();
+        halo.useWorldSpace=false; halo.loop=true; halo.positionCount=57; halo.alignment=LineAlignment.TransformZ;
+        halo.widthMultiplier=.082f; halo.numCapVertices=4;
+        var innerObject=new GameObject("Inner orbit");innerObject.transform.SetParent(root.transform,false);innerObject.transform.localPosition=Vector3.forward*.012f;
+        var inner=innerObject.AddComponent<LineRenderer>();
+        inner.useWorldSpace=false;inner.loop=true;inner.positionCount=49;inner.alignment=LineAlignment.TransformZ;
+        inner.widthMultiplier=.045f;inner.numCapVertices=3;
+        for(int i=0;i<halo.positionCount;i++)
+        {
+            float angle=i/(float)(halo.positionCount-1)*Mathf.PI*2f;
+            halo.SetPosition(i,new Vector3(Mathf.Cos(angle)*.48f,Mathf.Sin(angle)*.48f,0f));
+        }
+        for(int i=0;i<inner.positionCount;i++)
+        {
+            float angle=i/(float)(inner.positionCount-1)*Mathf.PI*2f;
+            inner.SetPosition(i,new Vector3(Mathf.Cos(angle)*.31f,Mathf.Sin(angle)*.31f,0f));
+        }
+        Material material=CreateVfxMaterial(); halo.material=material;
+        Material innerMaterial=CreateVfxMaterial();inner.material=innerMaterial;
+        StartCoroutine(AnimateOrbitHalo(root,halo,inner,material,innerMaterial,tint,scale));
+    }
+
+    private IEnumerator AnimateOrbitHalo(GameObject root,LineRenderer halo,LineRenderer inner,Material material,Material innerMaterial,Color tint,float scale)
+    {
+        const float duration=2.25f; float elapsed=0f;
+        while(elapsed<duration && root!=null)
+        {
+            elapsed+=Time.deltaTime; float t=Mathf.Clamp01(elapsed/duration);
+            float pulse=.92f+Mathf.Sin(t*Mathf.PI*4f)*.08f;
+            root.transform.localScale=Vector3.one*Mathf.Lerp(.88f,scale,t)*pulse;
+            root.transform.Rotate(Vector3.forward,92f*Time.deltaTime,Space.Self);
+            if(inner!=null) inner.transform.localRotation=Quaternion.Euler(0,0,-elapsed*118f);
+            Color color=Color.Lerp(Color.white,tint,.30f); color.a=Mathf.Lerp(.98f,.22f,t);
+            halo.startColor=color; halo.endColor=color;
+            halo.widthMultiplier=.088f*(1f-t*.38f);
+            if(inner!=null){Color innerColor=Color.Lerp(tint,Color.white,.45f);innerColor.a=Mathf.Lerp(.86f,.12f,t);inner.startColor=innerColor;inner.endColor=innerColor;inner.widthMultiplier=.05f*(1f-t*.42f);}
+            yield return null;
+        }
+        if(root!=null) Destroy(root); if(material!=null) Destroy(material);if(innerMaterial!=null)Destroy(innerMaterial);
+    }
+
+    private IEnumerator AnimateGroundRipple(GameObject root,LineRenderer ripple,Material material,Color tint,float scale,float elapsed)
+    {
+        const float duration=1.8f;
+        while(elapsed<duration && root!=null)
+        {
+            elapsed+=Time.deltaTime; float t=Mathf.Clamp01(elapsed/duration);
+            float radius=Mathf.Lerp(.18f,scale*1.15f,t);
+            root.transform.localScale=new Vector3(radius,1f,radius);
+            Color color=tint; color.a=.96f*(1f-t);
+            ripple.startColor=color; ripple.endColor=color;
+            ripple.widthMultiplier=.072f*(1f-t*.55f);
+            yield return null;
+        }
+        if(root!=null) Destroy(root); if(material!=null) Destroy(material);
+    }
+
+    private Material CreateVfxMaterial()
+    {
+        Shader shader=Shader.Find("Particles/Standard Unlit");
+        if(shader==null) shader=Shader.Find("Sprites/Default");
+        if(shader==null) shader=Shader.Find("Legacy Shaders/Particles/Additive");
+        return new Material(shader);
+    }
+
+    private void TriggerCameraShake(float strength)
+    {
+        if(gameCamera==null || page!=Page.Expedition) return;
+        if(cameraShakeRoutine!=null)
+        {
+            StopCoroutine(cameraShakeRoutine);
+            gameCamera.transform.position=cameraShakeAnchor;
+        }
+        cameraShakeAnchor=gameCamera.transform.position;
+        cameraShakeRoutine=StartCoroutine(AnimateCameraShake(strength));
+    }
+
+    private IEnumerator AnimateCameraShake(float strength)
+    {
+        const float duration=.22f;
+        float elapsed=0f;
+        while(elapsed<duration && gameCamera!=null)
+        {
+            elapsed+=Time.deltaTime;
+            float envelope=1f-Mathf.Clamp01(elapsed/duration);
+            gameCamera.transform.position=cameraShakeAnchor+UnityEngine.Random.insideUnitSphere*(strength*envelope);
+            yield return null;
+        }
+        if(gameCamera!=null) gameCamera.transform.position=cameraShakeAnchor;
+        cameraShakeRoutine=null;
+    }
+
+    private void SpawnCombatNumber(Vector3 position,int amount,Color tint)
+    {
+        if(canvas==null || gameCamera==null) return;
+        Vector3 screen=gameCamera.WorldToScreenPoint(position+Vector3.up*.32f);
+        if(screen.z<=0f) return;
+        Vector2 localPoint;
+        RectTransform canvasRect=canvas.transform as RectTransform;
+        if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect,new Vector2(screen.x,screen.y),null,out localPoint)) return;
+        var text=MakeText(canvas.transform,"Floating damage number",38,tint,TextAnchor.MiddleCenter,FontStyle.Bold);
+        text.text="−"+amount;
+        text.rectTransform.sizeDelta=new Vector2(180,72);
+        text.rectTransform.anchoredPosition=localPoint;
+        var outline=text.gameObject.AddComponent<Outline>();
+        outline.effectColor=new Color(.015f,.045f,.055f,.96f);
+        outline.effectDistance=new Vector2(2.5f,-2.5f);
+        var group=text.gameObject.AddComponent<CanvasGroup>();
+        StartCoroutine(AnimateCombatNumber(text.rectTransform,text,group,localPoint));
+    }
+
+    private IEnumerator AnimateCombatNumber(RectTransform label,Text text,CanvasGroup group,Vector2 start)
+    {
+        const float duration=.82f;
+        float elapsed=0f;
+        while(elapsed<duration && label!=null && text!=null && group!=null)
+        {
+            elapsed+=Time.deltaTime;
+            float t=Mathf.Clamp01(elapsed/duration);
+            label.anchoredPosition=start+Vector2.up*(76f*t);
+            float pop=Mathf.Sin(Mathf.Clamp01(t/.18f)*Mathf.PI);
+            label.localScale=Vector3.one*(.78f+.30f*pop);
+            group.alpha=1f-Mathf.SmoothStep(.35f,1f,t);
+            yield return null;
+        }
+        if(label!=null) Destroy(label.gameObject);
+    }
+
+    private int DealHeroDamage(int target,int damage)
+    {
+        if(target<0 || target>=enemyHp.Length || enemyHp[target]<=0) return 0;
+        if(enemyFractureTurns[target]>0) damage=Mathf.RoundToInt(damage*1.25f);
+        if(markedEnemy==target){damage=Mathf.RoundToInt(damage*1.4f);markedEnemy=-1;}
+        int applied=Mathf.Min(enemyHp[target],damage);
+        enemyHp[target]=Mathf.Max(0,enemyHp[target]-damage);
+        VisualActor hitActor=actors.FirstOrDefault(x=>x.id==target && x.enemy);
+        if(hitActor!=null && hitActor.root!=null)
+            SpawnCombatNumber(hitActor.root.position+Vector3.up*(hitActor.billboard?1.65f:1.9f),applied,new Color(1f,.83f,.48f));
+        if(enemyHp[target]<=0){enemiesAlive=Mathf.Max(0,enemiesAlive-1);enemyDragTurns[target]=0;enemyFractureTurns[target]=0;SetEnemyVisible(target,false);selectedTarget=1-target;}
+        return applied;
+    }
+
+    private IEnumerator LungeActor(int id,bool enemy)
+    {
+        VisualActor actor=actors.FirstOrDefault(x=>x.id==id && x.enemy==enemy);
+        if(actor==null || actor.root==null) yield break;
+        Vector3 home=actor.home; Vector3 strike=home+(enemy?Vector3.back:Vector3.forward)*.5f;
+        float t=0;
+        while(t<.16f){t+=Time.deltaTime;actor.root.localPosition=Vector3.Lerp(home,strike,t/.16f);yield return null;}
+        t=0;
+        while(t<.18f){t+=Time.deltaTime;actor.root.localPosition=Vector3.Lerp(strike,home,t/.18f);yield return null;}
+    }
+
+    private void SetEnemyVisible(int id,bool visible)
+    {
+        VisualActor actor=actors.FirstOrDefault(x=>x.id==id && x.enemy);
+        if(actor!=null && actor.root!=null) actor.root.gameObject.SetActive(visible);
+    }
+
+    private void AdvanceTurn()
+    {
+        if(activeTurnActor!=int.MinValue) actorsThisRound.Add(activeTurnActor);
+        if(enemiesAlive<=0){CompleteCurrentWave();return;}
+        if(crew.All(id=>!heroHp.ContainsKey(id) || heroHp[id]<=0))
+        {
+            enemyPhase=false;
+            notice="A tripulação recuou. Recuperação no bastião; tente outra formação.";
+            battleStarted=false; page=Page.Bastion; SetWorldMode(false);
+            foreach(int id in crew) heroHp[id]=HeroMaxHp(id)/2;
+            RenderPage();
+            return;
+        }
+        var living=crew.Where(id=>heroHp.ContainsKey(id) && heroHp[id]>0)
+            .Concat(Enumerable.Range(0,enemyHp.Length).Where(i=>enemyHp[i]>0).Select(i=>-i-1)).ToArray();
+        if(living.Length>0 && living.All(actorsThisRound.Contains))
+        {
+            round++;
+            actorsThisRound.Clear();
+            foreach(int id in crew) if(skillCooldown.ContainsKey(id) && skillCooldown[id]>0) skillCooldown[id]--;
+        }
+        PrepareRoundTurnOrder();
+        enemyPhase=activeTurnActor<0;
+        if(enemyPhase)
+        {
+            notice="A maré inimiga toma a iniciativa.";
+            RenderPage();
+            StartCoroutine(EnemyTurn(-activeTurnActor-1));
+        }
+        else
+        {
+            notice="Ritmo da Corrente: "+Roster[activeTurnActor].name+" alcança o próximo turno.";
+            RenderPage();
+            QueueAutoBattleAction();
+        }
+    }
+
+    private int[] GetWaveEnemyHealth(int wave)
+    {
+        int[][] baseHealth={new[]{120,135},new[]{148,162},new[]{192,218}};
+        int index=Mathf.Clamp(wave-1,0,baseHealth.Length-1);
+        float chapterScale=1f+Mathf.Max(0,stage-1)*.075f;
+        return baseHealth[index].Select(h=>Mathf.RoundToInt(h*chapterScale)).ToArray();
+    }
+
+    private void CompleteCurrentWave()
+    {
+        enemyPhase=false;
+        if(campaignWave>=3){WinBattle();return;}
+        campaignWave++;
+        enemyHp=GetWaveEnemyHealth(campaignWave);
+        Array.Clear(enemyDragTurns,0,enemyDragTurns.Length); Array.Clear(enemyFractureTurns,0,enemyFractureTurns.Length);
+        enemiesAlive=enemyHp.Count(h=>h>0);
+        selectedTarget=0; markedEnemy=-1; round++;
+        foreach(int enemy in new[]{-1,-2}) combatTurnMeters.Remove(enemy);
+        foreach(int id in crew) if(skillCooldown.ContainsKey(id) && skillCooldown[id]>0) skillCooldown[id]--;
+        actorsThisRound.Clear();
+        foreach(int id in crew)
+            if(heroHp[id]>0) heroHp[id]=Math.Min(HeroMaxHp(id),heroHp[id]+Mathf.CeilToInt(HeroMaxHp(id)*.08f));
+        PrepareRoundTurnOrder();
+        CreateBattleActors();
+        notice="Onda "+(campaignWave-1)+" superada. A tripulação se recompõe antes da onda "+campaignWave+".";
+        enemyPhase=activeTurnActor<0;
+        if(enemyPhase) StartCoroutine(EnemyTurn(-activeTurnActor-1));
+        RenderPage();
+        QueueAutoBattleAction();
+    }
+
+    private IEnumerator EnemyTurn(int enemyIndex)
+    {
+        yield return new WaitForSeconds(.45f);
+        if(enemyIndex<0 || enemyIndex>=enemyHp.Length || enemyHp[enemyIndex]<=0)
+        {
+            enemyPhase=false; AdvanceTurn(); yield break;
+        }
+        int[] alive=crew.Where(id=>heroHp.ContainsKey(id) && heroHp[id]>0).ToArray();
+        if(alive.Length==0){enemyPhase=false;AdvanceTurn();yield break;}
+        int target=alive[UnityEngine.Random.Range(0,alive.Length)];
+        int damage=UnityEngine.Random.Range(10,17)+(campaignWave-1)*2+Mathf.Max(0,stage-1);
+        int sourceId;
+        string protector=wardSources.TryGetValue(target,out sourceId) && sourceId>=0 && sourceId<Roster.Length?Roster[sourceId].name:"tripulação";
+        int absorbed=Math.Min(wardPoints[target],damage);
+        wardPoints[target]-=absorbed;
+        damage-=absorbed;
+        if(damage>0) QueueIncomingImpact(target,damage);
+        heroHp[target]=Mathf.Max(0,heroHp[target]-damage);
+        SyncWardVisual(target);
+        PlaySfx("combat-shell-impact-v01");
+        notice=absorbed>0?Roster[target].name+" é protegido pela barreira de "+protector+" ("+absorbed+" absorvido).":Roster[target].name+" sofre "+damage+" de dano.";
+        StartCoroutine(LungeActor(enemyIndex,true));
+        if(enemyDragTurns[enemyIndex]>0) enemyDragTurns[enemyIndex]--;
+        if(enemyFractureTurns[enemyIndex]>0) enemyFractureTurns[enemyIndex]--;
+        RenderPage();
+        yield return new WaitForSeconds(.65f);
+        enemyPhase=false;
+        AdvanceTurn();
+    }
+
+    private void WinBattle()
+    {
+        PlayMusicCue("music-victory-sail-v01");
+        victoryStage=stage;
+        victoryRounds=round;
+        int survivors=crew.Count(id=>heroHp.ContainsKey(id) && heroHp[id]>0);
+        victoryStars=survivors>=crew.Count?3:survivors*3>=crew.Count*2?2:1;
+        string starKey="nacar_stage_stars_"+victoryStage.ToString("D4");
+        int previousBestStars=PlayerPrefs.GetInt(starKey,0);
+        victoryStarPearls=Mathf.Max(0,victoryStars-previousBestStars)*3;
+        if(victoryStars>previousBestStars) PlayerPrefs.SetInt(starKey,victoryStars);
+        pearls+=victoryStarPearls;
+        victoryPending=true;
+        victoryDailyContractReward=!JourneyContractCompleteToday();
+        victoryRelicId=-1;
+        shells+=90+(victoryDailyContractReward?60:0);
+        foreach(int id in crew)
+        {
+            xp[id]+=55;
+            while(xp[id]>=100 && levels[id]<LevelCap(id)){xp[id]-=100;levels[id]++;}
+            if(levels[id]>=LevelCap(id)) xp[id]=0;
+            heroHp[id]=HeroMaxHp(id);
+        }
+        echoCores+=1; tideMist+=1; skillSeals+=1+(victoryDailyContractReward?1:0);
+        if(victoryStage>relicMilestoneStage && victoryStage%3==0)
+        {
+            Relic routeRelic=CreateRandomRelic();
+            relics.Add(routeRelic);
+            victoryRelicId=routeRelic.id;
+            relicMilestoneStage=victoryStage;
+        }
+        if(victoryDailyContractReward) journeyContractClaimedDay=CurrentLocalDayStamp();
+        SaveGame();
+        notice="";
+        page=Page.Expedition;
+        SetWorldMode(true);
+        RenderPage();
+    }
+
+    private void RenderVictory()
+    {
+        if(victoryRoot!=null) Destroy(victoryRoot);
+        var veil=MakePanel(canvas.transform,"Expedition victory veil",new Color(.006f,.018f,.022f,.88f));
+        victoryRoot=veil.gameObject;
+        Stretch(veil.rectTransform,0,0,0,0);
+        var card=MakePanel(veil.transform,"Expedition reward card",new Color(.035f,.105f,.12f,.99f));
+        Position(card.rectTransform,new Vector2(.12f,.075f),new Vector2(.88f,.925f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var eyebrow=MakeText(card.transform,"Victory eyebrow",12,gold,TextAnchor.MiddleCenter,FontStyle.Bold);
+        eyebrow.text="BÚSSOLA DO MERIDIANO   /   FASE "+victoryStage.ToString("00");
+        Position(eyebrow.rectTransform,new Vector2(.04f,.91f),new Vector2(.96f,.97f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(card.transform,"Victory title",32,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+        title.text="EXPEDIÇÃO CONCLUÍDA";
+        Position(title.rectTransform,new Vector2(.04f,.82f),new Vector2(.96f,.91f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var stars=MakeText(card.transform,"Victory stars",34,gold,TextAnchor.MiddleCenter,FontStyle.Bold);
+        stars.supportRichText=true;
+        stars.text=string.Join("  ",Enumerable.Range(0,3).Select(i=>i<victoryStars?"<color=#F3CB70>★</color>":"<color=#526667>★</color>").ToArray());
+        Position(stars.rectTransform,new Vector2(.30f,.70f),new Vector2(.70f,.81f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var rating=MakeText(card.transform,"Victory rating",13,muted,TextAnchor.MiddleCenter,FontStyle.Normal);
+        rating.text=victoryStars+" DE 3 ESTRELAS   ·   "+victoryRounds+" RODADAS   ·   "+campaignWave+" ONDAS SUPERADAS";
+        Position(rating.rectTransform,new Vector2(.08f,.65f),new Vector2(.92f,.70f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var rewardsTitle=MakeText(card.transform,"Victory rewards heading",13,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+        rewardsTitle.text=victoryRelicId>=0?(victoryDailyContractReward?"RECOMPENSAS  ·  CONTRATO + RELÍQUIA":"RECOMPENSAS  ·  RELÍQUIA DE ROTA"):victoryDailyContractReward?"RECOMPENSAS  ·  CONTRATO DO DIA CONCLUÍDO":"RECOMPENSAS RECEBIDAS";
+        Position(rewardsTitle.rectTransform,new Vector2(.06f,.55f),new Vector2(.94f,.62f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+
+        int nextRelicMilestone=((relicMilestoneStage/3)+1)*3;
+        int stagesToRelic=Mathf.Max(1,nextRelicMilestone-victoryStage);
+        string milestoneValue=victoryRelicId>=0?"NOVA":stagesToRelic.ToString();
+        string milestoneLabel=victoryRelicId>=0?relics[victoryRelicId].name+"\n"+relics[victoryRelicId].rarity.ToUpper()+"  ·  "+relics[victoryRelicId].slot.ToUpper():"FASES ATÉ A PRÓXIMA RELÍQUIA";
+        string[] values={victoryDailyContractReward?"+150":"+90","+55",victoryDailyContractReward?"+1 / +1 / +2":"+1 / +1 / +1",victoryStarPearls>0?"+"+victoryStarPearls:"—",milestoneValue};
+        string[] labels={victoryDailyContractReward?"CONCHAS · +60 CONTRATO":"CONCHAS","XP POR NAVEGANTE","NÚCLEO · BRUMA · SELOS",victoryStarPearls>0?"PÉROLAS · ESTRELAS NOVAS":"SEM ESTRELA NOVA",milestoneLabel};
+        Color[] accents={gold,new Color(.57f,.83f,.76f),new Color(.72f,.62f,.89f),victoryStarPearls>0?gold:muted,victoryRelicId>=0?RarityColor(relics[victoryRelicId].rarity):new Color(.49f,.78f,.87f)};
+        for(int i=0;i<5;i++)
+        {
+            float x=.045f+i*.184f;
+            var reward=MakePanel(card.transform,"Reward item - "+i,new Color(.055f,.16f,.17f,.98f));
+            Position(reward.rectTransform,new Vector2(x,.36f),new Vector2(x+.17f,.54f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            var value=MakeText(reward.transform,"Reward value",i==2?15:18,accents[i],TextAnchor.MiddleCenter,FontStyle.Bold); value.text=values[i];
+            Position(value.rectTransform,new Vector2(.03f,.45f),new Vector2(.97f,.91f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            var label=MakeText(reward.transform,"Reward label",11,muted,TextAnchor.MiddleCenter,FontStyle.Bold); label.text=labels[i];
+            Position(label.rectTransform,new Vector2(.03f,.08f),new Vector2(.97f,.43f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
+        RefreshEnergy();
+        var energyStatus=MakeText(card.transform,"Victory energy status",12,muted,TextAnchor.MiddleCenter,FontStyle.Normal);
+        energyStatus.text="ENERGIA  "+energy+" / "+MaxEnergy+"     ·     CADA NOVA EXPEDIÇÃO CUSTA "+ExpeditionEnergyCost+"     ·     +1 A CADA 10 MIN";
+        Position(energyStatus.rectTransform,new Vector2(.05f,.29f),new Vector2(.95f,.35f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+
+        string nextLabel=energy>=ExpeditionEnergyCost?"PRÓXIMA FASE   ·   "+ExpeditionEnergyCost+" ⚡":"PRÓXIMA FASE   ·   AGUARDE ENERGIA";
+        var next=MakeButton(card.transform,nextLabel,new Color(.66f,.42f,.25f),Color.white,14,()=>ContinueVictory(true));
+        Position(next.GetComponent<RectTransform>(),new Vector2(.04f,.16f),new Vector2(.49f,.27f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        string repeatLabel=energy>=ExpeditionEnergyCost?"REPETIR FASE   ·   "+ExpeditionEnergyCost+" ⚡":"REPETIR FASE   ·   AGUARDE ENERGIA";
+        var repeat=MakeButton(card.transform,repeatLabel,new Color(.12f,.31f,.32f),Color.white,14,()=>ContinueVictory(false));
+        Position(repeat.GetComponent<RectTransform>(),new Vector2(.51f,.16f),new Vector2(.96f,.27f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var changeCrew=MakeButton(card.transform,"TROCAR TRIPULAÇÃO",new Color(.10f,.21f,.24f),ink,13,VictoryChangeCrew);
+        Position(changeCrew.GetComponent<RectTransform>(),new Vector2(.04f,.04f),new Vector2(.49f,.15f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var bastion=MakeButton(card.transform,"VOLTAR AO BASTIÃO",new Color(.07f,.15f,.17f),muted,13,VictoryReturnToBastion);
+        Position(bastion.GetComponent<RectTransform>(),new Vector2(.51f,.04f),new Vector2(.96f,.15f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+    }
+
+    private void ContinueVictory(bool advanceStage)
+    {
+        RefreshEnergy();
+        if(energy<ExpeditionEnergyCost)
+        {
+            notice="Energia insuficiente. Aguarde a recuperação natural para iniciar outra expedição.";
+            RenderPage();
+            return;
+        }
+        if(advanceStage) stage++;
+        victoryPending=false;
+        if(victoryRoot!=null){Destroy(victoryRoot);victoryRoot=null;}
+        battleStarted=false;
+        ChangePage(Page.Expedition);
+    }
+
+    private void VictoryChangeCrew()
+    {
+        victoryPending=false;
+        if(victoryRoot!=null){Destroy(victoryRoot);victoryRoot=null;}
+        battleStarted=false;
+        ChangePage(Page.Crew);
+    }
+
+    private void VictoryReturnToBastion()
+    {
+        victoryPending=false;
+        if(victoryRoot!=null){Destroy(victoryRoot);victoryRoot=null;}
+        battleStarted=false;
+        ChangePage(Page.Bastion);
+    }
+
+    private void TrainHero(int id)
+    {
+        if(shells<80){notice="Faltam Conchas para treinar.";RenderPage();return;}
+        if(levels[id]>=LevelCap(id)){notice="Nível máximo do Rumo atual. Promova o navegante para avançar.";RenderPage();return;}
+        shells-=80; xp[id]+=45;
+        if(xp[id]>=100){xp[id]-=100;levels[id]=Math.Min(LevelCap(id),levels[id]+1);}
+        if(levels[id]>=LevelCap(id)) xp[id]=0;
+        RecordDailyImprovement();
+        SaveGame(); notice=Roster[id].name+" recebeu treino de rota."; RenderPage();
+    }
+
+    private void PromoteHero(int id)
+    {
+        int cost=ranks[id]*2, shellCost=ranks[id]*60;
+        if(ranks[id]>=6){notice="Este navegante já alcançou o Rumo máximo.";RenderPage();return;}
+        if(levels[id]<LevelCap(id)){notice="Leve o navegante ao nível "+LevelCap(id)+" para promover.";RenderPage();return;}
+        if(echoCores<cost || shells<shellCost){notice="Recursos insuficientes: promoção requer "+cost+" Núcleos e "+shellCost+" Conchas.";RenderPage();return;}
+        echoCores-=cost; shells-=shellCost; ranks[id]++; levels[id]=1; xp[id]=0; heroHp[id]=HeroMaxHp(id);
+        RecordDailyImprovement();
+        SaveGame(); notice=Roster[id].name+" avançou para o Rumo "+ranks[id]+"."; RenderPage();
+    }
+
+    private void AscendHero(int id)
+    {
+        int next=ascensions[id]+1, cost=next*70;
+        if(ascensions[id]>=Math.Min(6,ranks[id])){notice="A ascensão atual exige um Rumo maior ou já está no limite.";RenderPage();return;}
+        if(levels[id]<5){notice="Alcance o nível 5 para ascender.";RenderPage();return;}
+        if(tideMist<next || shells<cost){notice="Ascensão requer "+next+" Brumas e "+cost+" Conchas.";RenderPage();return;}
+        tideMist-=next; shells-=cost; ascensions[id]++; heroHp[id]=HeroMaxHp(id);
+        RecordDailyImprovement();
+        SaveGame(); notice=Roster[id].name+" ascendeu; vida e ataque aumentaram."; RenderPage();
+    }
+
+    private void ImproveSkill(int id)
+    {
+        int cost=skillRanks[id]*2, shellCost=skillRanks[id]*90;
+        if(skillRanks[id]>=5){notice="A técnica já alcançou o grau máximo.";RenderPage();return;}
+        if(skillSeals<cost || shells<shellCost){notice="Técnica requer "+cost+" Selos e "+shellCost+" Conchas.";RenderPage();return;}
+        skillSeals-=cost; shells-=shellCost; skillRanks[id]++;
+        RecordDailyImprovement();
+        SaveGame(); notice="Técnica de "+Roster[id].name+" aprimorada para o grau "+skillRanks[id]+"."; RenderPage();
+    }
+
+    private void ToggleCrew(int id)
+    {
+        if(crew.Contains(id))
+        {
+            if(crew.Count<=1){notice="A equipe precisa manter ao menos um navegante.";RenderPage();return;}
+            crew.Remove(id);
+        }
+        else if(crew.Count<3) crew.Add(id);
+        else {crew.RemoveAt(crew.Count-1);crew.Add(id);}
+        CreateHubCrewDisplay();
+        SaveGame();
+        if(battleStarted) CreateBattleActors();
+        notice=Roster[id].name+(crew.Contains(id)?" entrou na tripulação.":" saiu da tripulação.");
+        RenderPage();
+    }
+
+    private void InitializeAudio()
+    {
+        if(gameCamera==null) return;
+        musicMix=Mathf.Clamp01(PlayerPrefs.GetFloat("nacar_music_mix",1f));
+        sfxMix=Mathf.Clamp01(PlayerPrefs.GetFloat("nacar_sfx_mix",1f));
+        if(gameCamera.GetComponent<AudioListener>()==null && FindObjectOfType<AudioListener>()==null)
+            gameCamera.gameObject.AddComponent<AudioListener>();
+        musicSource=gameCamera.gameObject.AddComponent<AudioSource>();
+        musicSource.playOnAwake=false; musicSource.loop=true; musicSource.spatialBlend=0f; musicSource.volume=.17f*musicMix;
+        sfxSource=gameCamera.gameObject.AddComponent<AudioSource>();
+        sfxSource.playOnAwake=false; sfxSource.loop=false; sfxSource.spatialBlend=0f; sfxSource.volume=.48f*sfxMix;
+        AudioClip ambience=LoadAudio("music-nacar-sky-current-loop-v01");
+        if(ambience!=null){musicSource.clip=ambience;musicSource.Play();}
+    }
+
+    private AudioClip LoadAudio(string key)
+    {
+        AudioClip clip;
+        if(audioClips.TryGetValue(key,out clip)) return clip;
+        clip=Resources.Load<AudioClip>("Audio/"+key);
+        if(clip!=null) audioClips[key]=clip;
+        return clip;
+    }
+
+    private void PlaySfx(string key)
+    {
+        if(sfxSource==null) return;
+        AudioClip clip=LoadAudio(key);
+        if(clip!=null) sfxSource.PlayOneShot(clip);
+    }
+
+    private void PlayMusicCue(string key)
+    {
+        if(musicSource==null) return;
+        AudioClip clip=LoadAudio(key);
+        if(clip!=null) musicSource.PlayOneShot(clip);
+    }
+
+    private Button MakeButton(Transform parent,string text,Color bg,Color fg,int size,Action action)
+    {
+        var go=new GameObject("Button - "+text.Replace("\n"," "),typeof(RectTransform),typeof(Image),typeof(Button));
+        go.transform.SetParent(parent,false);
+        var img=go.GetComponent<Image>(); img.color=bg;
+        var button=go.GetComponent<Button>(); button.targetGraphic=img; button.onClick.AddListener(()=>{PlaySfx("ui-shell-click-v01");action();});
+        var label=MakeText(go.transform,"Label",size,fg,TextAnchor.MiddleCenter,FontStyle.Bold); label.text=text;
+        Stretch(label.rectTransform,4,4,5,5);
+        ColorBlock cb=button.colors; cb.highlightedColor=Color.Lerp(bg,Color.white,.14f); cb.pressedColor=Color.Lerp(bg,Color.black,.16f); cb.selectedColor=cb.highlightedColor; button.colors=cb;
+        return button;
+    }
+
+    private Image MakePanel(Transform parent,string name,Color color)
+    {
+        var go=new GameObject(name,typeof(RectTransform),typeof(Image)); go.transform.SetParent(parent,false);
+        var img=go.GetComponent<Image>(); img.color=color; return img;
+    }
+
+    private Image MakeFramedPanel(Transform parent,string name)
+    {
+        var panel=MakePanel(parent,name,new Color(1f,1f,1f,.98f));
+        if(uiPanelFrame==null) uiPanelFrame=Resources.Load<Sprite>("UI/nacar-panel-frame-v02");
+        if(uiPanelFrame!=null)
+        {
+            panel.sprite=uiPanelFrame;
+            panel.type=Image.Type.Sliced;
+            panel.fillCenter=true;
+        }
+        else panel.color=new Color(.025f,.10f,.12f,.94f);
+        return panel;
+    }
+
+    private Text MakeText(Transform parent,string name,int size,Color color,TextAnchor align,FontStyle style)
+    {
+        var go=new GameObject(name,typeof(RectTransform),typeof(Text)); go.transform.SetParent(parent,false);
+        var t=go.GetComponent<Text>(); t.font=DefaultFont(size,style); t.fontSize=size; t.color=color; t.alignment=align; t.fontStyle=style; t.horizontalOverflow=HorizontalWrapMode.Wrap; t.verticalOverflow=VerticalWrapMode.Overflow; t.supportRichText=false; t.raycastTarget=false;
+        return t;
+    }
+
+    private void Position(RectTransform rt,Vector2 anchorMin,Vector2 anchorMax,Vector2 pivot,Vector2 offsetMin,Vector2 offsetMax)
+    {
+        rt.anchorMin=anchorMin; rt.anchorMax=anchorMax; rt.pivot=pivot; rt.offsetMin=offsetMin; rt.offsetMax=offsetMax;
+    }
+
+    private void Stretch(RectTransform rt,float left,float bottom,float right,float top)
+    {
+        rt.anchorMin=Vector2.zero; rt.anchorMax=Vector2.one; rt.offsetMin=new Vector2(left,bottom); rt.offsetMax=new Vector2(-right,-top);
+    }
+}
