@@ -26,9 +26,14 @@ public static class NacarBattleHudPreview
         compactPreview=true; pickerPreview=true;
         EditorApplication.delayCall+=Render;
     }
+    public static void RenderSupportPickerFromCommandLine()
+    {
+        compactPreview=true; supportPreview=true; EditorApplication.delayCall+=Render;
+    }
     static bool statusPreview;
     static bool compactPreview;
     static bool pickerPreview;
+    static bool supportPreview;
     static void Render()
     {
         GameObject host=null,camObject=null,canvasObject=null;
@@ -46,7 +51,13 @@ public static class NacarBattleHudPreview
             void Invoke(string method,params object[] args) { typeof(NacarGameBootstrap).GetMethod(method,Flags).Invoke(bootstrap,args); }
             Set("gameCamera",camera); Set("armoryPreviewMode",true);
             if(compactPreview) Set("forceCompactBattlePreview",true);
-            Invoke("LoadGame"); Invoke("CreateWorld");
+            Invoke("LoadGame");
+            if(supportPreview)
+            {
+                var crew=(System.Collections.Generic.List<int>)typeof(NacarGameBootstrap).GetField("crew",Flags).GetValue(bootstrap);
+                crew.Clear(); crew.AddRange(new[]{0,1,4});
+            }
+            Invoke("CreateWorld");
             foreach(string field in new[]{"arenaWorld","hubWorld"})
                 ((GameObject)typeof(NacarGameBootstrap).GetField(field,Flags).GetValue(bootstrap)).transform.SetParent(host.transform,true);
             foreach(var light in UnityEngine.Object.FindObjectsOfType<Light>())
@@ -59,6 +70,13 @@ public static class NacarBattleHudPreview
             page.SetValue(bootstrap,Enum.Parse(page.FieldType,"Expedition"));
             Invoke("StartBattle"); Invoke("SetWorldMode",true,true);
             if(pickerPreview) { Set("enemyPhase",false); Set("targetPickerOpen",true); }
+            if(supportPreview)
+            {
+                Set("enemyPhase",false); Set("playerResolving",false); Set("autoBattle",false); Set("activeTurnActor",0);
+                var hp=(System.Collections.Generic.Dictionary<int,int>)typeof(NacarGameBootstrap).GetField("heroHp",Flags).GetValue(bootstrap);
+                hp[1]=Math.Max(1,hp[1]-35); hp[4]=Math.Max(1,hp[4]-22);
+                Invoke("RequestManualSpecial");
+            }
             Invoke("RenderPage");
             if(statusPreview)
             {
@@ -73,7 +91,7 @@ public static class NacarBattleHudPreview
             string root=Directory.GetParent(Application.dataPath).FullName;
             string output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","UI"));
             Directory.CreateDirectory(output);
-            File.WriteAllBytes(Path.Combine(output,pickerPreview?"nacar-target-picker.png":statusPreview?"nacar-battle-statuses.png":compactPreview?"nacar-battle-hud-compact.png":"nacar-battle-hud.png"),pixels.EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(output,supportPreview?"nacar-support-picker.png":pickerPreview?"nacar-target-picker.png":statusPreview?"nacar-battle-statuses.png":compactPreview?"nacar-battle-hud-compact.png":"nacar-battle-hud.png"),pixels.EncodeToPNG());
             Debug.Log("NACAR_BATTLE_HUD_PREVIEW_READY");
         }
         catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }

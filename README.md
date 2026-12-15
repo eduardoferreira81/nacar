@@ -1,5 +1,9 @@
 # Nácar: Ecos da Corrente
 
+## Seleção de aliados
+
+No combate manual, técnicas de cura individual permitem escolher um aliado ferido. Técnicas de resgate permitem escolher entre os aliados caídos enquanto o resgate estiver disponível. Cancelar mantém o turno. O combate automático continua escolhendo o alvo pelas regras de prioridade. `NacarSupportTargetChecks.RunFromCommandLine` verifica os critérios de seleção.
+
 ## Conclusões instantâneas em lote
 
 Fases concluídas com três estrelas permitem selecionar até cinco conclusões por vez, conforme a energia disponível. Cada conclusão consome energia e concede suas recompensas. O contrato diário e os prêmios de novas estrelas são contabilizados uma única vez. O relatório reúne os recursos e a experiência recebidos.

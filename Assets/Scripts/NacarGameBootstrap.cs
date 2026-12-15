@@ -708,6 +708,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int selectedTarget;
     private GameObject targetMarker;
     private bool targetPickerOpen;
+    private bool supportPickerOpen;
+    private int supportTarget=-1;
     private AutomaticTargetPolicy automaticTargetPolicy;
     private readonly List<int> roundTurnOrder = new List<int>();
     private readonly Dictionary<int,BattleNameplate> battleNameplates=new Dictionary<int,BattleNameplate>();
@@ -1068,7 +1070,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void HandleBattleTargetInput()
     {
-        if(page!=Page.Expedition || !battleStarted || victoryPending || enemyPhase || playerResolving || targetPickerOpen || gameCamera==null) return;
+        if(page!=Page.Expedition || !battleStarted || victoryPending || enemyPhase || playerResolving || targetPickerOpen || supportPickerOpen || gameCamera==null) return;
         Vector2 point;
         if(Input.touchCount>0)
         {
@@ -1129,7 +1131,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void UpdateBattleNameplates()
     {
         if(canvas==null || gameCamera==null) return;
-        bool visible=page==Page.Expedition && battleStarted && !victoryPending && !targetPickerOpen;
+        bool visible=page==Page.Expedition && battleStarted && !victoryPending && !targetPickerOpen && !supportPickerOpen;
         if(!visible)
         {
             foreach(var plate in battleNameplates.Values)
@@ -3056,6 +3058,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void ChangePage(Page next)
     {
         targetPickerOpen=false;
+        supportPickerOpen=false; supportTarget=-1;
         if(next!=Page.Expedition && next!=Page.Settings) huntActive=false;
         if(next!=Page.Summon){pendingSummonAction=-1;summonOddsOpen=false;}
         if(battleStarted && next!=Page.Expedition && next!=Page.Settings)
@@ -5725,7 +5728,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int skillCd=skillCooldown.ContainsKey(active)?skillCooldown[active]:0;
         if(skillCd>0) skillDetail="\nRECARGA  "+skillCd;
         else if(validTarget) skillDetail=SkillDamageReadout(active,selectedTarget);
-        var special=MakeButton(action.transform,hero.skill.ToUpper()+skillDetail,new Color(.69f,.43f,.24f),Color.white,12,()=>PlayerAction(true));
+        var special=MakeButton(action.transform,hero.skill.ToUpper()+skillDetail,new Color(.69f,.43f,.24f),Color.white,12,RequestManualSpecial);
         var skillLabel=special.GetComponentInChildren<Text>();
         if(skillLabel!=null)
         {
@@ -5763,6 +5766,57 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(enemyPhase || playerResolving || autoBattle || enemyHp.Count(hp=>hp>0)<2) targetPickerOpen=false;
             else RenderTargetPicker();
         }
+        if(supportPickerOpen)
+        {
+            if(enemyPhase || playerResolving || autoBattle || skillCd>0) supportPickerOpen=false;
+            else RenderSupportPicker(active);
+        }
+    }
+
+    private bool IsRescueAvailable(int caster)
+    {
+        return NacarSupportTargetRules.IsRescue(Roster[caster].skillProfile,revivalUsed,crew,id=>heroHp[id]);
+    }
+
+    private void RequestManualSpecial()
+    {
+        if(enemyPhase || playerResolving || enemiesAlive<=0) return;
+        int caster=CurrentHero();
+        string profile=Roster[caster].skillProfile;
+        bool rescue=IsRescueAvailable(caster);
+        bool any=crew.Any(id=>NacarSupportTargetRules.CanTarget(id,rescue,i=>heroHp[i]) &&
+            (rescue || heroHp[id]<HeroMaxHp(id)));
+        if(!autoBattle && NacarSupportTargetRules.RequiresSelection(profile) && any)
+        { supportTarget=-1; supportPickerOpen=true; RenderPage(); return; }
+        supportTarget=-1; PlayerAction(true);
+    }
+
+    private void RenderSupportPicker(int caster)
+    {
+        bool rescue=IsRescueAvailable(caster);
+        var veil=MakePanel(content,"Seleção de aliado",new Color(.008f,.025f,.03f,.97f));
+        Stretch(veil.rectTransform,0,0,0,0);
+        var card=MakeFramedPanel(veil.transform,"Aliados disponíveis");
+        Position(card.rectTransform,new Vector2(.16f,.20f),new Vector2(.84f,.80f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(card.transform,"Support title",24,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+        title.text=rescue?"ESCOLHER ALIADO PARA RESGATE":"ESCOLHER ALIADO PARA CURA";
+        Position(title.rectTransform,new Vector2(.04f,.76f),new Vector2(.96f,.96f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        for(int i=0;i<crew.Count;i++)
+        {
+            int id=crew[i];
+            string label=Roster[id].name+"\n"+heroHp[id]+" / "+HeroMaxHp(id)+" PV";
+            var button=MakeButton(card.transform,label,new Color(.12f,.28f,.29f),ink,15,()=>
+            {
+                if(enemyPhase || playerResolving || CurrentHero()!=caster ||
+                   !NacarSupportTargetRules.CanTarget(id,IsRescueAvailable(caster),n=>heroHp[n])) return;
+                supportPickerOpen=false; supportTarget=id; PlayerAction(true); supportTarget=-1;
+            });
+            button.interactable=NacarSupportTargetRules.CanTarget(id,rescue,n=>heroHp[n]) && (rescue || heroHp[id]<HeroMaxHp(id));
+            float width=.90f/crew.Count;
+            Position(button.GetComponent<RectTransform>(),new Vector2(.05f+i*width,.31f),new Vector2(.05f+(i+1)*width-.015f,.71f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
+        var cancel=MakeButton(card.transform,"CANCELAR",new Color(.10f,.21f,.23f),ink,14,()=>{supportPickerOpen=false;supportTarget=-1;RenderPage();});
+        Position(cancel.GetComponent<RectTransform>(),new Vector2(.30f,.06f),new Vector2(.70f,.24f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
     }
 
     private void RenderTargetPicker()
@@ -5956,11 +6010,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             notice=hero.name+" ergue "+hero.skill+"; a equipe recebe "+ward+" de proteção.";
             skillCooldown[heroId]=2;
         }
-        else if(special && hero.skillProfile=="revive-heal" && !revivalUsed && crew.Any(id=>heroHp[id]<=0))
+        else if(special && IsRescueAvailable(heroId))
         {
             PlaySfx(SkillAudioKey("heal-single"));
             PlayTeamSupportEffect(heroId,new Color(.45f,.91f,.86f),false);
-            int fallen=crew.First(id=>heroHp[id]<=0);
+            int fallen=crew.Contains(supportTarget) && heroHp[supportTarget]<=0?supportTarget:crew.First(id=>heroHp[id]<=0);
             heroHp[fallen]=NacarCombatRules.RevivalHealth(HeroMaxHp(fallen),skillRanks[heroId]);
             revivalUsed=true;
             VisualActor rescued=actors.FirstOrDefault(a=>a.id==fallen && !a.enemy);
@@ -5978,7 +6032,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             PlaySfx(SkillAudioKey("heal-single"));
             PlayTeamSupportEffect(heroId,new Color(.45f,.91f,.86f),false);
             PlayNemiChartEffect(heroId);
-            int lowest=HealingTarget();
+            int lowest=crew.Contains(supportTarget) && heroHp[supportTarget]>0?supportTarget:HealingTarget();
             int healed=38+(skillRanks[heroId]-1)*5;
             int recovered=lowest>=0?RestoreHeroHealth(lowest,healed):0;
             notice=hero.name+" entoa "+hero.skill+(recovered>0?" · "+Roster[lowest].name+" recupera "+recovered+" de vida.":" · nenhum aliado precisa de cura.");
