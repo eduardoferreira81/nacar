@@ -1,0 +1,78 @@
+"""Generate original, seamless pearlstone and panoramic sky textures (numpy, Pillow)."""
+from pathlib import Path
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1] / 'Assets' / 'Resources' / 'Environments' / 'Vigilia'
+ROOT.mkdir(parents=True, exist_ok=True)
+rng = np.random.default_rng(2814)
+
+def noise(w, h, nx, ny):
+    grid = rng.random((ny, nx))
+    x = np.arange(w) * nx / w
+    y = np.arange(h) * ny / h
+    ix, iy = x.astype(int), y.astype(int)
+    fx, fy = x-ix, y-iy
+    fx, fy = fx*fx*(3-2*fx), fy*fy*(3-2*fy)
+    a = grid[iy[:,None] % ny, ix[None,:] % nx]
+    b = grid[iy[:,None] % ny, (ix[None,:]+1) % nx]
+    c = grid[(iy[:,None]+1) % ny, ix[None,:] % nx]
+    d = grid[(iy[:,None]+1) % ny, (ix[None,:]+1) % nx]
+    return (a*(1-fx)+b*fx)*(1-fy[:,None])+(c*(1-fx)+d*fx)*fy[:,None]
+
+def save(name, rgb):
+    Image.fromarray(np.uint8(np.clip(rgb, 0, 1)*255), 'RGB').save(ROOT/name)
+
+w=h=1024
+u,v=np.meshgrid(np.arange(w)/w,np.arange(h)/h)
+n=sum(noise(w,h,s,s)*a for s,a in [(4,.48),(8,.25),(16,.14),(32,.08),(64,.05)])
+vein=np.exp(-np.abs(np.sin(2*np.pi*(u*3+v*2+n*1.8)))*22)
+shimmer=np.sin(2*np.pi*(u*2-v*3+n*1.3))
+grain=noise(w,h,160,160)-.5
+# Staggered broad slabs with hairline grout; tile counts wrap at the texture edge.
+row=np.floor(v*4)
+sx=(u*4+(row%2)*.5)%1; sy=(v*4)%1
+edge=np.minimum(np.minimum(sx,1-sx),np.minimum(sy,1-sy))
+grout=np.clip((.018-edge)*75,0,1)
+base=np.stack([.69+.15*n+.055*shimmer, .63+.15*n+.045*shimmer, .61+.16*n-.025*shimmer],axis=-1)
+base+=vein[...,None]*np.array([.10,.075,.035])+grain[...,None]*.025
+base=base*(1-grout[...,None]*.33)
+save('vigilia-pearlstone-color.png',base)
+height=n*.10+vein*.012-grout*.07
+dx=(np.roll(height,-1,1)-np.roll(height,1,1))*9
+dy=(np.roll(height,-1,0)-np.roll(height,1,0))*9
+normal=np.stack([-dx,-dy,np.ones_like(dx)],axis=-1)
+normal/=np.linalg.norm(normal,axis=-1)[...,None]
+save('vigilia-pearlstone-normal.png',normal*.5+.5)
+
+w,h=2048,1024
+u,v=np.meshgrid(np.arange(w)/w,np.arange(h)/h)
+# Equirectangular horizon lies at v=.5. Clouds are layered above and below it.
+alt=(.5-v)*2
+warm=np.maximum(0,np.cos((u-.72)*2*np.pi))**16
+haze=np.exp(-np.abs(alt)*3.8)
+top=np.array([.13,.29,.43]); horizon=np.array([.67,.72,.74]); low=np.array([.29,.43,.53])
+t=np.clip(np.abs(alt)*1.5,0,1)[...,None]
+sky=horizon*(1-t)+np.where((alt>0)[...,None],top,low)*t
+sky+=warm[...,None]*haze[...,None]*np.array([.31,.13,.035])
+cloud=sum(noise(w,h,s,s//2)*a for s,a in [(12,.42),(24,.25),(48,.16),(96,.10),(192,.07)])
+band=np.exp(-((alt+.16)/.27)**4)
+opacity=np.clip((cloud-.42)*4.2,0,1)*band*.88
+cloudcolor=np.stack([.69+.20*cloud+.12*warm,.72+.17*cloud+.035*warm,.75+.15*cloud-.06*warm],axis=-1)
+sky=sky*(1-opacity[...,None])+cloudcolor*opacity[...,None]
+sun=np.exp(-(((u-.72)/.009)**2+((v-.47)/.018)**2)*2)
+sky=sky*(1-sun[...,None])+np.array([1.,.86,.60])*sun[...,None]
+save('vigilia-sky-panorama.png',sky)
+
+# Shared slate surface for the two long routes. Keep joints irregular and quiet.
+w=h=1024
+u,v=np.meshgrid(np.arange(w)/w,np.arange(h)/h)
+n=sum(noise(w,h,s,s)*a for s,a in [(4,.46),(8,.27),(16,.15),(32,.08),(64,.04)])
+vein=np.exp(-np.abs(np.sin(2*np.pi*(u*4-v*2+n*2.5)))*30)
+row=np.floor(v*5); sx=(u*4+(row%2)*.5)%1; sy=(v*5)%1
+edge=np.minimum(np.minimum(sx,1-sx),np.minimum(sy,1-sy))
+grout=np.clip((.014-edge)*65,0,1)
+slate=np.stack([.35+.19*n,.40+.18*n,.44+.18*n],axis=-1)
+slate+=vein[...,None]*np.array([.08,.09,.10])
+slate*=1-grout[...,None]*.24
+save('nacar-slate-color.png',slate)

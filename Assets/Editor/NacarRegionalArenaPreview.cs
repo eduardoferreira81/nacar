@@ -17,6 +17,141 @@ public static class NacarRegionalArenaPreview
         Render(false);
     }
 
+    public static void RenderVigiliaBattleFromCommandLine()
+    {
+        RenderTexture target=null;
+        Texture2D pixels=null;
+        try
+        {
+            var projectRoot=Directory.GetParent(Application.dataPath).FullName;
+            var outputDirectory=Path.GetFullPath(Path.Combine(projectRoot,"..","..","work","ArtProof","RegionalArenas"));
+            Directory.CreateDirectory(outputDirectory);
+            target=new RenderTexture(1440,810,24,RenderTextureFormat.ARGB32);
+            pixels=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
+            for(int wave=1;wave<=3;wave++)
+                RenderRegion(1,"vigilia-wave-"+wave,new[]{14,0,1},target,pixels,outputDirectory,0,wave);
+            Debug.Log("VIGILIA_BATTLE_PREVIEWS_WRITTEN");
+        }
+        catch(Exception exception)
+        {
+            Debug.LogException(exception);
+            EditorApplication.Exit(1);
+            return;
+        }
+        finally
+        {
+            if(pixels!=null) UnityEngine.Object.DestroyImmediate(pixels);
+            if(target!=null) target.Release();
+        }
+        EditorApplication.Exit(0);
+    }
+
+    public static void RenderAgulhasBattleFromCommandLine()
+    {
+        RenderTexture target=null;
+        Texture2D pixels=null;
+        try
+        {
+            var root=Directory.GetParent(Application.dataPath).FullName;
+            var output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","RegionalArenas"));
+            Directory.CreateDirectory(output);
+            target=new RenderTexture(1440,810,24,RenderTextureFormat.ARGB32);
+            pixels=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
+            for(int wave=1;wave<=3;wave++)
+                RenderRegion(2,"agulhas-wave-"+wave,new[]{14,0,1},target,pixels,output,0,wave);
+            Debug.Log("AGULHAS_BATTLE_PREVIEWS_WRITTEN");
+        }
+        catch(Exception e){Debug.LogException(e); EditorApplication.Exit(1); return;}
+        finally
+        {
+            if(pixels!=null) UnityEngine.Object.DestroyImmediate(pixels);
+            if(target!=null) target.Release();
+        }
+        EditorApplication.Exit(0);
+    }
+
+    public static void RenderRemainingBattleFromCommandLine()
+    {
+        RenderTexture target=null;
+        Texture2D pixels=null;
+        try
+        {
+            var root=Directory.GetParent(Application.dataPath).FullName;
+            var output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","RegionalArenas"));
+            Directory.CreateDirectory(output);
+            target=new RenderTexture(1440,810,24,RenderTextureFormat.ARGB32);
+            pixels=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
+            for(int stage=3;stage<=4;stage++)
+                for(int wave=1;wave<=3;wave++)
+                    RenderRegion(stage,(stage==3?"tormentas":"espiral")+"-wave-"+wave,new[]{14,0,1},target,pixels,output,0,wave);
+            Debug.Log("NACAR_REMAINING_BATTLE_PREVIEWS_WRITTEN");
+        }
+        catch(Exception e){Debug.LogException(e); EditorApplication.Exit(1); return;}
+        finally
+        {
+            if(pixels!=null) UnityEngine.Object.DestroyImmediate(pixels);
+            if(target!=null) target.Release();
+        }
+        EditorApplication.Exit(0);
+    }
+
+    public static void RenderVigiliaOnlyFromCommandLine()
+    {
+        RenderTexture target=null;
+        Texture2D pixels=null;
+        GameObject root=null, cameraObject=null, lightObject=null;
+        try
+        {
+            var projectRoot=Directory.GetParent(Application.dataPath).FullName;
+            var outputDirectory=Path.GetFullPath(Path.Combine(projectRoot,"..","..","work","ArtProof","RegionalArenas"));
+            Directory.CreateDirectory(outputDirectory);
+            GameObject prefab=Resources.Load<GameObject>("Campaign/Arenas/VigiliaArena3D");
+            if(prefab==null) throw new InvalidOperationException("Prefab 3D dos Terraços da Vigília não foi carregado.");
+            root=UnityEngine.Object.Instantiate(prefab);
+            cameraObject=new GameObject("Vigilia isolated proof camera");
+            var camera=cameraObject.AddComponent<Camera>();
+            camera.clearFlags=CameraClearFlags.SolidColor;
+            camera.backgroundColor=new Color(.10f,.17f,.21f);
+            camera.fieldOfView=36f;
+            camera.nearClipPlane=.1f;
+            camera.farClipPlane=120f;
+            camera.aspect=16f/9f;
+            camera.transform.position=new Vector3(2.2f,7.1f,-12.6f);
+            camera.transform.LookAt(new Vector3(0f,1.35f,1.15f));
+            lightObject=new GameObject("Vigilia isolated proof sun");
+            var sun=lightObject.AddComponent<Light>();
+            sun.type=LightType.Directional;
+            sun.intensity=1.1f;
+            lightObject.transform.rotation=Quaternion.Euler(42f,-28f,0f);
+            target=new RenderTexture(1440,810,24,RenderTextureFormat.ARGB32);
+            pixels=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
+            camera.targetTexture=target;
+            camera.Render();
+            RenderTexture.active=target;
+            pixels.ReadPixels(new Rect(0,0,target.width,target.height),0,0);
+            pixels.Apply();
+            File.WriteAllBytes(Path.Combine(outputDirectory,"nacar-vigilia-arena-isolated-preview.png"),pixels.EncodeToPNG());
+            foreach(Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
+                Debug.Log("VIGILIA_RENDERER "+renderer.name+" bounds="+renderer.bounds+" materials="+renderer.sharedMaterials.Length);
+            Debug.Log("VIGILIA_ISOLATED_PREVIEW_WRITTEN");
+        }
+        catch(Exception exception)
+        {
+            Debug.LogException(exception);
+            EditorApplication.Exit(1);
+            return;
+        }
+        finally
+        {
+            if(pixels!=null) UnityEngine.Object.DestroyImmediate(pixels);
+            if(target!=null) target.Release();
+            if(root!=null) UnityEngine.Object.DestroyImmediate(root);
+            if(cameraObject!=null) UnityEngine.Object.DestroyImmediate(cameraObject);
+            if(lightObject!=null) UnityEngine.Object.DestroyImmediate(lightObject);
+        }
+        EditorApplication.Exit(0);
+    }
+
     private static void Render(bool exitAfterRender)
     {
         RenderTexture target=null;

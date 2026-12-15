@@ -1639,6 +1639,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void SetWorldMode(bool battle,bool harborVisible=true)
     {
+        CampaignRegionRecord activeRegion=CurrentBattleRegion();
+        bool regionalBattleSky=battle && page!=Page.Summon && activeRegion!=null &&
+            !string.IsNullOrWhiteSpace(activeRegion.arenaPrefabResource);
+        Material regionalSky=regionalBattleSky?Resources.Load<Material>("Environments/Vigilia/VigiliaSky"):null;
+        RenderSettings.skybox=regionalSky;
+        if(gameCamera!=null) gameCamera.clearFlags=regionalSky!=null?CameraClearFlags.Skybox:CameraClearFlags.SolidColor;
         if (hubWorld != null) hubWorld.SetActive(!battle && harborVisible);
         if (arenaWorld != null) arenaWorld.SetActive(battle);
         if (summonAltarRoot != null) summonAltarRoot.SetActive(page==Page.Summon);
@@ -4259,11 +4265,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             StopCoroutine(cameraShakeRoutine);
             cameraShakeRoutine=null;
         }
-        float travel=WaveAdvanceDistance();
+        CampaignRegionRecord region=CurrentBattleRegion();
+        float travel=region!=null && region.arenaAdvancesBetweenWaves?WaveAdvanceDistance():0f;
         Vector3 cameraStart=gameCamera==null?Vector3.zero:gameCamera.transform.position;
         var actorStarts=actors.Where(actor=>actor.root!=null)
             .Select(actor=>new KeyValuePair<Transform,Vector3>(actor.root,actor.root.localPosition)).ToList();
-        notice="A tripulação avança pela corrente para a próxima área.";
+        notice=travel>0f?"A tripulação avança pela corrente para a próxima área.":"A próxima onda se aproxima.";
         enemyPhase=true;
         RenderPage();
         const float travelDuration=1.25f;

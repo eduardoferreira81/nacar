@@ -74,7 +74,7 @@ try {
     }
 }
 if ($unity.ExitCode -ne 0) { throw "Unity encerrou com código $($unity.ExitCode). Consulte $unityLog" }
-if (-not (Select-String -Path $unityLog -Pattern "Nácar build Android: Succeeded" -Quiet)) {
+if (-not (Select-String -Path $unityLog -Pattern "build Android: Succeeded" -Encoding UTF8 -Quiet)) {
     throw "Unity não exportou o projeto Android. Consulte $unityLog"
 }
 

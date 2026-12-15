@@ -22,6 +22,7 @@ public static class NacarVigiliaArenaAssetSetup
 
     private static readonly Style[] Styles=
     {
+        new Style{key="Courtyard",sourceName="courtyard pearlstone",color=Color.white,metallic=.12f,smoothness=.48f},
         new Style{key="PearlStone",sourceName="limestone pearl",color=new Color(.73f,.69f,.60f),metallic=.04f,smoothness=.34f},
         new Style{key="GlazedNacre",sourceName="glazed nacre",color=new Color(.46f,.70f,.67f),metallic=.22f,smoothness=.66f},
         new Style{key="AgedBrass",sourceName="weathered meridian brass",color=new Color(.63f,.41f,.20f),metallic=.72f,smoothness=.72f},
@@ -42,6 +43,7 @@ public static class NacarVigiliaArenaAssetSetup
             ConfigureModelImport();
             EnsureMaterialFolder();
             Material[] materials=Styles.Select(EnsureMaterial).ToArray();
+            ConfigureSurfaceAndSky(materials);
             GameObject source=AssetDatabase.LoadAssetAtPath<GameObject>(FbxPath);
             if(source==null) throw new InvalidOperationException("FBX da arena não importou um prefab de modelo.");
 
@@ -50,7 +52,10 @@ public static class NacarVigiliaArenaAssetSetup
             model.name="Geometria 3D • arena e horizonte suspenso";
             model.transform.SetParent(root.transform,false);
             model.transform.localPosition=Vector3.zero;
-            model.transform.localRotation=Quaternion.identity;
+            // Blender's authored horizon points along +Y. FBX's Unity axis
+            // conversion maps it to -Z, so turn the prefab toward the battle
+            // camera, which looks from -Z into +Z.
+            model.transform.localRotation=Quaternion.Euler(0f,180f,0f);
             model.transform.localScale=Vector3.one*.5f;
 
             int rendererCount=0;
@@ -76,8 +81,8 @@ public static class NacarVigiliaArenaAssetSetup
                 materialSlots+=remapped.Length;
                 if(!hasBounds){bounds=renderer.bounds;hasBounds=true;}else bounds.Encapsulate(renderer.bounds);
             }
-            if(rendererCount<6) throw new InvalidOperationException("A arena precisa manter seus grupos de malha por material; renderers encontrados: "+rendererCount+".");
-            if(!hasBounds || bounds.size.x<30f || bounds.size.z<42f || bounds.size.y<15f)
+            if(rendererCount<7) throw new InvalidOperationException("A arena precisa manter seus grupos de malha por material; renderers encontrados: "+rendererCount+".");
+            if(!hasBounds || bounds.size.x<30f || bounds.size.z<32f || bounds.size.y<12f)
                 throw new InvalidOperationException("Dimensões do ambiente 3D inesperadas: "+(hasBounds?bounds.size.ToString():"sem renderers")+".");
 
             EnsurePrefabFolder();
@@ -157,6 +162,47 @@ public static class NacarVigiliaArenaAssetSetup
         else material.DisableKeyword("_EMISSION");
         EditorUtility.SetDirty(material);
         return material;
+    }
+
+    private static void ConfigureSurfaceAndSky(Material[] materials)
+    {
+        const string folder="Assets/Resources/Environments/Vigilia/";
+        Texture2D color=AssetDatabase.LoadAssetAtPath<Texture2D>(folder+"vigilia-pearlstone-color.png");
+        Texture2D normal=AssetDatabase.LoadAssetAtPath<Texture2D>(folder+"vigilia-pearlstone-normal.png");
+        Texture2D sky=AssetDatabase.LoadAssetAtPath<Texture2D>(folder+"vigilia-sky-panorama.png");
+        if(color==null || normal==null || sky==null) throw new InvalidOperationException("Texturas dos Terraços da Vigília ausentes.");
+        var importer=AssetImporter.GetAtPath(folder+"vigilia-pearlstone-normal.png") as TextureImporter;
+        if(importer!=null && importer.textureType!=TextureImporterType.NormalMap)
+        {
+            importer.textureType=TextureImporterType.NormalMap;
+            importer.SaveAndReimport();
+            normal=AssetDatabase.LoadAssetAtPath<Texture2D>(folder+"vigilia-pearlstone-normal.png");
+        }
+        Material stone=materials.First(material=>material.name=="Vigilia • Courtyard");
+        Material architecture=materials.First(material=>material.name=="Vigilia • PearlStone");
+        architecture.SetTexture("_MainTex",null);
+        architecture.SetTexture("_BumpMap",null);
+        architecture.DisableKeyword("_NORMALMAP");
+        EditorUtility.SetDirty(architecture);
+        stone.color=Color.white;
+        stone.SetTexture("_MainTex",color);
+        stone.SetTexture("_BumpMap",normal);
+        stone.SetFloat("_BumpScale",.55f);
+        stone.EnableKeyword("_NORMALMAP");
+        EditorUtility.SetDirty(stone);
+        string path=folder+"VigiliaSky.mat";
+        Material skyMaterial=AssetDatabase.LoadAssetAtPath<Material>(path);
+        if(skyMaterial==null)
+        {
+            Shader shader=Shader.Find("Skybox/Panoramic");
+            if(shader==null) throw new InvalidOperationException("Shader de céu panorâmico ausente.");
+            skyMaterial=new Material(shader);
+            AssetDatabase.CreateAsset(skyMaterial,path);
+        }
+        skyMaterial.SetTexture("_MainTex",sky);
+        skyMaterial.SetFloat("_Rotation",110f);
+        skyMaterial.SetFloat("_Exposure",1f);
+        EditorUtility.SetDirty(skyMaterial);
     }
 
     private static Style FindStyle(string objectName,string sourceName)

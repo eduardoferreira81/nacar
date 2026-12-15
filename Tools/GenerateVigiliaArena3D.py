@@ -37,6 +37,7 @@ def material(name, color, roughness=0.6, metallic=0.0, emission=0.0):
 
 
 MATS = {
+    "Courtyard": material("Vigilia • courtyard pearlstone", (.78,.72,.68), .48, .12),
     "PearlStone": material("Vigilia • limestone pearl", (0.69, 0.65, 0.56), .42),
     "GlazedNacre": material("Vigilia • glazed nacre", (.42, .69, .67), .25, .18),
     "AgedBrass": material("Vigilia • weathered meridian brass", (.59, .37, .17), .3, .68),
@@ -245,8 +246,12 @@ def banner(x,y,z,width,height,lean=0):
         for i in range(nx+1):
             u=i/nx
             px=x+(u-.5)*width + lean*v*v
-            py=y + .22*math.sin(u*math.pi*2+v*1.5)*v
+            # Give the cloth real depth and a softer, wind-pulled silhouette;
+            # a perfectly flat sail reads like a UI panel from the battle camera.
+            py=y + .72*math.sin(u*math.pi*2+v*1.5)*v
             pz=z-v*height
+            if j==nz:
+                pz-=.34*abs(math.sin(u*math.pi*2))
             verts.append((px,py,pz))
     for j in range(nz):
         for i in range(nx):
@@ -264,7 +269,7 @@ def build_arena():
     ellipse_disk("Terrace • suspended basalt body",17.9,26.2,.0,1.2,"Basalt",144)
     ellipse_disk("Terrace • nacre belt",17.4,25.7,-.02,.24,"AgedBrass",144)
     ellipse_disk("Terrace • pale carved fascia",17.18,25.45,.02,.40,"PearlStone",144)
-    ground_surface("Continuous pearlstone courtyard",16.75,24.95,.035,"PearlStone",144,18)
+    ground_surface("Continuous pearlstone courtyard",16.75,24.95,.035,"Courtyard",144,18)
 
     # Central compass ring and delicate inlaid routes keep the arena ceremonial
     # without dividing it into a board or a square combat grid.
@@ -299,7 +304,7 @@ def build_arena():
 
     # Curved arcades and beacon towers form strong 3D silhouettes along the
     # sides and at the far end; none is a camera-facing backdrop card.
-    for x,y,w,h in ((0,20.2,5.2,6.0),(-10.4,10.5,3.0,4.2),(10.4,10.5,3.0,4.2)):
+    for x,y,w,h in ((0,24.0,7.5,7.5),(-10.4,18.0,3.2,4.6),(10.4,18.0,3.2,4.6)):
         arch("Vigilia • sculpted nacre arcade",x,y,.12,w,h,.36,"PearlStone",52)
         arch("Vigilia • brass meridian ribs",x,y-.16,.14,w*.84,h*.84,.10,"AgedBrass",48)
         for side in (-1,1):
@@ -308,12 +313,12 @@ def build_arena():
             cylinder("Arcade • brass foot ring",(px,y,1.10),.73,.14,"AgedBrass",18)
             uv_sphere("Arcade • sea-glass keystone",(x+side*w*.70,y-.40,h*.78),(.28,.18,.38),"SeaGlass",12,8)
 
-    for x in (-13.5,13.5):
-        make_lantern(x,3.0,.94)
+    for x in (-12.0,12.0):
+        make_lantern(x,1.0,.90)
         # Tall mast and billowing sail add scale and an original silhouette.
-        cylinder("Sail mast • brass spar",(x*.77,5.8,4.25),.13,8.4,"AgedBrass",16)
-        cylinder("Sail mast • crossbeam",(x*.77,5.8,7.95),.10,6.4,"AgedBrass",16)
-        banner(x*.77,5.72,7.72,5.8,5.5,lean=.75*math.copysign(1,x))
+        cylinder("Sail mast • brass spar",(x*.77,3.5,3.35),.13,6.7,"AgedBrass",16)
+        cylinder("Sail mast • crossbeam",(x*.77,3.5,6.20),.10,4.8,"AgedBrass",16)
+        banner(x*.77,3.42,6.05,4.2,4.1,lean=.68*math.copysign(1,x))
         for y in (-13.0,-5.0,5.0,13.0):
             px=x*.92
             cylinder("Terrace border • weathered column",(px,y,1.45),.38,2.9,"PearlStone",16,.30)
@@ -323,15 +328,13 @@ def build_arena():
 
     # The open horizon is populated with actual geometry: suspended islands,
     # salt waterfalls and cloudstone masses, never a 2D panorama plane.
-    floating_island(0,34,13.5,6.3,7.2,7.0)
-    floating_island(-17,31,11.0,4.1,5.0,5.8)
-    floating_island(18,38,15.5,4.5,5.7,6.2)
-    floating_island(-9,49,18.0,3.2,4.2,4.8)
-    floating_island(11,53,20.5,3.5,4.3,5.4)
-    for cx,cy,cz,sx,sy,sz in (
-        (-22,35,7,8,5,2.3),(19,31,8,9,5,2.5),(-5,42,5.5,12,5,2.6),
-        (24,47,9,10,6,3.0),(-25,50,11,9,5,2.5),(7,60,8,12,5,2.8)):
-        uv_sphere("Cloud bank • sculpted cloudstone",(cx,cy,cz),(sx,sy,sz),"Cloudstone",20,12)
+    floating_island(-14,49,8.0,4.1,4.8,5.8)
+    floating_island(-31,42,6.5,3.2,4.0,4.5)
+    floating_island(19,52,8.0,3.8,4.8,5.2)
+    floating_island(-4,65,10.0,2.8,3.5,4.2)
+    floating_island(33,64,11.0,3.0,3.7,4.6)
+    # The cloud sea is supplied by the regional skybox; the floating islands
+    # remain physical geometry with parallax as the party advances.
 
     # Small saltvine growths root into the side parapets, providing organic
     # color accents without obscuring the central combat lane.
@@ -375,6 +378,7 @@ scene.world.color=(.15,.23,.27)
 scene.render.image_settings.file_format="PNG"
 
 # Save a fully editable native source, then export only the environment meshes.
+bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=BLEND_PATH)
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.export_scene.fbx(filepath=FBX_PATH, use_selection=True, object_types={"MESH"},
