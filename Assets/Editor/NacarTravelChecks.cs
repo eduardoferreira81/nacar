@@ -12,6 +12,20 @@ public static class NacarTravelChecks
         try
         {
             Vector3 start=new Vector3(2,7,-12), cameraRight=Vector3.right;
+            for(int i=1;i<3;i++)
+                if(NacarFormation.Crew(i).z<=NacarFormation.Crew(i-1).z ||
+                   Vector3.Distance(NacarFormation.Crew(i),NacarFormation.Crew(i-1))<2f)
+                    throw new Exception("A formação precisa de profundidade e espaço entre navegantes.");
+            if(NacarFormation.Enemy(0).z<=NacarFormation.Crew(2).z ||
+               Vector3.Distance(NacarFormation.Enemy(0),NacarFormation.Enemy(1))<2f)
+                throw new Exception("A linha inimiga precisa manter distância da tripulação.");
+            var facing=typeof(NacarGameBootstrap).GetMethod("BattleFacing",BindingFlags.NonPublic|BindingFlags.Static);
+            foreach(Vector3 direction in new[]{Vector3.forward,Vector3.back,Vector3.right})
+            {
+                var rotation=(Quaternion)facing.Invoke(null,new object[]{direction});
+                if(Vector3.Dot(rotation*Vector3.back,direction)<.999f)
+                    throw new Exception("A orientação de combate não aponta para o alvo.");
+            }
             if(Vector3.Distance(NacarTravelCamera.Position(start,cameraRight,8,0),start)>.001f ||
                Vector3.Distance(NacarTravelCamera.Position(start,cameraRight,8,1),start+Vector3.forward*8)>.001f ||
                NacarTravelCamera.Position(start,cameraRight,8,.5f).y<=start.y ||

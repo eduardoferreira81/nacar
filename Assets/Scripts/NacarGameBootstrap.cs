@@ -1071,7 +1071,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             else
             {
                 float turn=TravelBlend(actor.travelStride);
-                actor.root.rotation=actor.baseRotation*Quaternion.Euler(0f,180f*turn,0f);
+                Quaternion walkFacing=Quaternion.Euler(0f,180f,0f);
+                actor.root.rotation=Quaternion.Slerp(actor.baseRotation,walkFacing,turn);
             }
             if(actor.focusAura!=null)
                 actor.focusAura.localRotation=Quaternion.Euler(0f,0f,time*.28f+actor.phase*.25f);
@@ -4803,12 +4804,23 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         for(int i=0;i<crew.Count && i<3;i++)
         {
             int id=crew[i];
-            Vector3 pos=new Vector3(-3.9f+i*2.35f+CampaignLateralOffset(),0f,-1.4f+(i%2)*.25f+CampaignPathOffset());
-            actors.Add(BuildHeroModel(id,pos,false));
+            Vector3 pos=NacarFormation.Crew(i)+new Vector3(CampaignLateralOffset(),0f,CampaignPathOffset());
+            VisualActor actor=BuildHeroModel(id,pos,false);
+            if(!actor.billboard)
+            {
+                // Authored models face local -Z. Turn toward the opposing line,
+                // retaining a slight camera-facing angle for silhouette readability.
+                Vector3 target=new Vector3(CampaignLateralOffset(),0f,3.1f+CampaignPathOffset());
+                Quaternion facing=BattleFacing(target-pos);
+                Quaternion towardCamera=BattleFacing(gameCamera==null?Vector3.back:gameCamera.transform.position-pos);
+                actor.baseRotation=Quaternion.Slerp(facing,towardCamera,.22f);
+                actor.root.rotation=actor.baseRotation;
+            }
+            actors.Add(actor);
         }
         for(int i=0;i<2;i++)
         {
-            Vector3 pos=new Vector3(-1.55f+i*3.1f+CampaignLateralOffset(),0f,3.1f+CampaignPathOffset());
+            Vector3 pos=NacarFormation.Enemy(i)+new Vector3(CampaignLateralOffset(),0f,CampaignPathOffset());
             CampaignRegionRecord region=CurrentBattleRegion();
             if(region!=null && (region.key=="tormentas" || region.key=="espiral") && EnemyArchetype(i,campaignWave)!=0)
             {
@@ -4816,10 +4828,24 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 pos.x=i==0?-2.65f:2.65f;
                 pos.z-=.45f;
             }
-            actors.Add(BuildEnemyModel(i,pos));
+            VisualActor actor=BuildEnemyModel(i,pos);
+            if(!actor.billboard)
+            {
+                Vector3 target=new Vector3(-1.5f+CampaignLateralOffset(),0f,-1.4f+CampaignPathOffset());
+                actor.baseRotation=BattleFacing(target-pos);
+                actor.root.rotation=actor.baseRotation;
+            }
+            actors.Add(actor);
         }
         foreach(var actor in actors) if(actor.root!=null) actor.root.gameObject.SetActive(true);
         foreach(int id in crew) if(wardPoints.ContainsKey(id) && wardPoints[id]>0 && heroHp.ContainsKey(id) && heroHp[id]>0) SyncWardVisual(id);
+    }
+
+    private static Quaternion BattleFacing(Vector3 direction)
+    {
+        direction.y=0f;
+        if(direction.sqrMagnitude<.0001f) return Quaternion.identity;
+        return Quaternion.LookRotation(-direction.normalized,Vector3.up);
     }
 
     private VisualActor BuildHeroModel(int id,Vector3 position,bool preview,Transform parent=null,float displayScale=1f)
