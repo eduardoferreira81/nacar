@@ -325,7 +325,10 @@
       "portraitResource": "Portraits/iara-glasswatch-v01",
       "battleArtResource": "Characters/Battle/iara-fullbody-v01",
       "skillProfile": "mark-strike",
-      "barrierBonus": 0
+      "barrierBonus": 0,
+      "riggedModelResource": "Characters/Models/IaraRigged",
+      "skillAnimationTrigger": "Cast",
+      "riggedModelScale": 1.5
     },
     {
       "id": 12,

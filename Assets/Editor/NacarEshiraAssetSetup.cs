@@ -13,6 +13,18 @@ public static class NacarEshiraAssetSetup
         NacarProjectSetup.BuildWindowsDevelopmentWindow();
     }
 
+    public static void PrepareIaraFromCommandLine()
+    {
+        try
+        {
+            PrepareCharacterFromCommandLine("Iara","iara","Cast");
+            NacarGameBootstrap.ValidateRosterForProduction();
+            Debug.Log("IARA_PIPELINE_COMPLETE");
+            EditorApplication.Exit(0);
+        }
+        catch(System.Exception e){Debug.LogException(e); EditorApplication.Exit(1);}
+    }
+
     public static void PrepareRuunFromCommandLine()
     {
         try

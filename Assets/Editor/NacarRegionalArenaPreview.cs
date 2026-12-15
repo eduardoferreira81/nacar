@@ -35,6 +35,11 @@ public static class NacarRegionalArenaPreview
         RenderCharacterProof(9,"amaru-3d");
     }
 
+    public static void RenderIaraFromCommandLine()
+    {
+        RenderCharacterProof(11,"iara-3d");
+    }
+
     public static void RenderRuunFromCommandLine()
     {
         RenderCharacterProof(10,"ruun-3d");
