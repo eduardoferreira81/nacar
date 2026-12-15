@@ -285,6 +285,8 @@ O catálogo também aceita `encounterLateralOffsets` com três posições no eix
 
 Os Terraços da Vigília agora usam uma passagem alongada de pedra, com bordas de basalto, pórticos e balizas laterais. A geometria do horizonte pertence ao próprio prefab. O cenário continua em acabamento artístico e precisa de materiais e detalhes mais refinados para atingir a referência visual desejada.
 
+Os pórticos dos Terraços possuem blocos de pedra separados, bases moldadas e detalhes de esmalte e pérola. A fonte editável e o gerador Blender incluem essa construção.
+
 Para distribuir peças ao longo de um percurso, cada entrada de `sceneryModules` aceita `repeatCount` e `repeatOffset`. A primeira posição continua definida por `position` e as demais são obtidas somando o deslocamento a cada cópia. O deslocamento usa coordenadas locais da arena. O limite atual é de 32 cópias por entrada. Agulhas usa essa opção para distribuir cristais pelo percurso. Os modelos 3D e a geometria do piso permanecem independentes dessas peças.
 
 As recompensas de campanha concedem pérolas apenas pelas estrelas novas de cada fase. A vitória avança o desbloqueio, concede 55 XP por navegante até o limite do Rumo e pode conceder uma relíquia a cada três fases. `NacarCampaignRewardChecks.RunFromCommandLine` verifica progressão, repetição e limites de XP.

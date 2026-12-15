@@ -188,6 +188,31 @@ def curve_line(name, points, mat, bevel=.035, cyclic=False):
     for point,co in zip(spline.points,points): point.co=(co[0],co[1],co[2],1)
     spline.use_cyclic_u=cyclic
     obj=bpy.data.objects.new(name,curve); bpy.context.collection.objects.link(obj); obj.data.materials.append(MATS[mat])
+
+
+def carved_arcade(x, y, width, height):
+    # Individual voussoirs give the arch a stone face and a deep soffit.
+    for i in range(19):
+        a0=math.pi*(i+.025)/19
+        a1=math.pi*(i+.975)/19
+        verts=[]
+        for depth in (-.40,.40):
+            for radius in (0,1):
+                for a in (a0,a1):
+                    verts.append((x+math.cos(a)*(width+radius*.48),y+depth,
+                                  .12+math.sin(a)*(height+radius*.48)))
+        faces=[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)]
+        mesh=bpy.data.meshes.new("Carved arcade block")
+        mesh.from_pydata(verts,[],faces); mesh.materials.append(MATS["PearlStone"]); mesh.update()
+        obj=bpy.data.objects.new("Arcade • cut pearlstone voussoir",mesh)
+        bpy.context.collection.objects.link(obj)
+    for side in (-1,1):
+        px=x+side*(width+.22)
+        cube("Arcade • foundation",(px,y,.19),(1.45,1.30,.32),"PearlStone",.08)
+        cube("Arcade • foot moulding",(px,y,.40),(1.22,1.12,.13),"AgedBrass",.04)
+        # Recessed glazed plaques face the encounter lane.
+        cube("Arcade • inset enamel",(px,y-.46,.83),(.34,.12,.48),"GlazedNacre",.04)
+    uv_sphere("Arcade • crown pearl",(x,y-.48,height+.42),(.24,.15,.30),"SeaGlass",16,10)
     return obj
 
 
@@ -357,7 +382,7 @@ def build_arena():
     # Curved arcades and beacon towers form strong 3D silhouettes along the
     # sides and at the far end; none is a camera-facing backdrop card.
     for x,y,w,h in ((0,42.0,7.5,7.5),(-10.4,18.0,3.2,4.6),(10.4,27.0,3.2,4.6)):
-        arch("Vigilia • sculpted nacre arcade",x,y,.12,w,h,.36,"PearlStone",52)
+        carved_arcade(x,y,w,h)
         arch("Vigilia • brass meridian ribs",x,y-.16,.14,w*.84,h*.84,.10,"AgedBrass",48)
         for side in (-1,1):
             px=x+side*w
