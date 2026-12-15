@@ -1,0 +1,48 @@
+using System;
+using UnityEditor;
+using UnityEngine;
+
+public static class NacarCampaignRewardChecks
+{
+    private static void Check(bool condition,string message)
+    {
+        if(!condition) throw new InvalidOperationException(message);
+    }
+
+    public static void RunFromCommandLine()
+    {
+        try
+        {
+            Check(NacarCampaignRewards.Stars(3,3)==3 && NacarCampaignRewards.Stars(2,3)==2 &&
+                NacarCampaignRewards.Stars(1,3)==1 && NacarCampaignRewards.Stars(0,0)==0,"Estrelas");
+            int best=0,pearls=0;
+            foreach(int stars in new[]{1,1,2,1,3,3})
+            {
+                pearls+=NacarCampaignRewards.NewStarPearls(stars,best);
+                best=Math.Max(best,stars);
+            }
+            Check(pearls==9 && NacarCampaignRewards.NewStarPearls(3,0)==9,"Pérolas de repetição");
+            int unlocked=1,claimed=0,relies=0;
+            for(int stage=1;stage<=28;stage++)
+            {
+                unlocked=NacarCampaignRewards.UnlockNext(unlocked,stage,28);
+                Check(unlocked==Math.Min(28,stage+1),"Desbloqueio "+stage);
+                if(NacarCampaignRewards.RelicMilestone(stage,claimed)) { claimed=stage; relies++; }
+                Check(!NacarCampaignRewards.RelicMilestone(stage,claimed),"Relíquia duplicada");
+            }
+            Check(relies==9 && NacarCampaignRewards.UnlockNext(12,2,28)==12,"Repetição de fase");
+            int level=1,xp=0;
+            NacarCampaignRewards.AddExperience(ref level,ref xp,10,55);
+            NacarCampaignRewards.AddExperience(ref level,ref xp,10,55);
+            Check(level==2 && xp==10,"XP acumulada");
+            level=9; xp=90;
+            NacarCampaignRewards.AddExperience(ref level,ref xp,10,55);
+            Check(level==10 && xp==0,"Limite de nível");
+            NacarCampaignRewards.AddExperience(ref level,ref xp,10,55);
+            Check(level==10 && xp==0,"XP no limite");
+            Debug.Log("NACAR_CAMPAIGN_REWARD_CHECKS_PASSED");
+            EditorApplication.Exit(0);
+        }
+        catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+    }
+}

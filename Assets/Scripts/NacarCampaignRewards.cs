@@ -1,0 +1,38 @@
+using System;
+
+public static class NacarCampaignRewards
+{
+    public const int Experience=55;
+    public const int ExperiencePerLevel=100;
+    public const int PearlsPerStar=3;
+
+    public static int Stars(int survivors,int crewCount)
+    {
+        if(crewCount<=0) return 0;
+        survivors=Math.Max(0,Math.Min(crewCount,survivors));
+        return survivors==crewCount?3:survivors*3>=crewCount*2?2:1;
+    }
+
+    public static int NewStarPearls(int stars,int best)
+    {
+        return Math.Max(0,Math.Min(3,stars)-Math.Max(0,Math.Min(3,best)))*PearlsPerStar;
+    }
+
+    public static int UnlockNext(int highest,int stage,int total)
+    {
+        return Math.Min(total,Math.Max(highest,Math.Min(total,stage+1)));
+    }
+
+    public static bool RelicMilestone(int stage,int claimed)
+    {
+        return stage>0 && stage>claimed && stage%3==0;
+    }
+
+    public static void AddExperience(ref int level,ref int xp,int cap,int amount)
+    {
+        if(level>=cap) { xp=0; return; }
+        xp+=amount;
+        while(xp>=ExperiencePerLevel && level<cap) { xp-=ExperiencePerLevel; level++; }
+        if(level>=cap) xp=0;
+    }
+}

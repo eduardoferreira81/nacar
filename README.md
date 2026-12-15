@@ -287,6 +287,8 @@ Os Terraços da Vigília agora usam uma passagem alongada de pedra, com bordas d
 
 Para distribuir peças ao longo de um percurso, cada entrada de `sceneryModules` aceita `repeatCount` e `repeatOffset`. A primeira posição continua definida por `position` e as demais são obtidas somando o deslocamento a cada cópia. O deslocamento usa coordenadas locais da arena. O limite atual é de 32 cópias por entrada. Agulhas usa essa opção para distribuir cristais pelo percurso. Os modelos 3D e a geometria do piso permanecem independentes dessas peças.
 
+As recompensas de campanha concedem pérolas apenas pelas estrelas novas de cada fase. A vitória avança o desbloqueio, concede 55 XP por navegante até o limite do Rumo e pode conceder uma relíquia a cada três fases. `NacarCampaignRewardChecks.RunFromCommandLine` verifica progressão, repetição e limites de XP.
+
 ## Códice e Kallun
 
 O Códice exibe o elenco em uma grade rolável, com filtros por função e estado de recrutamento. Cada ficha mostra título, afinidade, facção, biografia e técnica, com acesso à tripulação ou convocação. Os filtros reiniciam a rolagem.

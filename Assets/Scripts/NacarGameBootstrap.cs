@@ -6558,16 +6558,18 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void WinBattle()
     {
+        // A completed encounter may only grant its rewards once.
+        if(!battleStarted || victoryPending) return;
         RefreshMusicForPage();
         PlayMusicCue("music-victory-sail-v01");
-        if(!huntActive) highestUnlockedStage=Mathf.Max(highestUnlockedStage,Mathf.Min(CampaignStageCount,stage+1));
+        if(!huntActive) highestUnlockedStage=NacarCampaignRewards.UnlockNext(highestUnlockedStage,stage,CampaignStageCount);
         victoryStage=CombatStage;
         victoryRounds=round;
         int survivors=crew.Count(id=>heroHp.ContainsKey(id) && heroHp[id]>0);
-        victoryStars=survivors>=crew.Count?3:survivors*3>=crew.Count*2?2:1;
+        victoryStars=NacarCampaignRewards.Stars(survivors,crew.Count);
         string starKey="nacar_stage_stars_"+victoryStage.ToString("D4");
         int previousBestStars=PlayerPrefs.GetInt(starKey,0);
-        victoryStarPearls=huntActive?0:Mathf.Max(0,victoryStars-previousBestStars)*3;
+        victoryStarPearls=huntActive?0:NacarCampaignRewards.NewStarPearls(victoryStars,previousBestStars);
         if(!huntActive && victoryStars>previousBestStars) PlayerPrefs.SetInt(starKey,victoryStars);
         pearls+=victoryStarPearls;
         victoryPending=true;
@@ -6576,15 +6578,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         shells+=(huntActive?NacarExpeditionRules.Shells(huntTier):90)+(victoryDailyContractReward?60:0);
         foreach(int id in crew)
         {
-            xp[id]+=55;
-            while(xp[id]>=100 && levels[id]<LevelCap(id)){xp[id]-=100;levels[id]++;}
-            if(levels[id]>=LevelCap(id)) xp[id]=0;
+            int level=levels[id],experience=xp[id];
+            NacarCampaignRewards.AddExperience(ref level,ref experience,LevelCap(id),NacarCampaignRewards.Experience);
+            levels[id]=level; xp[id]=experience;
             heroHp[id]=HeroMaxHp(id);
         }
         echoCores+=huntActive?NacarExpeditionRules.Cores(huntTier):1; tideMist+=1; skillSeals+=1+(victoryDailyContractReward?1:0);
         if(huntActive)
             PlayerPrefs.SetInt("nacar_hunt_best_"+huntRegion,Mathf.Max(HuntBest(huntRegion),huntTier));
-        if(!huntActive && victoryStage>relicMilestoneStage && victoryStage%3==0)
+        if(!huntActive && NacarCampaignRewards.RelicMilestone(victoryStage,relicMilestoneStage))
         {
             Relic routeRelic=CreateRandomRelic();
             relics.Add(routeRelic);
@@ -6630,7 +6632,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         string milestoneLabel=victoryRelicId>=0?relics[victoryRelicId].name+"\n"+relics[victoryRelicId].rarity.ToUpper()+"  ·  "+relics[victoryRelicId].slot.ToUpper():"FASES ATÉ A PRÓXIMA RELÍQUIA";
         int baseShellReward=huntActive?NacarExpeditionRules.Shells(huntTier):90;
         int coreReward=huntActive?NacarExpeditionRules.Cores(huntTier):1;
-        string[] values={"+"+(baseShellReward+(victoryDailyContractReward?60:0)),"+55","+"+coreReward+" / +1 / +"+(victoryDailyContractReward?2:1),victoryStarPearls>0?"+"+victoryStarPearls:"—",huntActive?"GRAU "+huntTier:milestoneValue};
+        string[] values={"+"+(baseShellReward+(victoryDailyContractReward?60:0)),"+"+NacarCampaignRewards.Experience,"+"+coreReward+" / +1 / +"+(victoryDailyContractReward?2:1),victoryStarPearls>0?"+"+victoryStarPearls:"—",huntActive?"GRAU "+huntTier:milestoneValue};
         string[] labels={victoryDailyContractReward?"CONCHAS · +60 CONTRATO":"CONCHAS","XP POR NAVEGANTE","NÚCLEOS · BRUMA · SELOS",victoryStarPearls>0?"PÉROLAS · ESTRELAS NOVAS":"SEM ESTRELA NOVA",huntActive?"CAÇADA CONCLUÍDA":milestoneLabel};
         Color[] accents={gold,new Color(.57f,.83f,.76f),new Color(.72f,.62f,.89f),victoryStarPearls>0?gold:muted,victoryRelicId>=0?RarityColor(relics[victoryRelicId].rarity):new Color(.49f,.78f,.87f)};
         for(int i=0;i<5;i++)
