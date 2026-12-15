@@ -197,6 +197,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public Transform impactSpine,impactChest,impactHead;
         public bool impactBonesChecked,impactModified,heavyImpact;
         public float impactWeight;
+        public Vector3 impactDirection;
         public Quaternion[] savedImpactRotations;
         public float fallStarted=-1f;
         public Vector3 fallDirection;
@@ -1466,8 +1467,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             saved[1]=actor.impactChest.localRotation;
             if(actor.impactHead!=null) saved[2]=actor.impactHead.localRotation;
             actor.impactModified=true;
-            float angle=NacarImpactPose.Degrees(actor.impactWeight,actor.heavyImpact)*(actor.enemy?1f:-1f);
-            Vector3 axis=Vector3.right;
+            float angle=NacarImpactPose.RecoilDegrees(actor.impactWeight,actor.heavyImpact);
+            Vector3 axis=NacarImpactPose.RecoilAxis(actor.impactDirection);
             actor.impactSpine.rotation=Quaternion.AngleAxis(angle*.40f,axis)*actor.impactSpine.rotation;
             actor.impactChest.rotation=Quaternion.AngleAxis(angle*.60f,axis)*actor.impactChest.rotation;
             if(actor.impactHead!=null)
@@ -8053,7 +8054,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         actor.heavyImpact=heavy;
         actor.impactWeight=0f;
         Vector3 start=actor.motionOffset;
-        Vector3 recoil=-ActorStrikeDirection(actor,attacker)*(heavy?.25f:.14f);
+        actor.impactDirection=ActorStrikeDirection(actor,attacker);
+        Vector3 recoil=-actor.impactDirection*(heavy?.25f:.14f);
         float elapsed=0f;
         const float duration=.24f;
         while(elapsed<duration && actor.root!=null && sequence==actor.motionSequence)

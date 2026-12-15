@@ -15,4 +15,15 @@ public static class NacarImpactPose
     {
         return weight*(heavy?23f:13f);
     }
+
+    // Rotate the torso away from the source in the horizontal plane.
+    public static Vector3 RecoilAxis(Vector3 towardAttacker)
+    {
+        return NacarAttackPose.Axis(towardAttacker);
+    }
+
+    public static float RecoilDegrees(float weight,bool heavy)
+    {
+        return -Degrees(weight,heavy);
+    }
 }

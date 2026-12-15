@@ -1,5 +1,7 @@
 # Nácar: Ecos da Corrente
 
+As reações de impacto inclinam o tronco para longe do atacante no plano horizontal. A direção acompanha a posição relativa dos combatentes. `NacarImpactChecks.RunFromCommandLine` verifica o recuo em várias direções e a restauração dos ossos.
+
 ## Movimento da câmera
 
 Em Preferências, Movimento de câmera reduzido desativa tremores de impacto e closes de chefes. A câmera ainda acompanha o percurso, com orientação fixa e sem a elevação adicional. A preferência é local. O impacto normal usa um deslocamento temporário sobre a câmera de combate. `NacarCameraImpactChecks.RunFromCommandLine` verifica os limites do efeito e os extremos do percurso.

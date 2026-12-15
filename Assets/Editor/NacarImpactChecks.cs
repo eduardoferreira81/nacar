@@ -84,6 +84,13 @@ public static class NacarImpactChecks
                NacarImpactPose.Weight(.22f)<.99f || NacarImpactPose.Weight(.72f)>=0 ||
                NacarImpactPose.Degrees(1,true)<=NacarImpactPose.Degrees(1,false))
                 throw new Exception("Curva de impacto inválida.");
+            foreach(Vector3 source in new[]{Vector3.forward,Vector3.back,Vector3.right,Vector3.left,new Vector3(1,0,1).normalized})
+            {
+                var axis=NacarImpactPose.RecoilAxis(source);
+                var tilted=Quaternion.AngleAxis(NacarImpactPose.RecoilDegrees(1,true),axis)*Vector3.up;
+                if(Vector3.Dot(tilted,source)>=-.2f || Mathf.Abs(Vector3.Dot(axis,source))>.001f)
+                    throw new Exception("A reação deve afastar o tronco da origem do golpe.");
+            }
             var prefab=Resources.Load<GameObject>("Characters/Models/NemiRigged");
             if(prefab==null) throw new Exception("Prefab de Nemi ausente.");
             instance=UnityEngine.Object.Instantiate(prefab);
@@ -91,7 +98,7 @@ public static class NacarImpactChecks
             var actorType=bootstrap.GetNestedType("VisualActor",BindingFlags.NonPublic);
             object actor=Activator.CreateInstance(actorType);
             void Set(string name,object value) { actorType.GetField(name).SetValue(actor,value); }
-            Set("root",instance.transform); Set("impactWeight",1f); Set("heavyImpact",true);
+            Set("root",instance.transform); Set("impactWeight",1f); Set("heavyImpact",true); Set("impactDirection",Vector3.forward);
             var list=(IList)Activator.CreateInstance(typeof(System.Collections.Generic.List<>).MakeGenericType(actorType));
             list.Add(actor);
             var flags=BindingFlags.NonPublic|BindingFlags.Static;
