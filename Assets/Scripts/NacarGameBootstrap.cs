@@ -7124,7 +7124,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 bossChargeActorsNeeded.Clear();
                 foreach(int heroId in alive) bossChargeActorsNeeded.Add(heroId);
                 ShowBossChargeVisual(enemyIndex,region);
-                notice=EnemyName(enemyIndex)+" concentra energia. "+region.bossTelegraphText;
+                notice=EnemyName(enemyIndex)+" prepara "+region.bossAttackName+". "+region.bossTelegraphText+" Efeito · "+NacarBossEffects.Description(region.key)+".";
                 PlaySfx("skill-current-burst-v01");
                 RenderPage();
                 yield return new WaitForSeconds(.65f);
@@ -7159,6 +7159,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 bossDamageToHero-=barrierAbsorbed;
                 if(bossDamageToHero>0) QueueIncomingImpact(heroId,bossDamageToHero);
                 heroHp[heroId]=Mathf.Max(0,heroHp[heroId]-bossDamageToHero);
+                if(heroHp[heroId]>0)
+                {
+                    if(combatTurnMeters.TryGetValue(heroId,out float meter))
+                        combatTurnMeters[heroId]=NacarBossEffects.InitiativeAfter(region.key,meter);
+                    wardPoints[heroId]=NacarBossEffects.WardAfter(region.key,wardPoints[heroId]);
+                    skillCooldown[heroId]=NacarBossEffects.CooldownAfter(region.key,skillCooldown[heroId]);
+                }
                 totalDamage+=bossDamageToHero;
                 SyncWardVisual(heroId);
                 VisualActor hitActor=actors.FirstOrDefault(x=>x.id==heroId && !x.enemy);
@@ -7169,9 +7176,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     SpawnImpactBurst(impact,BossChargeColor(region),14,1.02f);
                 }
             }
+            int bossMax=GetWaveEnemyHealth(campaignWave)[enemyIndex];
+            enemyHp[enemyIndex]+=NacarBossEffects.Healing(region.key,bossMax,enemyHp[enemyIndex]);
             StartCoroutine(LungeActor(enemyIndex,true));
             PlaySfx("combat-shell-impact-v01");
-            notice=EnemyName(enemyIndex)+" libera "+region.bossAttackName+"! A equipe sofre "+totalDamage+" de dano após as barreiras.";
+            notice=EnemyName(enemyIndex)+" libera "+region.bossAttackName+"! "+totalDamage+" de dano após barreiras · "+NacarBossEffects.Description(region.key)+".";
             RenderPage();
             yield return new WaitForSeconds(.65f);
             if(!IsBattleSession(session)) yield break;
