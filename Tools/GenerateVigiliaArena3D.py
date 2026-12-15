@@ -263,48 +263,100 @@ def banner(x,y,z,width,height,lean=0):
     return obj
 
 
+def causeway():
+    # Continuous walkable terrace with layered, irregular basalt edges.
+    rows=[]
+    for i in range(91):
+        y=-38+i
+        center=.8*math.sin(y*.10)
+        left=17.8+1.7*math.sin(y*.23+.5)+.65*math.sin(y*.71)
+        right=18.2+1.9*math.sin(y*.19+1.7)+.7*math.cos(y*.63)
+        rows.append((y,center-left,center+right))
+    verts=[]; faces=[]
+    for y,left,right in rows:
+        for j in range(9):
+            verts.append((left+(right-left)*j/8,y,.035))
+    for i in range(len(rows)-1):
+        for j in range(8):
+            a=i*9+j
+            faces.append((a,a+1,a+10,a+9))
+    mesh=bpy.data.meshes.new("Terrace paving mesh")
+    mesh.from_pydata(verts,[],faces); mesh.materials.append(MATS["Courtyard"]); mesh.update()
+    uv=mesh.uv_layers.new(name="Pearlstone scale")
+    for poly in mesh.polygons:
+        for index in poly.loop_indices:
+            v=mesh.vertices[mesh.loops[index].vertex_index].co
+            uv.data[index].uv=(v.x*.23+.5,v.y*.23+.5)
+    obj=bpy.data.objects.new("Terrace • continuous pearlstone paving",mesh)
+    bpy.context.collection.objects.link(obj)
+    for side in (-1,1):
+        verts=[]
+        levels=((0,.034),(.15,-.24),(.22,-.58),(.65,-1.0),(1.3,-2.0),(3.5,-4.2),(6,-6.8))
+        for y,left,right in rows:
+            edge=left if side<0 else right
+            for level,(inset,z) in enumerate(levels):
+                rough=0 if level<3 else .45*math.sin(y*.8+level*2)
+                verts.append((edge-side*(inset+rough),y,z+(0 if level<3 else .35*math.sin(y*.49+level))))
+        for band,key in enumerate(("PearlStone","AgedBrass","BasaltLight","BasaltLight","Basalt","Basalt")):
+            faces=[]
+            for i in range(len(rows)-1):
+                a=i*7+band
+                faces.append((a,a+7,a+8,a+1) if side<0 else (a+1,a+8,a+7,a))
+            mesh=bpy.data.meshes.new("Layered terrace edge")
+            mesh.from_pydata(verts,[],faces); mesh.materials.append(MATS[key]); mesh.update()
+            obj=bpy.data.objects.new("Terrace • layered basalt edge",mesh)
+            bpy.context.collection.objects.link(obj)
+    for side in (-1,1):
+        for start in range(-34,46,10):
+            points=[]
+            for j in range(13):
+                y=start+j*.62
+                x=side*(11.8+.65*math.sin(y*.16))+.8*math.sin(y*.10)
+                points.append((x,y,.063))
+            curve_line("Terrace • drainage inlay",points,"AgedBrass",.035)
+
+
 def build_arena():
-    # A circular, open-air terrace: its silhouette and layered underside make
-    # the fighting ground part of a floating architectural environment.
-    ellipse_disk("Terrace • suspended basalt body",17.9,26.2,.0,1.2,"Basalt",144)
-    ellipse_disk("Terrace • nacre belt",17.4,25.7,-.02,.24,"AgedBrass",144)
-    ellipse_disk("Terrace • pale carved fascia",17.18,25.45,.02,.40,"PearlStone",144)
-    ground_surface("Continuous pearlstone courtyard",16.75,24.95,.035,"Courtyard",144,18)
+    causeway()
+    for side in (-1,1):
+        for start in (-30,-17,-4,9,22,35):
+            points=[]
+            for i in range(5):
+                y=start+i*2.2
+                x=side*(15.1+.5*math.sin(y*.16))+.8*math.sin(y*.10)
+                cylinder("Balustrade • pearl pier",(x,y,.58),.27,1.16,"PearlStone",12)
+                cylinder("Balustrade • brass cap",(x,y,1.19),.35,.13,"AgedBrass",12)
+                uv_sphere("Balustrade • sea-glass finial",(x,y,1.45),(.14,.14,.22),"SeaGlass",10,8)
+                points.append((x,y,.97))
+            curve_line("Balustrade • nacre rail",points,"PearlStone",.12)
 
-    # Central compass ring and delicate inlaid routes keep the arena ceremonial
-    # without dividing it into a board or a square combat grid.
-    torus("Floor inlay • outer meridian",(0,0,.065),7.45,.055,"AgedBrass",(1,1.43,1))
-    torus("Floor inlay • inner meridian",(0,0,.070),6.82,.035,"GlazedNacre",(1,1.43,1))
-    torus("Floor inlay • outer court",(0,0,.060),14.9,.045,"AgedBrass",(1,1.49,1))
-    torus("Floor inlay • inner court",(0,0,.062),14.42,.030,"GlazedNacre",(1,1.49,1))
-    for i in range(8):
-        a=math.tau*i/8
-        start=7.5; end=14.35
-        curve_line("Floor inlay • radial current",[(math.cos(a)*start,math.sin(a)*start*1.43,.065),
-                                                    (math.cos(a)*end,math.sin(a)*end*1.49,.065)],"AgedBrass",.027)
-        px=math.cos(a)*14.0; py=math.sin(a)*14.0*1.49
-        uv_sphere("Compass point • sea-glass pearl",(px,py,.12),(.16,.20,.08),"SeaGlass",12,8)
-    for i in range(4):
-        a=math.tau*i/4+math.pi/4
-        px=math.cos(a)*6.15; py=math.sin(a)*6.15*1.43
-        petal=uv_sphere("Compass rose • nacre petal",(px,py,.105),(.24,.72,.06),"AgedBrass",12,8)
-        petal.rotation_euler[2]=a
+    # Small porticoes along the route establish scale without crossing the
+    # combat lane. Each has a recessed door, stepped plinth and carved lintel.
+    for side,y in ((-1,8),(1,19),(-1,32)):
+        x=side*14.0
+        for step in range(3):
+            cube("Portico • stone step",(x,y,.10+step*.13),(3.0-step*.22,4.2-step*.22,.20),"PearlStone",.06)
+        for dy in (-1.45,1.45):
+            cylinder("Portico • column",(x,y+dy,2.4),.28,4.0,"PearlStone",16,.22)
+            cylinder("Portico • capital",(x,y+dy,4.36),.40,.22,"AgedBrass",16)
+            torus("Portico • collar",(x,y+dy,1.02),.32,.07,"GlazedNacre",major_segments=24)
+        cube("Portico • lintel",(x,y,4.62),(.86,3.8,.44),"PearlStone",.10)
+        cube("Portico • brass cornice",(x,y,4.89),(1.0,4.0,.13),"AgedBrass",.04)
+        uv_sphere("Portico • nacre crest",(x,y,5.15),(.34,.50,.36),"SeaGlass",16,10)
 
-    # Low retaining parapets follow the far ellipse; the entrance gaps stay
-    # clear so the camera can read the teams and the advancing waves.
-    for i in range(22):
-        a=math.radians(28+i*5.6)
-        x=16.75*math.cos(a); y=24.5*math.sin(a)
-        if abs(x)<4.9 and y>20: continue
-        cylinder("Far balustrade • pearl pier",(x,y,.58),.30,1.16,"PearlStone",12)
-        cylinder("Far balustrade • brass cap",(x,y,1.19),.38,.13,"AgedBrass",12)
-        uv_sphere("Far balustrade • sea-glass finial",(x,y,1.48),(.16,.16,.25),"SeaGlass",10,8)
-    curve_line("Far balustrade • nacre rail",[(16.55*math.cos(math.radians(28+i*5.6)),24.3*math.sin(math.radians(28+i*5.6)),.98) for i in range(23)],"PearlStone",.16)
-    curve_line("Far balustrade • brass edge",[(16.55*math.cos(math.radians(28+i*5.6)),24.3*math.sin(math.radians(28+i*5.6)),1.16) for i in range(23)],"AgedBrass",.045)
+    # Sparse compass medallions mark encounter stops, leaving the central
+    # surface uninterrupted between them.
+    for y in (-3,5,13):
+        for radius in (2.8,3.05):
+            points=[(radius*math.cos(math.tau*i/80),y+radius*math.sin(math.tau*i/80),.059) for i in range(80)]
+            curve_line("Waymark • brass inlay",points,"AgedBrass",.018,True)
+        for i in range(8):
+            a=math.tau*i/8
+            uv_sphere("Waymark • glass stud",(3.17*math.cos(a),y+3.17*math.sin(a),.065),(.075,.075,.035),"GlazedNacre",10,6)
 
     # Curved arcades and beacon towers form strong 3D silhouettes along the
     # sides and at the far end; none is a camera-facing backdrop card.
-    for x,y,w,h in ((0,24.0,7.5,7.5),(-10.4,18.0,3.2,4.6),(10.4,18.0,3.2,4.6)):
+    for x,y,w,h in ((0,42.0,7.5,7.5),(-10.4,18.0,3.2,4.6),(10.4,27.0,3.2,4.6)):
         arch("Vigilia • sculpted nacre arcade",x,y,.12,w,h,.36,"PearlStone",52)
         arch("Vigilia • brass meridian ribs",x,y-.16,.14,w*.84,h*.84,.10,"AgedBrass",48)
         for side in (-1,1):
@@ -313,11 +365,13 @@ def build_arena():
             cylinder("Arcade • brass foot ring",(px,y,1.10),.73,.14,"AgedBrass",18)
             uv_sphere("Arcade • sea-glass keystone",(x+side*w*.70,y-.40,h*.78),(.28,.18,.38),"SeaGlass",12,8)
 
-    for x in (-12.0,12.0):
-        make_lantern(x,1.0,.90)
+    for x in (-12.8,12.8):
+        for y in (-22.0,-6.0,10.0,30.0):
+            make_lantern(x,y,.78)
         # Tall mast and billowing sail add scale and an original silhouette.
         cylinder("Sail mast • brass spar",(x*.77,3.5,3.35),.13,6.7,"AgedBrass",16)
-        cylinder("Sail mast • crossbeam",(x*.77,3.5,6.20),.10,4.8,"AgedBrass",16)
+        beam=cylinder("Sail mast • crossbeam",(x*.77,3.5,6.20),.10,4.8,"AgedBrass",16)
+        beam.rotation_euler[1]=math.pi/2
         banner(x*.77,3.42,6.05,4.2,4.1,lean=.68*math.copysign(1,x))
         for y in (-13.0,-5.0,5.0,13.0):
             px=x*.92
@@ -368,6 +422,14 @@ def merge_by_material():
 
 clear_scene()
 build_arena()
+# FBX export and material batching require meshes. Preserve the fine brass
+# rails and inlays authored as curves.
+bpy.ops.object.select_all(action="DESELECT")
+curves=[obj for obj in bpy.context.scene.objects if obj.type=="CURVE"]
+for obj in curves: obj.select_set(True)
+if curves:
+    bpy.context.view_layer.objects.active=curves[0]
+    bpy.ops.object.convert(target="MESH")
 merge_by_material()
 
 scene=bpy.context.scene

@@ -82,7 +82,7 @@ public static class NacarVigiliaArenaAssetSetup
                 if(!hasBounds){bounds=renderer.bounds;hasBounds=true;}else bounds.Encapsulate(renderer.bounds);
             }
             if(rendererCount<7) throw new InvalidOperationException("A arena precisa manter seus grupos de malha por material; renderers encontrados: "+rendererCount+".");
-            if(!hasBounds || bounds.size.x<30f || bounds.size.z<32f || bounds.size.y<12f)
+            if(!hasBounds || bounds.size.x<30f || bounds.size.z<50f || bounds.size.y<9f)
                 throw new InvalidOperationException("Dimensões do ambiente 3D inesperadas: "+(hasBounds?bounds.size.ToString():"sem renderers")+".");
 
             EnsurePrefabFolder();

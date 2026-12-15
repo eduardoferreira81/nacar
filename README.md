@@ -271,6 +271,8 @@ Durante o avanço, os navegantes 3D giram na direção do percurso e alternam as
 
 O catálogo também aceita `encounterLateralOffsets` com três posições no eixo X e `travelBends` com duas amplitudes laterais, uma por transição. Os valores usam unidades Unity. A primeira posição lateral deve ser zero. A câmera e a formação seguem a mesma curva entre encontros. Para arenas fixas, todos os valores devem ser zero. Os valores são opcionais e assumem zero quando ausentes. A geometria precisa cobrir também os desvios laterais.
 
+Os Terraços da Vigília agora usam uma passagem alongada de pedra, com bordas de basalto, pórticos e balizas laterais. A geometria do horizonte pertence ao próprio prefab. O cenário continua em acabamento artístico e precisa de materiais e detalhes mais refinados para atingir a referência visual desejada.
+
 ## Códice e Kallun
 
 O Códice exibe o elenco em uma grade rolável, com filtros por função e estado de recrutamento. Cada ficha mostra título, afinidade, facção, biografia e técnica, com acesso à tripulação ou convocação. Os filtros reiniciam a rolagem.

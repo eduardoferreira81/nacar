@@ -39,7 +39,7 @@
       "enemy0PixelsPerUnit": 320,
       "enemy1PixelsPerUnit": 320,
       "skyResource": "Environments/Vigilia/vigilia-sky-panorama",
-      "horizonStyle": "vigilia",
+      "horizonStyle": "",
       "waves": [
         {
           "name": "Patrulha dos Terraços",

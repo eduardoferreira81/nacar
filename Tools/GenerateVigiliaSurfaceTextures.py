@@ -29,14 +29,15 @@ n=sum(noise(w,h,s,s)*a for s,a in [(4,.48),(8,.25),(16,.14),(32,.08),(64,.05)])
 vein=np.exp(-np.abs(np.sin(2*np.pi*(u*3+v*2+n*1.8)))*22)
 shimmer=np.sin(2*np.pi*(u*2-v*3+n*1.3))
 grain=noise(w,h,160,160)-.5
-# Staggered broad slabs with hairline grout; tile counts wrap at the texture edge.
-row=np.floor(v*4)
-sx=(u*4+(row%2)*.5)%1; sy=(v*4)%1
+# Uneven staggered slabs, with subtle joints and cooler pearlstone.
+row=np.floor(v*5)
+row_shift=np.array([0,.47,.18,.69,.34])[row.astype(int)%5]
+sx=(u*4+row_shift)%1; sy=(v*5)%1
 edge=np.minimum(np.minimum(sx,1-sx),np.minimum(sy,1-sy))
-grout=np.clip((.018-edge)*75,0,1)
-base=np.stack([.69+.15*n+.055*shimmer, .63+.15*n+.045*shimmer, .61+.16*n-.025*shimmer],axis=-1)
-base+=vein[...,None]*np.array([.10,.075,.035])+grain[...,None]*.025
-base=base*(1-grout[...,None]*.33)
+grout=np.clip((.012-edge)*85,0,1)
+base=np.stack([.57+.15*n+.025*shimmer, .60+.15*n+.025*shimmer, .62+.16*n-.015*shimmer],axis=-1)
+base+=vein[...,None]*np.array([.07,.065,.045])+grain[...,None]*.025
+base=base*(1-grout[...,None]*.23)
 save('vigilia-pearlstone-color.png',base)
 height=n*.10+vein*.012-grout*.07
 dx=(np.roll(height,-1,1)-np.roll(height,1,1))*9
