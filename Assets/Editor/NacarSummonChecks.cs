@@ -17,6 +17,13 @@ public static class NacarSummonChecks
             checks=0;
             for(int i=1;i<=100;i++) Check(NacarSummonRules.IsGuaranteed(i)==(i%10==0),"Garantia "+i);
             Check(!NacarSummonRules.IsGuaranteed(0),"Contador inicial");
+            Check(NacarRevealRules.BatchDuration(0)==0f && NacarRevealRules.BatchDuration(10)>1.5f,"Duração da abertura");
+            Check(NacarRevealRules.CardPhase(0,0)==0f && NacarRevealRules.CardPhase(.5f,4)==0f,"Cartas ainda fechadas");
+            for(int i=0;i<10;i++)
+            {
+                Check(Mathf.Approximately(NacarRevealRules.CardPhase(NacarRevealRules.BatchDuration(10)+.01f,i),1f),"Carta revelada "+i);
+                if(i>0) Check(NacarRevealRules.CardPhase(i*.14f,i)<.001f && NacarRevealRules.CardPhase(i*.14f,i-1)>0f,"Ordem de abertura "+i);
+            }
             for(int completed=0;completed<100;completed++)
             {
                 int next=NacarSummonRules.CallsUntilGuarantee(completed);

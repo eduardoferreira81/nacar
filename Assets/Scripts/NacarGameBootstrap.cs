@@ -679,6 +679,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private readonly List<bool> revealBatchDuplicates = new List<bool>();
     private int revealBatchSelected=-1;
     private bool revealBatchAnimated;
+    private bool revealBatchSkip;
     private GameObject crewRevealRoot;
     private int selectedHero;
     private int pendingRelic=-1;
@@ -3991,6 +3992,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         revealBatchIds.Clear(); revealBatchDuplicates.Clear();
         revealBatchSelected=-1;
         revealBatchAnimated=false;
+        revealBatchSkip=false;
         for(int i=0;i<calls;i++)
         {
             summons++;
@@ -4053,6 +4055,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(summary.rectTransform,new Vector2(.04f,.80f),new Vector2(.96f,.84f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
 
         Transform[] cards=new Transform[revealBatchIds.Count];
+        CanvasGroup[] cardGroups=new CanvasGroup[revealBatchIds.Count];
+        bool animate=!revealBatchAnimated;
         for(int i=0;i<revealBatchIds.Count;i++)
         {
             Hero hero=Roster[revealBatchIds[i]];
@@ -4060,10 +4064,18 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int column=i%5, row=i/5;
             float x=.011f+column*.198f;
             float y=row==0?.17f:.50f;
+            var placeholder=MakeText(veil.transform,"Unopened route "+(i+1),20,gold,TextAnchor.MiddleCenter,FontStyle.Bold);
+            placeholder.text="◇  "+(i+1).ToString("D2");
+            Position(placeholder.rectTransform,new Vector2(x,y),new Vector2(x+.184f,y+.31f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            placeholder.raycastTarget=false;
             var card=MakePanel(veil.transform,"Route card - "+hero.name,new Color(.035f,.105f,.12f,.985f));
             Position(card.rectTransform,new Vector2(x,y),new Vector2(x+.184f,y+.31f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
             card.transform.localScale=Vector3.one*.78f;
             cards[i]=card.transform;
+            cardGroups[i]=card.gameObject.AddComponent<CanvasGroup>();
+            cardGroups[i].alpha=animate?0f:1f;
+            cardGroups[i].interactable=!animate;
+            cardGroups[i].blocksRaycasts=!animate;
             int index=i;
             var select=card.gameObject.AddComponent<Button>();
             select.targetGraphic=card;
@@ -4093,6 +4105,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int selected=NacarRevealRules.ClampSelection(revealBatchSelected,revealBatchIds.Count);
         Hero inspected=Roster[revealBatchIds[selected]];
         var detail=MakeText(veil.transform,"Selected route details",14,gold,TextAnchor.MiddleCenter,FontStyle.Bold);
+        detail.gameObject.SetActive(!animate);
         detail.text=inspected.name.ToUpper()+"  ·  "+inspected.title+"  /  "+inspected.skill+"  ·  VIDA "+inspected.hp+"  ATQ "+inspected.attack+"  VEL "+inspected.speed;
         Position(detail.rectTransform,new Vector2(.04f,.125f),new Vector2(.96f,.165f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         bool hasNew=!revealBatchDuplicates[selected];
@@ -4100,32 +4113,44 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(close.GetComponent<RectTransform>(),new Vector2(.36f,.055f),new Vector2(.64f,.125f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var group=veil.gameObject.AddComponent<CanvasGroup>();
         group.alpha=1f;
-        if(!revealBatchAnimated)
+        if(animate)
         {
             revealBatchAnimated=true;
-            group.alpha=0f;
-            StartCoroutine(AnimateCrewBatchReveal(group,cards));
+            close.interactable=false;
+            var skip=MakeButton(veil.transform,"REVELAR TUDO",new Color(.13f,.27f,.29f),gold,16,()=>revealBatchSkip=true);
+            Position(skip.GetComponent<RectTransform>(),new Vector2(.70f,.055f),new Vector2(.94f,.125f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            StartCoroutine(AnimateCrewBatchReveal(group,cards,cardGroups,close,skip,detail));
         }
         else foreach(var card in cards) card.localScale=Vector3.one;
     }
 
-    private IEnumerator AnimateCrewBatchReveal(CanvasGroup group,Transform[] cards)
+    private IEnumerator AnimateCrewBatchReveal(CanvasGroup group,Transform[] cards,CanvasGroup[] cardGroups,Button close,Button skip,Text detail)
     {
         float elapsed=0f;
-        const float duration=1.05f;
-        while(group!=null && elapsed<duration)
+        while(group!=null && elapsed<NacarRevealRules.BatchDuration(cards.Length) && !revealBatchSkip)
         {
             elapsed+=Time.unscaledDeltaTime;
-            group.alpha=Mathf.Clamp01(elapsed/.2f);
             for(int i=0;i<cards.Length;i++)
             {
                 if(cards[i]==null) continue;
-                float phase=Mathf.Clamp01((elapsed-i*.035f)/.38f);
+                float phase=NacarRevealRules.CardPhase(elapsed,i);
+                cardGroups[i].alpha=phase;
                 cards[i].localScale=Vector3.one*Mathf.Lerp(.78f,1f,Mathf.SmoothStep(0f,1f,phase));
             }
             yield return null;
         }
-        if(group!=null) group.alpha=1f;
+        if(group==null) yield break;
+        for(int i=0;i<cards.Length;i++)
+        {
+            if(cards[i]==null) continue;
+            cards[i].localScale=Vector3.one;
+            cardGroups[i].alpha=1f;
+            cardGroups[i].interactable=true;
+            cardGroups[i].blocksRaycasts=true;
+        }
+        if(close!=null) close.interactable=true;
+        if(skip!=null) Destroy(skip.gameObject);
+        if(detail!=null) detail.gameObject.SetActive(true);
     }
 
     private void RenderCrewReveal()
