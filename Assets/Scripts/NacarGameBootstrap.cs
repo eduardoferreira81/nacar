@@ -86,6 +86,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public string horizonStyle;
         public bool arenaAdvancesBetweenWaves;
         public float waveAdvanceDistance;
+        public float[] encounterOffsets;
         public string enemy0Name;
         public string enemy0Affinity;
         public string enemy0SkillName;
@@ -155,6 +156,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public Transform focusAura;
         public Vector3 motionOffset;
         public int motionSequence;
+        public float travelStride;
     }
 
     private sealed class Relic
@@ -450,6 +452,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(string.IsNullOrWhiteSpace(region.shortName)) errors.Add(region.name + ": nome curto ausente.");
             if(!string.IsNullOrWhiteSpace(region.arenaPrefabResource) && Resources.Load<GameObject>(region.arenaPrefabResource)==null) errors.Add(region.name + ": prefab 3D de arena não encontrado em Resources/"+region.arenaPrefabResource+".");
             if(region.waveAdvanceDistance<=0f) errors.Add(region.name + ": distância de avanço entre ondas inválida.");
+            if(region.encounterOffsets==null || region.encounterOffsets.Length!=3 ||
+               region.encounterOffsets.Any(v=>float.IsNaN(v) || float.IsInfinity(v)) ||
+               region.encounterOffsets[0]!=0f ||
+               (region.arenaAdvancesBetweenWaves
+                   ? region.encounterOffsets[1]<=0f || region.encounterOffsets[2]<=region.encounterOffsets[1]
+                   : region.encounterOffsets.Any(v=>v!=0f)))
+                errors.Add(region.name+": configure três posições de encontro coerentes com o percurso.");
             if(region.waves==null || region.waves.Length!=3) errors.Add(region.name+": configure três ondas.");
             else for(int i=0;i<region.waves.Length;i++)
             {
@@ -762,7 +771,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             var actor = collection[i];
             if (actor.root == null || !actor.root.gameObject.activeInHierarchy) continue;
             float bob = Mathf.Sin(time * (actor.enemy ? 1.45f : 1.1f) + actor.phase) * (actor.billboard ? .052f : .045f);
-            actor.root.localPosition = actor.home + Vector3.up*bob + actor.motionOffset;
+            // A small step rhythm keeps the formation alive while its world position advances.
+            float stride=actor.travelStride;
+            float stepLift=Mathf.Abs(Mathf.Sin(stride*Mathf.PI*2f))*.065f*Mathf.Clamp01(stride*8f)*Mathf.Clamp01((1f-stride)*8f);
+            actor.root.localPosition = actor.home + Vector3.up*(bob+stepLift) + actor.motionOffset;
             if(actor.billboard)
             {
                 float breath=1f+Mathf.Sin(time*(actor.enemy?1.52f:1.27f)+actor.phase*.71f)*.012f;
@@ -1109,7 +1121,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private float CampaignPathOffset()
     {
         CampaignRegionRecord region=CurrentBattleRegion();
-        return region==null || !region.arenaAdvancesBetweenWaves?0f:Mathf.Max(0,campaignWave-1)*WaveAdvanceDistance();
+        if(region==null || !region.arenaAdvancesBetweenWaves) return 0f;
+        if(region.encounterOffsets!=null && region.encounterOffsets.Length>=3)
+            return region.encounterOffsets[Mathf.Clamp(campaignWave-1,0,2)];
+        return Mathf.Max(0,campaignWave-1)*WaveAdvanceDistance();
     }
     private string EnemyName(int id)
     {
@@ -5023,14 +5038,21 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             cameraShakeRoutine=null;
         }
         CampaignRegionRecord region=CurrentBattleRegion();
-        float travel=region!=null && region.arenaAdvancesBetweenWaves?WaveAdvanceDistance():0f;
+        float travel=0f;
+        if(region!=null && region.arenaAdvancesBetweenWaves)
+        {
+            float next=region.encounterOffsets!=null && region.encounterOffsets.Length>=3
+                ?region.encounterOffsets[Mathf.Clamp(campaignWave,0,2)]
+                :campaignWave*WaveAdvanceDistance();
+            travel=Mathf.Max(0f,next-CampaignPathOffset());
+        }
         Vector3 cameraStart=gameCamera==null?Vector3.zero:gameCamera.transform.position;
         var actorStarts=actors.Where(actor=>actor.root!=null)
             .Select(actor=>new KeyValuePair<VisualActor,Vector3>(actor,actor.home)).ToList();
         notice=travel>0f?"A tripulação avança pela corrente para a próxima área.":"A próxima onda se aproxima.";
         enemyPhase=true;
         RenderPage();
-        const float travelDuration=1.25f;
+        float travelDuration=travel>0f?1.65f:.45f;
         float elapsed=0f;
         while(elapsed<travelDuration)
         {
@@ -5040,11 +5062,31 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             float progress=Mathf.SmoothStep(0f,1f,Mathf.Clamp01(elapsed/travelDuration));
             Vector3 offset=Vector3.forward*(travel*progress);
             if(gameCamera!=null) gameCamera.transform.position=cameraStart+offset;
-            foreach(var actorStart in actorStarts)
-                if(actorStart.Key.root!=null) actorStart.Key.home=actorStart.Value+offset;
+            for(int i=0;i<actorStarts.Count;i++)
+            {
+                var actorStart=actorStarts[i];
+                if(actorStart.Key.root==null) continue;
+                if(actorStart.Key.enemy)
+                {
+                    // Defeated opponents leave the route before the next encounter appears.
+                    if(travel>0f) actorStart.Key.root.gameObject.SetActive(false);
+                    continue;
+                }
+                float delay=travel>0f?i*.075f:0f;
+                float step=Mathf.SmoothStep(0f,1f,Mathf.Clamp01((elapsed/travelDuration-delay)/(1f-delay)));
+                actorStart.Key.home=actorStart.Value+Vector3.forward*(travel*step);
+                actorStart.Key.travelStride=travel>0f?step:0f;
+            }
             yield return null;
         }
 
+        foreach(var actorStart in actorStarts)
+        {
+            if(actorStart.Key.enemy) continue;
+            actorStart.Key.home=actorStart.Value+Vector3.forward*travel;
+            actorStart.Key.travelStride=0f;
+        }
+        if(gameCamera!=null) gameCamera.transform.position=cameraStart+Vector3.forward*travel;
         campaignWave++;
         bossAttackCharged=false;
         bossChargeActorsNeeded.Clear();

@@ -51,6 +51,11 @@
           "firstHealth": 0.85,
           "secondHealth": 1.12
         }
+      ],
+      "encounterOffsets": [
+        0,
+        3.6,
+        7.2
       ]
     },
     {
@@ -104,6 +109,11 @@
           "firstHealth": 0.78,
           "secondHealth": 1.18
         }
+      ],
+      "encounterOffsets": [
+        0,
+        4,
+        8
       ]
     },
     {
@@ -157,6 +167,11 @@
           "firstHealth": 0.92,
           "secondHealth": 1.08
         }
+      ],
+      "encounterOffsets": [
+        0,
+        3.4,
+        6.8
       ]
     },
     {
@@ -210,6 +225,11 @@
           "firstHealth": 0.95,
           "secondHealth": 1.16
         }
+      ],
+      "encounterOffsets": [
+        0,
+        0,
+        0
       ]
     }
   ]

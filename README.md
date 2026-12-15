@@ -216,3 +216,11 @@ Os modelos são estilizados e usam pesos rígidos por peça. O acabamento de ros
 ## Verificação das regras de combate
 
 As regras compartilhadas de afinidade, escala de vida e iniciativa ficam em `NacarCombatRules`. Execute **Nácar > Produção > Validar regras de combate** no Editor ou use `NacarCombatChecks.RunFromCommandLine` em lote. Os checks incluem todas as combinações de afinidade, desempates e uma simulação de 1.100 turnos.
+
+## Cenários de combate
+
+Cada região referencia um prefab 3D em `Assets/Resources/Campaign/Arenas` pelo campo `arenaPrefabResource` de `Assets/Resources/Campaign/regions.json`. Os arquivos Blender editáveis e os FBX ficam em `Assets/Art/Environments`. A câmera enquadra a geometria em perspectiva. O céu distante pode usar um panorama esférico, enquanto o piso e os elementos próximos são geometria 3D.
+
+Há dois modos de encontro. Com `arenaAdvancesBetweenWaves` ativado, a câmera e a tripulação percorrem a mesma cena entre ondas. `encounterOffsets` define as três posições ao longo do eixo Z em unidades Unity, começando em zero. Os intervalos podem ser diferentes. A geometria deve cobrir o enquadramento completo em todas as posições. Com a opção desativada, as três posições são zero e a câmera permanece na arena. Vigília, Agulhas e Tormentas usam percurso. Espiral usa arena fixa.
+
+Para adicionar um cenário, modele a cena no Blender, exporte o FBX, configure materiais e escala no importador Unity, salve o prefab e registre a região no catálogo. O catálogo também define inimigos, ondas e céu. Valide os recursos e confira cada posição com a câmera de combate. O sistema atual desloca a formação com uma leve oscilação de passos. Animações de caminhada com ciclos de pernas próprios de cada personagem ainda precisam ser produzidas.
