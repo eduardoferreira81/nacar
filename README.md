@@ -352,3 +352,9 @@ As tarefas, a loja e o contrato diário usam a maior data local observada e salv
 A tela de chances abre na garantia quando a próxima chamada de Conchas é a décima. As probabilidades individuais usam o mesmo cálculo de prioridade para navegantes inéditos empregado na exibição. Execute `NacarSummonChecks.RunFromCommandLine` em lote para verificar os intervalos de garantia e os cálculos de chances. A troca por Pérolas mantém seu contador independente.
 
 A confirmação informa a posição da garantia no lote de dez e oferece acesso às chances. O teste cobre posições e quantidades de garantia em lotes de até 25 chamadas.
+
+## Variações de cenário
+
+Cada região pode usar um prefab 3D próprio. O campo `arenaAdvancesBetweenWaves` controla se a câmera e a tripulação avançam pelo percurso. Os deslocamentos longitudinais, laterais e as curvas ficam no catálogo de regiões.
+
+As peças de `sceneryModules` aceitam `variationSeed`, `yawVariation` em graus e `scaleVariation` como fração da escala. A mesma semente e o mesmo índice produzem a mesma variação em cada execução. Os valores padrão preservam a transformação original. Use `NacarTravelChecks.RunFromCommandLine` para verificar as regras de percurso e distribuição.

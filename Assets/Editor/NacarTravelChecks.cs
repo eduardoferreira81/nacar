@@ -40,6 +40,18 @@ public static class NacarTravelChecks
                     int count=(int)mt.GetField("repeatCount").GetValue(module);
                     Vector3 step=(Vector3)mt.GetField("repeatOffset").GetValue(module);
                     Vector3 origin=(Vector3)mt.GetField("position").GetValue(module);
+                    int seed=(int)mt.GetField("variationSeed").GetValue(module);
+                    float yaw=(float)mt.GetField("yawVariation").GetValue(module);
+                    float scale=(float)mt.GetField("scaleVariation").GetValue(module);
+                    if(!NacarSceneryPlacement.ValidVariation(yaw,scale)) throw new Exception("Variação de cenário inválida.");
+                    for(int i=0;i<count;i++)
+                    {
+                        var rotation=NacarSceneryPlacement.Rotation(Vector3.zero,seed,i,yaw);
+                        float size=NacarSceneryPlacement.Scale(1f,seed,i,scale);
+                        if(Quaternion.Angle(rotation,NacarSceneryPlacement.Rotation(Vector3.zero,seed,i,yaw))>.01f ||
+                           Quaternion.Angle(Quaternion.identity,rotation)>yaw+.01f || size<1f-scale-.001f || size>1f+scale+.001f)
+                            throw new Exception("Variação de cenário fora dos limites.");
+                    }
                     if(!NacarSceneryPlacement.IsValid(count,step) ||
                        Vector3.Distance(NacarSceneryPlacement.Position(origin,step,count-1),origin+step*(count-1))>.001f)
                         throw new Exception("Repetição de cenário inválida no catálogo.");
@@ -50,7 +62,8 @@ public static class NacarTravelChecks
                    (!advances && (Array.Exists(lateral,v=>v!=0) || Array.Exists(bends,v=>v!=0))))
                     throw new Exception("Percurso lateral inválido no catálogo.");
             }
-            if(NacarSceneryPlacement.IsValid(0,Vector3.forward) ||
+            if(NacarSceneryPlacement.ValidVariation(float.NaN,0) || NacarSceneryPlacement.ValidVariation(0,.51f) ||
+               NacarSceneryPlacement.IsValid(0,Vector3.forward) ||
                NacarSceneryPlacement.IsValid(33,Vector3.forward) ||
                NacarSceneryPlacement.IsValid(2,Vector3.zero) ||
                NacarSceneryPlacement.IsValid(1,new Vector3(float.NaN,0,0)))

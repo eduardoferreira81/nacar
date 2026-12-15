@@ -127,6 +127,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public float scale = 1f;
         public int repeatCount = 1;
         public Vector3 repeatOffset;
+        public int variationSeed;
+        public float yawVariation;
+        public float scaleVariation;
     }
 
     [Serializable]
@@ -493,7 +496,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(region.sceneryModules!=null)
                 foreach(var module in region.sceneryModules)
                     if(module==null || string.IsNullOrWhiteSpace(module.resource) || Resources.Load<GameObject>(module.resource)==null || module.scale<=0f ||
-                       !NacarSceneryPlacement.IsValid(module.repeatCount,module.repeatOffset))
+                       !NacarSceneryPlacement.IsValid(module.repeatCount,module.repeatOffset) ||
+                       !NacarSceneryPlacement.ValidVariation(module.yawVariation,module.scaleVariation))
                         errors.Add(region.name+": módulo de cenário inválido.");
             if(region.waveAdvanceDistance<=0f) errors.Add(region.name + ": distância de avanço entre ondas inválida.");
             ValidateEnemyModel(region.name+" / primeiro",region.enemy0ModelResource,region.enemy0ModelScale,errors);
@@ -2284,14 +2288,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 if(module==null || string.IsNullOrWhiteSpace(module.resource)) continue;
                 var source=Resources.Load<GameObject>(module.resource);
                 if(source==null) { Debug.LogWarning("Módulo de cenário ausente: "+module.resource); continue; }
-                if(!NacarSceneryPlacement.IsValid(module.repeatCount,module.repeatOffset))
+                if(!NacarSceneryPlacement.IsValid(module.repeatCount,module.repeatOffset) ||
+                   !NacarSceneryPlacement.ValidVariation(module.yawVariation,module.scaleVariation))
                 { Debug.LogWarning("Repetição inválida no módulo: "+module.resource); continue; }
                 for(int i=0;i<module.repeatCount;i++)
                 {
                     var piece=Instantiate(source,instance.transform,false);
                     piece.transform.localPosition=NacarSceneryPlacement.Position(module.position,module.repeatOffset,i);
-                    piece.transform.localRotation=Quaternion.Euler(module.rotation);
-                    piece.transform.localScale=Vector3.one*(module.scale>0f?module.scale:1f);
+                    piece.transform.localRotation=NacarSceneryPlacement.Rotation(module.rotation,module.variationSeed,i,module.yawVariation);
+                    piece.transform.localScale=Vector3.one*NacarSceneryPlacement.Scale(module.scale>0f?module.scale:1f,module.variationSeed,i,module.scaleVariation);
                 }
             }
         instance.name="Ambiente 3D da região - "+region.key;

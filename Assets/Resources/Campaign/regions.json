@@ -78,7 +78,7 @@
       "bossModelResource": "Characters/Models/NeedleMantaRigged",
       "bossModelScale": 1.86,
       "sceneryModules": [
-        {"resource": "Campaign/Scenery/AgulhaCristalina", "position": {"x": -5.3, "y": 0, "z": -1}, "rotation": {"x": 0, "y": 0, "z": 0}, "scale": 0.8, "repeatCount": 2, "repeatOffset": {"x": 0, "y": 0, "z": 8}},
+        {"resource": "Campaign/Scenery/AgulhaCristalina", "position": {"x": -5.3, "y": 0, "z": -1}, "rotation": {"x": 0, "y": 0, "z": 0}, "scale": 0.8, "repeatCount": 2, "repeatOffset": {"x": 0, "y": 0, "z": 8}, "variationSeed": 71, "yawVariation": 24, "scaleVariation": 0.12},
         {"resource": "Campaign/Scenery/AgulhaCristalina", "position": {"x": 5.3, "y": 0, "z": 3}, "rotation": {"x": 0, "y": 0, "z": 0}, "scale": 0.8},
         {"resource": "Campaign/Scenery/ArcoQuebrado", "position": {"x": -8, "y": 0, "z": 4}, "rotation": {"x": 0, "y": 90, "z": 0}, "scale": 1.1},
         {"resource": "Campaign/Scenery/ArcoQuebrado", "position": {"x": 8, "y": 0, "z": 10}, "rotation": {"x": 0, "y": 90, "z": 0}, "scale": 1.1}
@@ -148,7 +148,7 @@
       "enemy0ModelResource": "Characters/Models/StormConductorRigged",
       "enemy0ModelScale": 1.6,
       "sceneryModules": [
-        {"resource": "Campaign/Scenery/CondutorTormentas", "position": {"x": -4.6, "y": 0, "z": -2}, "rotation": {"x": 0, "y": 0, "z": 0}, "scale": 0.75},
+        {"resource": "Campaign/Scenery/CondutorTormentas", "position": {"x": -4.6, "y": 0, "z": -2}, "rotation": {"x": 0, "y": 0, "z": 0}, "scale": 0.75, "variationSeed": 32, "yawVariation": 12, "scaleVariation": 0.08},
         {"resource": "Campaign/Scenery/CondutorTormentas", "position": {"x": 4.6, "y": 0, "z": 4}, "rotation": {"x": 0, "y": 30, "z": 0}, "scale": 0.8},
         {"resource": "Campaign/Scenery/CondutorTormentas", "position": {"x": -4.6, "y": 0, "z": 10}, "rotation": {"x": 0, "y": 0, "z": 0}, "scale": 0.95}
       ],
