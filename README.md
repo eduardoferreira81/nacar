@@ -191,6 +191,8 @@ A loja permite trocar Pérolas por energia, Núcleos de Eco, Bruma e Selos. Os p
 
 Os avanços e recuos agora usam deslocamentos próprios sobre a posição de formação. Golpes incluem preparação, avanço e retorno, com reação ao impacto para alvos vivos. A atualização de movimento preserva a posição durante o avanço entre ondas. As ações táticas também participam das respostas à carga do chefe.
 
+Os rigs com ossos de coluna e peito recebem uma inclinação procedural no impacto. Golpes fortes têm maior amplitude. A pose original é restaurada a cada quadro. O teste e as imagens de comparação são gerados por `NacarImpactChecks.RunFromCommandLine` e `NacarImpactChecks.RenderFromCommandLine`.
+
 ## Aprimoramento de técnicas
 
 A ficha compara o efeito atual e o próximo grau antes de gastar Selos e Conchas. A prévia usa os multiplicadores de dano compartilhados com o combate. O grau da técnica aumenta o dano da habilidade e seus efeitos de cura ou barreira conforme o perfil. O golpe básico usa apenas o ataque do personagem.
