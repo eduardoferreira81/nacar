@@ -30,6 +30,32 @@ spec.loader.exec_module(meshlib)
 MATS = meshlib.MATS
 
 
+def rotate_about(obj, pivot, axis, angle):
+    """Rotate authored vertices around their attachment point."""
+    from mathutils import Matrix
+    p = Vector(pivot)
+    transform = Matrix.Translation(p) @ Matrix.Rotation(angle, 4, axis) @ Matrix.Translation(-p)
+    obj.data.transform(transform)
+
+
+def tidecoat():
+    # Folds open towards the hem and settle into the fitted waist.
+    profile=[(.27,.36,.29),(.43,.40,.30),(.68,.36,.28),(.94,.31,.24),(1.12,.27,.20),(1.35,.25,.18)]
+    verts=[]; faces=[]; sides=64
+    for z,rx,ry in profile:
+        amount=max(0, min(1, (1.25-z)/.98))
+        for i in range(sides):
+            a=math.tau*i/sides
+            fold=1+amount*(.052*math.cos(9*a+.5)+.023*math.cos(15*a-.3))
+            verts.append((rx*math.cos(a)*fold,ry*math.sin(a)*fold,z+.012*amount**3*math.cos(9*a)))
+    for row in range(len(profile)-1):
+        for i in range(sides):
+            a=row*sides+i; b=row*sides+(i+1)%sides
+            faces.append((a,b,b+sides,a+sides))
+    faces.extend((tuple(reversed(range(sides))),tuple((len(profile)-1)*sides+i for i in range(sides))))
+    return meshlib.mesh_object("Nemi | folded tidewoven longcoat",verts,faces,"teal","pelvis")
+
+
 def add_costume_and_body():
     # The palette and broad layered silhouette follow Nemi's own cartographer
     # design: tide-blue mantle, pale shell scales, woven ivory coat and brass.
@@ -66,9 +92,11 @@ def add_costume_and_body():
         meshlib.segment("Nemi | boot brass seam " + suffix,
             (side*.15,.185,.11),(side*.15,.15,.29),.075,"gold_light","shin."+suffix,.055,12)
 
-    meshlib.tapered_form("Nemi | tidewoven longcoat",
-        [(.27,.36,.29,0),(.43,.40,.30,0),(.68,.36,.28,0),(.94,.31,.24,0),
-         (1.12,.27,.20,0),(1.35,.25,.18,0)],"teal","pelvis",40,math.pi/10)
+    tidecoat()
+    for side in (-1,1):
+        meshlib.curved_tube("Nemi | coat rear piping " + str(side),
+            [(side*.15,-.17,1.12),(side*.20,-.21,.94),(side*.25,-.24,.68),
+             (side*.29,-.24,.43),(side*.26,-.23,.28)],.012,"gold_light","pelvis",[.4,.8,1,.9,.5])
     meshlib.tapered_form("Nemi | ivory center stole",
         [(.31,.12,.035,.285),(.48,.15,.04,.29),(.78,.14,.04,.25),
          (1.08,.12,.035,.205),(1.30,.10,.03,.18)],"ivory_light","pelvis",24)
@@ -99,16 +127,17 @@ def add_costume_and_body():
         meshlib.curved_tube("Nemi | mantle tide stitch " + str(side),
             [(side*.10,-.24,1.49),(side*.19,-.28,1.20),(side*.21,-.33,.91),
              (side*.12,-.37,.68)],.007,"mint","chest",[.2,.8,.7,.1])
-    for row in range(3):
-        for col in range(3):
-            side=-1 if col<1.5 else 1
-            x=side*(.29+row*.035)
-            z=1.61-row*.105+col*.018
-            scale=meshlib.sphere("Nemi | layered shoulder shell %d-%d"%(row,col),
-                (x,.015,z),(.115,.12,.072),"ivory_light" if (row+col)%2==0 else "rose_shell","chest",20,12)
-            scale.rotation_euler[1]=side*(.18+row*.08)
-            meshlib.segment("Nemi | shell gold edge %d-%d"%(row,col),
-                (x-side*.075,.12,z-.02),(x+side*.06,.115,z+.012),.009,"gold_light","chest",.006,8)
+    for side in (-1,1):
+        for row in range(3):
+            for col in range(3):
+                x=side*(.27+row*.025)
+                y=(col-1)*.061
+                z=1.64-row*.052-abs(col-1)*.018
+                scale=meshlib.sphere("Nemi | layered shoulder shell %d-%d-%d"%(side,row,col),
+                    (x,y,z),(.075,.056,.044),"ivory_light" if (row+col)%2==0 else "rose_shell","chest",20,12)
+                rotate_about(scale,(x,y,z),"Y",side*(.18+row*.08))
+                meshlib.segment("Nemi | shell gold edge %d-%d-%d"%(side,row,col),
+                    (x-side*.046,y+.038,z-.020),(x+side*.048,y+.038,z+.005),.006,"gold_light","chest",.004,8)
 
     # Small leather chart satchel and tools make Nemi read as a cartographer.
     meshlib.sphere("Nemi | right hip satchel",(.355,.0,.91),(.16,.13,.21),"leather","pelvis",22,16)
@@ -148,6 +177,17 @@ def add_costume_and_body():
             [(side*.12,.065,2.11),(side*.16,.12,2.055),(side*.12,.145,1.99)],.028,"hair","head",[.4,1,.05])
     meshlib.sphere("Nemi | nose bridge",(0,.163,1.991),(.012,.016,.039),"skin","head",18,12)
     meshlib.sphere("Nemi | nose tip",(0,.179,1.968),(.018,.019,.017),"skin","head",18,12)
+    for side in (-1,1):
+        meshlib.sphere("Nemi | nose wing",(side*.016,.166,1.963),(.012,.012,.010),"skin","head",12,8)
+        # Fine strands follow the cap and frame the face.
+        for j in range(4):
+            x=side*(.065+j*.028)
+            meshlib.curved_tube("Nemi | swept hair strand %d %d"%(side,j),
+                [(x*.30,.01,2.215),(x*.75,.105,2.16),(x,.126,2.105),
+                 (x*1.35,.10,2.035),(x*1.40,.04,1.94)],
+                .010 if j%2 else .015,"hair_light" if j==2 else "hair","head",[.15,.9,1,.8,.08])
+        # Soft lower cheek contour, in the same skin material.
+        meshlib.sphere("Nemi | cheekbone",(side*.088,.115,1.966),(.041,.023,.030),"skin","head",20,12)
     meshlib.curved_tube("Nemi | upper lip",[(-.026,.147,1.926),(-.010,.155,1.932),
         (0,.158,1.928),(.010,.155,1.932),(.026,.147,1.926)],.005,"rose","head",[.1,.8,.7,.8,.1])
     meshlib.curved_tube("Nemi | lower lip",[(-.023,.148,1.923),(0,.157,1.919),(.023,.148,1.923)],
@@ -191,7 +231,7 @@ def add_costume_and_body():
     meshlib.sphere("Nemi | astrolabe tidal lens",center,(.105,.075,.11),"mint",staff_bone,24,16)
     meshlib.torus("Nemi | astrolabe meridian ring",center,.235,.023,"gold_light",staff_bone,"front",48,8)
     ring=meshlib.torus("Nemi | astrolabe cross-ring",center,.17,.017,"ivory_light",staff_bone,"side",40,8)
-    ring.rotation_euler[1]=math.radians(22)
+    rotate_about(ring,center,"Y",math.radians(22))
     for i in range(6):
         a=math.tau*i/6
         meshlib.sphere("Nemi | astrolabe pearl %d"%i,

@@ -182,12 +182,14 @@ def torus(name, center, major, minor, material, bone, plane="front", steps=48, s
             ux, uy, uz = math.cos(a), math.sin(a), 0.0
         centerline = Vector((cx + major * ux, cy + major * uy, cz + major * uz))
         normal = Vector((ux, uy, uz))
+        # The tube cross-section lies in the radial/axis plane. The
+        # circumferential direction is already supplied by the next ring.
         if plane == "front":
-            tangent = Vector((0, 1, 0)) if solid else Vector((-math.sin(a), 0, math.cos(a)))
+            tangent = Vector((0, 1, 0))
         elif plane == "side":
-            tangent = Vector((1, 0, 0)) if solid else Vector((0, -math.sin(a), math.cos(a)))
+            tangent = Vector((1, 0, 0))
         else:
-            tangent = Vector((0, 0, 1)) if solid else Vector((-math.sin(a), math.cos(a), 0))
+            tangent = Vector((0, 0, 1))
         for j in range(sides):
             b = math.tau * j / sides
             point = centerline + minor * (math.cos(b) * normal + math.sin(b) * tangent)
