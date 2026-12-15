@@ -6833,7 +6833,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         switch(profile)
         {
-            case "strike": case "barrier": case "salt-ward": case "heal-single": case "heal-team":
+            case "salt-ward": return "skill-shell-ward-v01";
+            case "strike": case "barrier": case "heal-single": case "heal-team":
             case "revive-heal": return "skill-heal-single-v03";
             case "relay-heal": case "sweep": case "double-strike": case "drag-strike":
             case "recoil-strike": case "fracture-strike": case "mark-strike":

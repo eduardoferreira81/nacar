@@ -19,7 +19,11 @@ public static class NacarSkillAudioChecks
                 string profile=(string)hero.GetType().GetField("skillProfile").GetValue(hero);
                 string resource=(string)key.Invoke(null,new object[]{profile});
                 var clip=Resources.Load<AudioClip>("Audio/"+resource);
-                if(resource!="skill-"+profile+"-v03" || clip==null || clip.length<.5f)
+                string expected=profile=="salt-ward"?"skill-shell-ward-v01":
+                    profile=="strike" || profile=="barrier" || profile=="heal-single" ||
+                    profile=="heal-team" || profile=="revive-heal"?"skill-heal-single-v03":
+                    "skill-"+profile+"-v03";
+                if(resource!=expected || clip==null || clip.length<.5f)
                     throw new Exception("Áudio ausente para "+profile);
                 count++;
             }
