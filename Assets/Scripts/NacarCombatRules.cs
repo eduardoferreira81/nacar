@@ -4,6 +4,11 @@ using UnityEngine;
 
 public static class NacarCombatRules
 {
+    // Cooldowns advance on the owner's next turn, including extra turns from initiative.
+    public static int TickCooldown(int remaining)
+    {
+        return Math.Max(0,remaining-1);
+    }
     private static readonly string[] Affinities={"Bruma","Nácar","Aurora","Vento"};
     public static int AffinityRelation(string attacker,string defender)
     {

@@ -5275,8 +5275,19 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         for(int i=0;i<enemyHp.Length;i++) if(enemyHp[i]>0) living.Add(-i-1);
         activeTurnActor=NacarCombatRules.AdvanceInitiative(living,combatTurnMeters,CombatActorSpeed);
         if(activeTurnActor==int.MinValue){enemyPhase=false;return;}
-        if(activeTurnActor>=0 && tacticalCooldown.ContainsKey(activeTurnActor) && tacticalCooldown[activeTurnActor]>0)
-            tacticalCooldown[activeTurnActor]--;
+        if(activeTurnActor>=0)
+        {
+            if(tacticalCooldown.ContainsKey(activeTurnActor))
+                tacticalCooldown[activeTurnActor]=NacarCombatRules.TickCooldown(tacticalCooldown[activeTurnActor]);
+            if(skillCooldown.ContainsKey(activeTurnActor))
+                skillCooldown[activeTurnActor]=NacarCombatRules.TickCooldown(skillCooldown[activeTurnActor]);
+        }
+        else if(activeTurnActor!=int.MinValue)
+        {
+            int enemy=-activeTurnActor-1;
+            if(enemy>=0 && enemy<enemySkillCooldown.Length)
+                enemySkillCooldown[enemy]=NacarCombatRules.TickCooldown(enemySkillCooldown[enemy]);
+        }
         roundTurnOrder.AddRange(living.OrderByDescending(actor=>combatTurnMeters[actor]));
     }
 
@@ -5514,7 +5525,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int heroId=CurrentHero(); Hero hero=Roster[heroId];
         if(special && skillCooldown.ContainsKey(heroId) && skillCooldown[heroId]>0)
         {
-            notice=hero.skill+" recarrega por mais "+skillCooldown[heroId]+" rodada(s)."; RenderPage(); return;
+            notice=hero.skill+" recarrega por mais "+skillCooldown[heroId]+" turno(s) do navegante."; RenderPage(); return;
         }
         if(special) PlayHeroSkillAnimation(heroId);
         bossChargeActorsNeeded.Remove(heroId);
@@ -6566,6 +6577,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void AdvanceTurn()
     {
+        if(activeTurnActor<0 && activeTurnActor!=int.MinValue)
+        {
+            int enemy=-activeTurnActor-1;
+            if(enemy>=0 && enemy<enemyDragTurns.Length)
+            {
+                enemyDragTurns[enemy]=NacarCombatRules.TickCooldown(enemyDragTurns[enemy]);
+                enemyFractureTurns[enemy]=NacarCombatRules.TickCooldown(enemyFractureTurns[enemy]);
+            }
+        }
         if(activeTurnActor!=int.MinValue) actorsThisRound.Add(activeTurnActor);
         if(enemiesAlive<=0){StartCoroutine(CompleteCurrentWave());return;}
         if(crew.All(id=>!heroHp.ContainsKey(id) || heroHp[id]<=0))
@@ -6585,8 +6605,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             round++;
             actorsThisRound.Clear();
-            foreach(int id in crew) if(skillCooldown.ContainsKey(id) && skillCooldown[id]>0) skillCooldown[id]--;
-            for(int i=0;i<enemySkillCooldown.Length;i++) if(enemySkillCooldown[i]>0) enemySkillCooldown[i]--;
         }
         PrepareRoundTurnOrder();
         enemyPhase=activeTurnActor<0;
@@ -6699,7 +6717,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         enemiesAlive=enemyHp.Count(h=>h>0);
         selectedTarget=0; markedEnemy=-1; round++;
         foreach(int enemy in new[]{-1,-2}) combatTurnMeters.Remove(enemy);
-        foreach(int id in crew) if(skillCooldown.ContainsKey(id) && skillCooldown[id]>0) skillCooldown[id]--;
         actorsThisRound.Clear();
         foreach(int id in crew)
             if(heroHp[id]>0) heroHp[id]=Math.Min(HeroMaxHp(id),heroHp[id]+Mathf.CeilToInt(HeroMaxHp(id)*.08f));
@@ -6823,8 +6840,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         notice=absorbed>0?Roster[target].name+" é protegido pela barreira de "+protector+" ("+absorbed+" absorvido).":Roster[target].name+" sofre "+damage+" de dano.";
         PlayEnemyAttackAnimation(enemyIndex);
         StartCoroutine(LungeActor(enemyIndex,true,target));
-        if(enemyDragTurns[enemyIndex]>0) enemyDragTurns[enemyIndex]--;
-        if(enemyFractureTurns[enemyIndex]>0) enemyFractureTurns[enemyIndex]--;
         RenderPage();
         yield return new WaitForSeconds(.65f);
         if(!IsBattleSession(session)) yield break;

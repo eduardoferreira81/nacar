@@ -16,6 +16,10 @@ public static class NacarCombatChecks
     public static void Run()
     {
         checks=0;
+        Equal(0,NacarCombatRules.TickCooldown(0),"Recarga pronta");
+        Equal(0,NacarCombatRules.TickCooldown(-1),"Recarga inválida");
+        Equal(1,NacarCombatRules.TickCooldown(2),"Primeiro turno do dono");
+        Equal(0,NacarCombatRules.TickCooldown(NacarCombatRules.TickCooldown(2)),"Segundo turno do dono");
         string[] affinities={"Bruma","Nácar","Aurora","Vento"};
         for(int a=0;a<4;a++)
             for(int d=0;d<4;d++)
