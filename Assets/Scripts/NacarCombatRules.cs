@@ -4,6 +4,12 @@ using UnityEngine;
 
 public static class NacarCombatRules
 {
+    public static int RevivalHealth(int maximum,int skillRank)
+    {
+        if(maximum<=0) return 0;
+        return Mathf.Clamp(Mathf.RoundToInt(maximum*(.20f+.025f*(Mathf.Clamp(skillRank,1,5)-1))),1,maximum);
+    }
+
     public const float CriticalChance=.10f;
     public static bool IsCritical(float roll)
     {

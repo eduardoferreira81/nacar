@@ -129,7 +129,7 @@
         "a": 1
       },
       "skill": "Véu de Sal",
-      "biography": "Costura névoa em torno de quem ainda resiste.",
+      "biography": "Reata os fios de névoa que ligam a tripulação, trazendo de volta quem caiu.",
       "hp": 142,
       "attack": 18,
       "speed": 25,
@@ -138,7 +138,7 @@
       "riggedModelResource": "Characters/Models/VeyraRigged",
       "skillAnimationTrigger": "Cast",
       "riggedModelScale": 1.5,
-      "skillProfile": "heal-single",
+      "skillProfile": "revive-heal",
       "barrierBonus": 0
     },
     {

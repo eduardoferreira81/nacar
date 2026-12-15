@@ -23,6 +23,12 @@ public static class NacarCombatChecks
         Equal(false,NacarCombatRules.IsCritical(float.NaN),"Sorteio indefinido");
         Equal(150,NacarCombatRules.CriticalDamage(100),"Multiplicador crítico");
         Equal(0,NacarCombatRules.CriticalDamage(-10),"Dano crítico mínimo");
+        Equal(20,NacarCombatRules.RevivalHealth(100,1),"Resgate inicial");
+        Equal(30,NacarCombatRules.RevivalHealth(100,5),"Resgate aprimorado");
+        Equal(20,NacarCombatRules.RevivalHealth(100,-1),"Grau mínimo de resgate");
+        Equal(30,NacarCombatRules.RevivalHealth(100,99),"Grau máximo de resgate");
+        Equal(0,NacarCombatRules.RevivalHealth(0,1),"Vida máxima inválida");
+        Equal(1,NacarCombatRules.RevivalHealth(1,1),"Vida mínima de resgate");
         Equal(0,NacarCombatRules.TickCooldown(0),"Recarga pronta");
         Equal(0,NacarCombatRules.TickCooldown(-1),"Recarga inválida");
         Equal(1,NacarCombatRules.TickCooldown(2),"Primeiro turno do dono");
