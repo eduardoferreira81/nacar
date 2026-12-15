@@ -2,6 +2,7 @@
   "regions": [
     {
       "key": "vigilia",
+      "story": ["Os faróis dos Terraços começaram a apagar. A tripulação segue as balizas para descobrir quem interrompeu a corrente.", "O portão da Vigília permanece fechado. Os guardiões de sal protegem a passagem até o farol central.", "Uma descarga percorre os terraços. O Arauto tomou o farol e precisa ser detido antes que a última luz se apague."],
       "footstepSurface": "pearlstone",
       "sceneryModules": [
         {"resource": "Campaign/Scenery/TrechoTerraço", "position": {"x": 0, "y": 0.018, "z": 30}, "rotation": {"x": 0, "y": 0, "z": 0}, "scale": 1, "repeatCount": 2, "repeatOffset": {"x": 0, "y": 0, "z": 8}},
@@ -77,6 +78,7 @@
     },
     {
       "key": "agulhas",
+      "story": ["A corrente leva a tripulação às ilhas suspensas. Sentinelas vigiam a passagem estreita entre os cristais.", "As balizas desviam a névoa até um arco quebrado. Uma manta guarda a rota pelo vidro celeste.", "No pouso das Agulhas, o Arauto reúne a pressão das correntes. Interrompa sua descarga para abrir caminho."],
       "formationWidthScale": 0.5,
       "footstepSurface": "slate",
       "enemy1ModelResource": "Characters/Models/NeedleMantaRigged",
@@ -154,6 +156,7 @@
     },
     {
       "key": "tormentas",
+      "story": ["Uma frente de íons cobre a Coroa. Os condutores recolhem a energia que atravessa a passagem.", "O núcleo acelera a tempestade. A tripulação precisa atravessar a sequência de condutores para chegar à coroa.", "O Arauto concentra a descarga final. Romper sua carga dará à tripulação tempo para avançar."],
       "formationWidthScale": 0.5,
       "footstepSurface": "storm",
       "enemy0ModelResource": "Characters/Models/StormConductorRigged",
@@ -229,6 +232,7 @@
     },
     {
       "key": "espiral",
+      "story": ["As lentes exteriores giram sem seus navegantes. Uma sentinela ainda protege a órbita do Observatório.", "O círculo das lentes responde a cada impacto. A tripulação precisa abrir espaço para alcançar o instrumento central.", "O pulso do Zênite reativa o guardião. Sua descarga pode restaurar parte da vida perdida."],
       "footstepSurface": "pearlstone",
       "sceneryModules": [
         {"resource": "Campaign/Scenery/MarcoOrbital", "position": {"x": -8, "y": 0, "z": 4}, "rotation": {"x": 0, "y": 30, "z": 0}, "scale": 0.85},

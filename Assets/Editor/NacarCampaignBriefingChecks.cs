@@ -15,6 +15,9 @@ public static class NacarCampaignBriefingChecks
             if(regions.Length==0 || method==null) throw new InvalidOperationException("Campaign catalog missing.");
             foreach(var region in regions)
             {
+                var story=(string[])region.GetType().GetField("story").GetValue(region);
+                if(story==null || story.Length!=3 || Array.Exists(story,string.IsNullOrWhiteSpace))
+                    throw new InvalidOperationException("História regional incompleta.");
                 var lines=(string[])method.Invoke(null,new[]{region,(object)1});
                 if(lines.Length!=3) throw new InvalidOperationException("Expected three wave briefings.");
                 for(int i=0;i<lines.Length;i++)

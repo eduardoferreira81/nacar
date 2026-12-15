@@ -78,6 +78,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private sealed class CampaignRegionRecord
     {
         public CampaignWaveRecord[] waves;
+        public string[] story;
         public string key;
         public string name;
         public string shortName;
@@ -796,6 +797,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     };
     private int previewRoute;
     private bool sweepConfirmation;
+    private bool campaignStoryOpen;
     private int sweepCount=1;
     private int victoryBatchCount=1;
     private float campaignAtlasScroll=1f;
@@ -1127,10 +1129,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         var input=EventSystem.current==null?null:EventSystem.current.currentSelectedGameObject;
         bool editing=input!=null && input.GetComponent<InputField>()!=null;
-        bool modal=revealRelicId>=0 || revealHeroId>=0 || summonOddsOpen || pendingSummonAction>=0 ||
+        bool modal=revealRelicId>=0 || revealHeroId>=0 || summonOddsOpen || pendingSummonAction>=0 || sweepConfirmation ||
             pendingShopOffer>=0 || pendingRecruit>=0 || pendingRelic>=0 || pendingRelicUpgrade>=0 ||
             pendingRelicSalvage>=0 || bulkSalvageOpen || sweepConfirmation || formationPresetsOpen ||
-            pendingTraining>=0 || pendingPromotion>=0 || pendingSkillUpgrade>=0 || comparisonCandidate>=0 ||
+            pendingTraining>=0 || pendingPromotion>=0 || pendingSkillUpgrade>=0 || comparisonCandidate>=0 || campaignStoryOpen ||
             targetPickerOpen || supportPickerOpen || combatHistoryOpen || codexSelected>=0;
         if(!Input.GetKeyDown(KeyCode.Escape))
         {
@@ -1159,7 +1161,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 pendingRelic=-1; pendingRelicUpgrade=-1; pendingRelicSalvage=-1; bulkSalvageOpen=false;
                 sweepConfirmation=false; formationPresetsOpen=false; pendingTraining=-1; pendingPromotion=-1;
                 pendingSkillUpgrade=-1; comparisonCandidate=-1; targetPickerOpen=false; supportPickerOpen=false;
-                supportTarget=-1; combatHistoryOpen=false; codexSelected=-1;
+                supportTarget=-1; combatHistoryOpen=false; codexSelected=-1; campaignStoryOpen=false;
                 RenderPage(); return;
             case 2: ChangePage(pageBeforeSettings); return;
             case 3: OpenAudioSettings(); return;
@@ -3235,7 +3237,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(next!=Page.Armory) { pendingRelicSalvage=-1; bulkSalvageOpen=false; }
         if(next!=Page.Codex) { codexSelected=-1; pendingRecruit=-1; }
         if(next==Page.Campaign) { previewDifficulty=campaignDifficulty; previewRoute=stage; }
-        if(next!=Page.Campaign) sweepConfirmation=false;
+        if(next!=Page.Campaign) { sweepConfirmation=false; campaignStoryOpen=false; }
         if(next!=Page.Shop) pendingShopOffer=-1;
         Time.timeScale=NacarBattleSpeed.TimeScale(next==Page.Settings,next==Page.Expedition,battleSpeed);
         if(next!=Page.Expedition && next!=Page.Settings && victoryPending)
@@ -3690,6 +3692,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         else if(previewBest==3) detail.text+="\nTodas as estrelas conquistadas.";
         detail.resizeTextForBestFit=true; detail.resizeTextMinSize=9; detail.resizeTextMaxSize=15;
         Position(detail.rectTransform,new Vector2(.32f,.045f),new Vector2(.75f,.13f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var story=MakeButton(content,"HISTÓRIA",new Color(.12f,.26f,.27f),gold,13,()=>{campaignStoryOpen=true;RenderPage();});
+        Position(story.GetComponent<RectTransform>(),new Vector2(.76f,.16f),new Vector2(.95f,.21f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var enter=MakeButton(content,"INICIAR  ·  "+ExpeditionEnergyCost+" ⚡",new Color(.66f,.42f,.25f),ink,13,()=>SelectCampaignStage(previewRoute));
         Position(enter.GetComponent<RectTransform>(),new Vector2(.76f,.10f),new Vector2(.95f,.15f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         RefreshEnergy();
@@ -3698,6 +3702,28 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         sweep.interactable=NacarCampaignRewards.CanCompleteInstantly(previewRoute,DifficultyProgress(previewDifficulty),CampaignStageCount,best,energy,ExpeditionEnergyCost);
         Position(sweep.GetComponent<RectTransform>(),new Vector2(.76f,.045f),new Vector2(.95f,.095f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         if(sweepConfirmation) RenderSweepConfirmation();
+        if(campaignStoryOpen) RenderCampaignStory(previewRegion);
+    }
+
+    private void RenderCampaignStory(CampaignRegionRecord region)
+    {
+        var veil=MakePanel(uiSafeRoot,"História da expedição",new Color(.008f,.025f,.03f,.96f));
+        Stretch(veil.rectTransform,0,0,0,0);
+        var card=MakeFramedPanel(veil.transform,"Relato de rota");
+        Position(card.rectTransform,new Vector2(.20f,.14f),new Vector2(.80f,.86f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var heading=MakeText(card.transform,"Região",26,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+        heading.text=region==null?"Relato indisponível":region.name;
+        Position(heading.rectTransform,new Vector2(.06f,.82f),new Vector2(.94f,.96f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        for(int i=0;i<3;i++)
+        {
+            var line=MakeText(card.transform,"Relato "+i,17,gold,TextAnchor.MiddleLeft,FontStyle.Normal);
+            line.text="ONDA "+(i+1)+"  ·  "+(region!=null && region.story!=null && i<region.story.Length?region.story[i]:"");
+            line.resizeTextForBestFit=true; line.resizeTextMinSize=11; line.resizeTextMaxSize=17;
+            float y=.59f-i*.18f;
+            Position(line.rectTransform,new Vector2(.08f,y),new Vector2(.92f,y+.17f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        }
+        var close=MakeButton(card.transform,"FECHAR",new Color(.12f,.26f,.27f),ink,14,()=>{campaignStoryOpen=false;RenderPage();});
+        Position(close.GetComponent<RectTransform>(),new Vector2(.32f,.035f),new Vector2(.68f,.14f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
     }
 
     private void RenderSweepConfirmation()
