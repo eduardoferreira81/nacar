@@ -6,6 +6,51 @@ using UnityEngine;
 
 public static class NacarCodexPreview
 {
+    public static void RenderBatchDetailFromCommandLine()
+    {
+        GameObject cameraObject=null,host=null,canvasObject=null;
+        RenderTexture target=null; Texture2D pixels=null;
+        var previous=RenderTexture.active;
+        try
+        {
+            cameraObject=new GameObject("Batch detail preview camera",typeof(Camera)); cameraObject.tag="MainCamera";
+            var camera=cameraObject.GetComponent<Camera>();
+            host=new GameObject("Batch detail preview"); var game=host.AddComponent<NacarGameBootstrap>();
+            void Invoke(string method) { typeof(NacarGameBootstrap).GetMethod(method,Flags).Invoke(game,null); }
+            Set(game,"gameCamera",camera); Set(game,"armoryPreviewMode",true); Invoke("LoadGame");
+            Invoke("CreateWorld"); Invoke("CreateInterface"); canvasObject=GameObject.Find("Nacar Interface");
+            var canvas=canvasObject.GetComponent<Canvas>(); canvas.renderMode=RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera=camera; canvas.planeDistance=1;
+            var page=typeof(NacarGameBootstrap).GetField("page",Flags);
+            page.SetValue(game,Enum.Parse(page.FieldType,"Summon"));
+            var ids=(System.Collections.Generic.List<int>)typeof(NacarGameBootstrap).GetField("revealBatchIds",Flags).GetValue(game);
+            var duplicates=(System.Collections.Generic.List<bool>)typeof(NacarGameBootstrap).GetField("revealBatchDuplicates",Flags).GetValue(game);
+            ids.AddRange(new[]{0,1,2,3,4,5,6,7,8,9});
+            for(int i=0;i<10;i++) duplicates.Add(i%3==0);
+            Set(game,"revealHeroId",0); Set(game,"revealBatchSelected",1);
+            Set(game,"revealBatchAnimated",true); Set(game,"revealBatchDetail",true);
+            Invoke("RenderPage"); Invoke("UpdateFooterSelection");
+            target=new RenderTexture(1440,810,24); camera.targetTexture=target; camera.aspect=16f/9f;
+            pixels=new Texture2D(1440,810,TextureFormat.RGB24,false);
+            Canvas.ForceUpdateCanvases(); camera.Render(); RenderTexture.active=target;
+            pixels.ReadPixels(new Rect(0,0,1440,810),0,0); pixels.Apply();
+            string root=Directory.GetParent(Application.dataPath).FullName;
+            string output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","UI")); Directory.CreateDirectory(output);
+            File.WriteAllBytes(Path.Combine(output,"nacar-batch-detail.png"),pixels.EncodeToPNG());
+            Debug.Log("NACAR_BATCH_DETAIL_PREVIEW_READY");
+        }
+        catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }
+        finally
+        {
+            RenderTexture.active=previous;
+            if(canvasObject!=null) UnityEngine.Object.DestroyImmediate(canvasObject);
+            if(host!=null) UnityEngine.Object.DestroyImmediate(host);
+            if(cameraObject!=null) UnityEngine.Object.DestroyImmediate(cameraObject);
+            if(pixels!=null) UnityEngine.Object.DestroyImmediate(pixels);
+            if(target!=null) { target.Release(); UnityEngine.Object.DestroyImmediate(target); }
+        }
+        EditorApplication.Exit(0);
+    }
     public static void RenderVictoryPerformanceFromCommandLine()
     {
         GameObject cameraObject=null,host=null,canvasObject=null;

@@ -21,3 +21,11 @@ O tutorial guiou a seleção de Campeões, a colocação de um artefato e a volt
 Na entrada de combate a câmera apresentou a ponte em plano aberto e aproximou-se dos combatentes. Parapeitos, piso, bandeiras, chuva e sombras permaneceram visíveis como parte da cena. Durante a ação, os controles de auto e velocidade ficaram discretos nas bordas. A sessão observada estava no começo da campanha, com vários modos ainda bloqueados.
 
 Direção para Nácar: usar a praça como navegação visual, manter as funções da coleção acessíveis e reservar o centro da tela de batalha para a cena. Os nomes, materiais, personagens e regras continuam originais.
+
+## Equipamento observado no tutorial
+
+Na ficha de Elhain, selecionar um encaixe abriu o depósito filtrado e mostrou uma prévia do ganho de vida. O capacete equipado completou duas peças do conjunto Life, cujo bônus informado era +15% de HP. O tutorial mostrou o ícone do conjunto, a consulta ao bônus e a tela de melhoria com custo em prata.
+
+No exemplo observado, o capacete passou de +0 a +4 com custos de 120, 200, 350 e 500 de prata. O atributo principal passou de 60 a 319 de HP e no nível 4 apareceu DEF 2% como subatributo. A tela indicava novos subatributos nos níveis 4, 8, 12 e 16. A chance era indicada como certa nos primeiros passos e alta após +4. Estes valores descrevem apenas a peça observada.
+
+Para Nácar, a ficha pode mostrar o ganho antes de equipar, os conjuntos ativos e os marcos de melhoria em um painel legível. Custos, probabilidades e nomes devem seguir a economia própria do jogo.

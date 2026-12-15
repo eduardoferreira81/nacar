@@ -724,6 +724,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private readonly List<bool> revealBatchDuplicates = new List<bool>();
     private int revealBatchSelected=-1;
     private bool revealBatchAnimated;
+    private bool revealBatchDetail;
     private bool revealBatchSkip;
     private GameObject crewRevealRoot;
     private int selectedHero;
@@ -1162,6 +1163,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             case 1:
                 if(revealRelicId>=0) { DismissRelicReveal(false); return; }
+                if(revealHeroId>=0 && revealBatchDetail) { revealBatchDetail=false; RenderPage(); return; }
                 if(revealHeroId>=0) { DismissCrewReveal(); return; }
                 if(pendingRecruit>=0) { pendingRecruit=-1; RenderPage(); return; }
                 summonOddsOpen=false; pendingSummonAction=-1; pendingShopOffer=-1; pendingRecruit=-1;
@@ -4852,6 +4854,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         revealBatchIds.Clear(); revealBatchDuplicates.Clear();
         revealBatchSelected=-1;
         revealBatchAnimated=false;
+        revealBatchDetail=false;
         revealBatchSkip=false;
         for(int i=0;i<calls;i++)
         {
@@ -4971,6 +4974,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         bool hasNew=!revealBatchDuplicates[selected];
         var close=MakeButton(veil.transform,hasNew?"VER NA TRIPULAÇÃO":"CONTINUAR",new Color(.66f,.42f,.25f),Color.white,18,DismissCrewReveal);
         Position(close.GetComponent<RectTransform>(),new Vector2(.36f,.055f),new Vector2(.64f,.125f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var inspect=MakeButton(veil.transform,"INSPECIONAR ROTA",new Color(.10f,.23f,.25f),gold,14,()=>
+        { revealBatchDetail=true; RenderPage(); });
+        inspect.interactable=!animate;
+        Position(inspect.GetComponent<RectTransform>(),new Vector2(.055f,.055f),new Vector2(.31f,.125f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var group=veil.gameObject.AddComponent<CanvasGroup>();
         group.alpha=1f;
         if(animate)
@@ -4979,12 +4986,39 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             close.interactable=false;
             var skip=MakeButton(veil.transform,"REVELAR TUDO",new Color(.13f,.27f,.29f),gold,16,()=>revealBatchSkip=true);
             Position(skip.GetComponent<RectTransform>(),new Vector2(.70f,.055f),new Vector2(.94f,.125f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
-            StartCoroutine(AnimateCrewBatchReveal(group,cards,cardGroups,close,skip,detail));
+            StartCoroutine(AnimateCrewBatchReveal(group,cards,cardGroups,close,skip,detail,inspect));
         }
         else foreach(var card in cards) card.localScale=Vector3.one;
+        if(revealBatchDetail && !animate) RenderBatchRouteDetail(veil.transform,selected);
     }
 
-    private IEnumerator AnimateCrewBatchReveal(CanvasGroup group,Transform[] cards,CanvasGroup[] cardGroups,Button close,Button skip,Text detail)
+    private void RenderBatchRouteDetail(Transform parent,int index)
+    {
+        if(index<0 || index>=revealBatchIds.Count) return;
+        Hero hero=Roster[revealBatchIds[index]];
+        var overlay=MakePanel(parent,"Inspeção de rota",new Color(.008f,.022f,.028f,.98f));
+        Stretch(overlay.rectTransform,0,0,0,0);
+        var card=MakeFramedPanel(overlay.transform,"Ficha da rota");
+        Position(card.rectTransform,new Vector2(.15f,.12f),new Vector2(.85f,.88f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        AddFullBodyIllustration(card.transform,hero,new Vector2(.05f,.12f),new Vector2(.43f,.89f));
+        void Label(string text,int size,Color color,float bottom,float top,FontStyle style)
+        {
+            var label=MakeText(card.transform,"Detalhe da rota",size,color,TextAnchor.MiddleLeft,style);
+            label.text=text; label.resizeTextForBestFit=true; label.resizeTextMinSize=11; label.resizeTextMaxSize=size;
+            Position(label.rectTransform,new Vector2(.47f,bottom),new Vector2(.94f,top),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        }
+        Label(hero.rarity.ToUpper()+"  ·  "+hero.affinity.ToUpper(),14,RarityColor(hero.rarity),.84f,.94f,FontStyle.Bold);
+        Label(hero.name,32,ink,.73f,.84f,FontStyle.Bold);
+        Label(hero.title+"  /  "+hero.role,16,gold,.63f,.73f,FontStyle.Normal);
+        Label("VIDA "+hero.hp+"   ·   ATAQUE "+hero.attack+"   ·   VEL. "+hero.speed,14,ink,.52f,.63f,FontStyle.Bold);
+        Label("TÉCNICA  /  "+hero.skill,16,ink,.41f,.52f,FontStyle.Bold);
+        Label(NacarPassiveRules.Description(hero.passive),15,muted,.20f,.41f,FontStyle.Normal);
+        var back=MakeButton(card.transform,"VOLTAR AO LOTE",new Color(.12f,.29f,.30f),gold,15,()=>
+        { revealBatchDetail=false; RenderPage(); });
+        Position(back.GetComponent<RectTransform>(),new Vector2(.47f,.06f),new Vector2(.94f,.17f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+    }
+
+    private IEnumerator AnimateCrewBatchReveal(CanvasGroup group,Transform[] cards,CanvasGroup[] cardGroups,Button close,Button skip,Text detail,Button inspect)
     {
         float elapsed=0f;
         while(group!=null && elapsed<NacarRevealRules.BatchDuration(cards.Length) && !revealBatchSkip)
@@ -5009,6 +5043,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             cardGroups[i].blocksRaycasts=true;
         }
         if(close!=null) close.interactable=true;
+        if(inspect!=null) inspect.interactable=true;
         if(skip!=null) Destroy(skip.gameObject);
         if(detail!=null) detail.gameObject.SetActive(true);
     }
@@ -5257,6 +5292,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         revealDirectRecruit=false;
         revealBatchIds.Clear(); revealBatchDuplicates.Clear();
         revealBatchSelected=-1;
+        revealBatchDetail=false;
         if(crewRevealRoot!=null) Destroy(crewRevealRoot);
         crewRevealRoot=null;
         notice="";
