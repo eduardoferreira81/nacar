@@ -10,7 +10,7 @@ using UnityEngine.UI;
 
 public sealed class NacarGameBootstrap : MonoBehaviour
 {
-    private enum Page { Bastion, Crew, Summon, Armory, Expedition, Codex, Journey, Settings, Campaign }
+    private enum Page { Bastion, Crew, Summon, Armory, Expedition, Codex, Journey, Settings, Campaign, Shop }
     private enum Role { Vanguarda, Vigia, Tecela, Guardiao }
     private enum AutomaticTargetPolicy { Brecha, MenorVida, ProximoTurno }
 #if UNITY_EDITOR
@@ -523,6 +523,22 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int dailySummonCount;
     private int dailyImprovementCount;
     private int dailyTaskClaimedMask;
+    private int shopDay;
+    private int shopPurchases;
+    private int pendingShopOffer=-1;
+    private sealed class ShopOffer
+    {
+        public string name,description;
+        public int cost,limit,amount;
+        public ShopOffer(string name,string description,int cost,int limit,int amount)
+        { this.name=name; this.description=description; this.cost=cost; this.limit=limit; this.amount=amount; }
+    }
+    private static readonly ShopOffer[] ShopOffers={
+        new ShopOffer("Carga de Energia","Recupera até 10 de energia.",160,2,10),
+        new ShopOffer("Núcleos de Eco","Materiais para promover navegantes.",180,3,2),
+        new ShopOffer("Bruma de Ascensão","Materiais para ascender navegantes.",160,3,2),
+        new ShopOffer("Selos de Técnica","Materiais para aprimorar habilidades.",140,3,2)
+    };
     private bool victoryDailyContractReward;
     private int victoryRelicId=-1;
     private int relicMilestoneStage;
@@ -704,6 +720,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         dailySummonCount=Mathf.Max(0,PlayerPrefs.GetInt("nacar_daily_summons",0));
         dailyImprovementCount=Mathf.Max(0,PlayerPrefs.GetInt("nacar_daily_improvements",0));
         dailyTaskClaimedMask=PlayerPrefs.GetInt("nacar_daily_claimed",0)&6;
+        shopDay=PlayerPrefs.GetInt("nacar_shop_day",CurrentLocalDayStamp());
+        shopPurchases=PlayerPrefs.GetInt("nacar_shop_purchases",0);
+        RefreshShopDay();
         relicMilestoneStage=PlayerPrefs.GetInt("nacar_relic_milestone_stage",Mathf.Max(0,((stage-1)/3)*3));
         long.TryParse(PlayerPrefs.GetString("nacar_energy_tick","0"),out energyLastRechargeUnix);
         if(energyLastRechargeUnix<=0) energyLastRechargeUnix=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -810,6 +829,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PlayerPrefs.SetInt("nacar_daily_summons", dailySummonCount);
         PlayerPrefs.SetInt("nacar_daily_improvements", dailyImprovementCount);
         PlayerPrefs.SetInt("nacar_daily_claimed", dailyTaskClaimedMask);
+        PlayerPrefs.SetInt("nacar_shop_day",shopDay);
+        PlayerPrefs.SetInt("nacar_shop_purchases",shopPurchases);
         PlayerPrefs.SetString("nacar_energy_tick", energyLastRechargeUnix.ToString());
         PlayerPrefs.SetInt("nacar_summons", summons);
         PlayerPrefs.SetString("nacar_owned", string.Join(",", owned.Select(x => x.ToString()).ToArray()));
@@ -855,6 +876,38 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         dailyImprovementCount=Mathf.Min(999,dailyImprovementCount+1);
     }
     private bool IsDailyTaskClaimed(int taskId) { return (dailyTaskClaimedMask&(1<<taskId))!=0; }
+    private void RefreshShopDay()
+    {
+        int today=CurrentLocalDayStamp();
+        if(shopDay!=today) { shopDay=today; shopPurchases=0; }
+    }
+    private int ShopPurchaseCount(int offer) { return (shopPurchases>>(offer*4))&15; }
+    private bool CanBuyShopOffer(int offer)
+    {
+        if(offer<0 || offer>=ShopOffers.Length) return false;
+        ShopOffer item=ShopOffers[offer];
+        return pearls>=item.cost && ShopPurchaseCount(offer)<item.limit && (offer!=0 || energy<MaxEnergy);
+    }
+    private void ConfirmShopOffer(int offer)
+    {
+        RefreshShopDay(); RefreshEnergy();
+        if(!CanBuyShopOffer(offer)) { pendingShopOffer=-1; notice="Oferta indisponível. Confira saldo e limite diário."; RenderPage(); return; }
+        ShopOffer item=ShopOffers[offer];
+        pearls-=item.cost;
+        shopPurchases+=1<<(offer*4);
+        switch(offer)
+        {
+            case 0: energy=Mathf.Min(MaxEnergy,energy+item.amount); break;
+            case 1: echoCores+=item.amount; break;
+            case 2: tideMist+=item.amount; break;
+            case 3: skillSeals+=item.amount; break;
+        }
+        pendingShopOffer=-1;
+        SaveGame();
+        PlaySfx("ui-recruit-reveal-v01");
+        notice="Compra concluída · "+item.name+" adicionada aos recursos.";
+        RenderPage();
+    }
     private void ClaimDailyTaskReward(int taskId)
     {
         EnsureDailyTaskProgressIsCurrent();
@@ -1964,6 +2017,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void ChangePage(Page next)
     {
+        if(next!=Page.Shop) pendingShopOffer=-1;
         Time.timeScale=next==Page.Settings?0f:1f;
         if(next!=Page.Expedition && victoryPending)
         {
@@ -2000,7 +2054,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         UpdateResources();
         // Keep a visual environment behind every collection/menu page. The
         // summon screen hides the 3D bastion, so it needs this authored sky too.
-        if(page==Page.Crew || page==Page.Summon || page==Page.Armory || page==Page.Codex || page==Page.Journey || page==Page.Settings) RenderMenuBackdrop();
+        if(page==Page.Crew || page==Page.Summon || page==Page.Armory || page==Page.Codex || page==Page.Journey || page==Page.Settings || page==Page.Shop || page==Page.Campaign) RenderMenuBackdrop();
         switch(page)
         {
             case Page.Bastion: RenderBastion(); break;
@@ -2009,6 +2063,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             case Page.Armory: RenderArmory(); break;
             case Page.Expedition: RenderBattle(); break;
             case Page.Campaign: RenderCampaign(); break;
+            case Page.Shop: RenderShop(); break;
             case Page.Codex: RenderCodex(); break;
             case Page.Journey: RenderJourney(); break;
             case Page.Settings: RenderAudioSettings(); break;
@@ -2071,6 +2126,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(enter.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(20,8),new Vector2(-20,44));
         var map=MakeButton(content,"MAPA DA CAMPANHA   ›",new Color(.12f,.28f,.30f),gold,14,()=>ChangePage(Page.Campaign));
         Position(map.GetComponent<RectTransform>(),new Vector2(.04f,.105f),new Vector2(.39f,.155f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var shop=MakeButton(content,"LOJA DAS CORRENTES   ›",new Color(.20f,.22f,.34f),gold,14,()=>ChangePage(Page.Shop));
+        Position(shop.GetComponent<RectTransform>(),new Vector2(.61f,.105f),new Vector2(.96f,.17f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var task=MakePanel(content,"Contract card",new Color(.035f,.12f,.14f,.91f));
         Position(task.rectTransform,new Vector2(.68f,.50f),new Vector2(.96f,.80f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var ttitle=MakeText(task.transform,"Contract",11,gold,TextAnchor.MiddleLeft,FontStyle.Bold); ttitle.text="JORNADA DIÁRIA   ›";
@@ -2214,6 +2271,51 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         var back=MakeButton(content,"VOLTAR AO BASTIÃO",new Color(.055f,.15f,.16f),gold,14,()=>ChangePage(Page.Bastion));
         Position(back.GetComponent<RectTransform>(),new Vector2(.05f,.055f),new Vector2(.30f,.12f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+    }
+
+    private void RenderShop()
+    {
+        RefreshShopDay(); RefreshEnergy();
+        var title=MakeText(content,"Shop title",34,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
+        title.text="Loja das Correntes";
+        Position(title.rectTransform,new Vector2(.05f,.80f),new Vector2(.78f,.91f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var intro=MakeText(content,"Shop description",15,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
+        intro.text="Troque Pérolas por recursos. As ofertas se renovam à meia-noite local.";
+        Position(intro.rectTransform,new Vector2(.05f,.73f),new Vector2(.93f,.80f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        for(int i=0;i<ShopOffers.Length;i++)
+        {
+            int offer=i;
+            ShopOffer item=ShopOffers[i];
+            float x=.05f+(i%2)*.46f, y=i<2?.43f:.18f;
+            var card=MakeFramedPanel(content,"Shop offer - "+item.name);
+            Position(card.rectTransform,new Vector2(x,y),new Vector2(x+.44f,y+.23f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            var heading=MakeText(card.transform,"Offer title",22,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
+            heading.text=item.name;
+            Position(heading.rectTransform,new Vector2(.08f,.69f),new Vector2(.94f,.94f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            var description=MakeText(card.transform,"Offer details",14,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
+            description.text=item.description+"  ·  "+ShopPurchaseCount(i)+"/"+item.limit+" hoje";
+            Position(description.rectTransform,new Vector2(.08f,.42f),new Vector2(.94f,.68f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            string label=ShopPurchaseCount(i)>=item.limit?"LIMITE DIÁRIO":i==0 && energy>=MaxEnergy?"ENERGIA CHEIA":item.cost+" PÉROLAS  ·  COMPRAR";
+            var buy=MakeButton(card.transform,label,new Color(.23f,.27f,.39f),ink,15,()=>{pendingShopOffer=offer; RenderPage();});
+            Position(buy.GetComponent<RectTransform>(),new Vector2(.08f,.08f),new Vector2(.92f,.38f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            buy.interactable=CanBuyShopOffer(i);
+        }
+        var back=MakeButton(content,"VOLTAR AO BASTIÃO",new Color(.07f,.15f,.17f),gold,14,()=>ChangePage(Page.Bastion));
+        Position(back.GetComponent<RectTransform>(),new Vector2(.05f,.075f),new Vector2(.32f,.14f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        if(pendingShopOffer>=0 && pendingShopOffer<ShopOffers.Length)
+        {
+            int offer=pendingShopOffer;
+            ShopOffer item=ShopOffers[offer];
+            var veil=MakePanel(content,"Shop confirmation",new Color(.01f,.025f,.03f,.98f));
+            Stretch(veil.rectTransform,0,0,0,0);
+            var prompt=MakeText(veil.transform,"Confirm offer",24,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+            prompt.text="Comprar "+item.name+" por "+item.cost+" Pérolas?";
+            Position(prompt.rectTransform,new Vector2(.12f,.53f),new Vector2(.88f,.68f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            var confirm=MakeButton(veil.transform,"CONFIRMAR",new Color(.29f,.35f,.45f),ink,16,()=>ConfirmShopOffer(offer));
+            Position(confirm.GetComponent<RectTransform>(),new Vector2(.19f,.32f),new Vector2(.48f,.43f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            var cancel=MakeButton(veil.transform,"CANCELAR",new Color(.10f,.18f,.20f),ink,16,()=>{pendingShopOffer=-1; RenderPage();});
+            Position(cancel.GetComponent<RectTransform>(),new Vector2(.52f,.32f),new Vector2(.81f,.43f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
     }
 
     private void SelectCampaignStage(int route)
@@ -2459,6 +2561,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(small.rectTransform,new Vector2(.48f,.17f),new Vector2(.95f,.21f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
         var purchaseNote=MakeText(content,"Purchase note",10,muted,TextAnchor.MiddleRight,FontStyle.Normal); purchaseNote.text="Protótipo: compras reais desativadas; moedas vêm de batalhas.";
         Position(purchaseNote.rectTransform,new Vector2(.48f,.13f),new Vector2(.95f,.17f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
+        var shop=MakeButton(content,"LOJA DAS CORRENTES  ›",new Color(.20f,.22f,.34f),gold,13,()=>ChangePage(Page.Shop));
+        Position(shop.GetComponent<RectTransform>(),new Vector2(.52f,.055f),new Vector2(.95f,.12f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
     }
 
     private void RenderAltar()
@@ -2997,7 +3101,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private string PickRelicRarity()
     {
         float roll=UnityEngine.Random.value;
-        return roll<.56f?"Vela":roll<.86f?"Cardume":roll<.98f?"Maré":"Aurora";
+        foreach(RarityRecord rate in rarityRates)
+        {
+            roll-=rate.chance;
+            if(roll<0f) return rate.name;
+        }
+        return rarityRates[rarityRates.Length-1].name;
     }
 
     private string RelicDetail(int attack,int health)
