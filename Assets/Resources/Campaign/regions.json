@@ -3,6 +3,7 @@
     {
       "key": "vigilia",
       "sceneryModules": [
+        {"resource": "Campaign/Scenery/TrechoTerraço", "position": {"x": 0, "y": 0.018, "z": 30}, "rotation": {"x": 0, "y": 0, "z": 0}, "scale": 1, "repeatCount": 2, "repeatOffset": {"x": 0, "y": 0, "z": 8}},
         {"resource": "Campaign/Scenery/BalizaVigilia", "position": {"x": -7.4, "y": 0, "z": -1}, "rotation": {"x": 0, "y": 0, "z": 0}, "scale": 0.8},
         {"resource": "Campaign/Scenery/BalizaVigilia", "position": {"x": 7.4, "y": 0, "z": 5}, "rotation": {"x": 0, "y": 35, "z": 0}, "scale": 0.9},
         {"resource": "Campaign/Scenery/BalizaVigilia", "position": {"x": -7.4, "y": 0, "z": 11}, "rotation": {"x": 0, "y": 0, "z": 0}, "scale": 1.1},

@@ -1,5 +1,9 @@
 # Nácar: Ecos da Corrente
 
+## Recrutamento pelo códice
+
+O códice permite recrutar um navegante específico com Pérolas de Maré. Os custos são 40 para Vela, 70 para Cardume, 120 para Maré e 240 para Aurora. A confirmação mostra o saldo e impede compras duplicadas ou sem saldo. O recrutamento direto preserva a contagem de chamadas da garantia. `NacarRecruitExchangeChecks.RunFromCommandLine` verifica as regras.
+
 ## Contratos de Caçada
 
 Cada Caçada permite escolher Rota livre ou um dos três contratos. Corrente rápida antecipa a iniciativa inimiga, Águas escassas reduz a recuperação entre ondas e Cerco do arauto aumenta o dano da descarga do chefe. Contratos concedem 20% mais Conchas. A condição escolhida acompanha o checkpoint da batalha. `NacarHuntContractChecks` verifica as regras e a entrada de iniciativa.

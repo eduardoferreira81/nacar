@@ -17,6 +17,12 @@ Nos Terraços da Vigília, os encontros ficam nos pontos Z = 0, 7,2 e 14,4 do Un
 4. Adicionar adereços reutilizáveis por `sceneryModules`, quando necessário. Cada módulo referencia um prefab e aceita posição, rotação, escala e repetição com variação determinística.
 5. Validar o catálogo com `NacarTravelChecks` e gerar imagens das ondas com `NacarRegionalArenaPreview.RenderTravelProofFromCommandLine`. Conferir também a legibilidade e o desempenho na build Android.
 
+## Trechos reutilizáveis
+
+O prefab `Campaign/Scenery/TrechoTerraço` contém piso e bordas de basalto em 3D. Suas extremidades ficam em Z = -4 e 4, permitindo repetições a cada 8 unidades. A Vigília inclui dois trechos após a geometria principal. A posição e o deslocamento de repetição ficam em `sceneryModules`. Para criar uma rota mais longa, estenda o piso, acrescente marcos laterais e configure os pontos de encontro. Confira as emendas, a altura do piso e a visão da câmera em cada onda.
+
+`NacarRouteSegmentSetup.BuildFromCommandLine` recria o prefab e seus materiais. `NacarRouteSegmentChecks.RunFromCommandLine` verifica as dimensões e os modos do catálogo. Os trechos são uma base reutilizável para novos cenários com identidade visual própria.
+
 Os personagens e os cenários podem crescer por catálogos independentes. Cada cenário novo exige arte, materiais, iluminação e revisão de enquadramento próprios.
 
 ## Superfícies

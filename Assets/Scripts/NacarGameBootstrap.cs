@@ -707,6 +707,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int pendingRelicUpgrade=-1;
     private int pendingRelicSalvage=-1;
     private GameObject equipmentDialog;
+    private GameObject recruitDialog;
     private int crewRoleFilter=-1;
     private string crewSearch="",codexSearch="";
     private int crewSort,codexSort;
@@ -714,6 +715,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int codexRoleFilter=-1;
     private int codexOwnershipFilter=0;
     private int codexSelected=-1;
+    private int pendingRecruit=-1;
+    private bool revealDirectRecruit;
     private float codexScrollPosition=1f;
     private int selectedTarget;
     private GameObject targetMarker;
@@ -3129,7 +3132,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(next!=Page.Armory) pendingRelic=-1;
         if(next!=Page.Armory) pendingRelicUpgrade=-1;
         if(next!=Page.Armory) pendingRelicSalvage=-1;
-        if(next!=Page.Codex) codexSelected=-1;
+        if(next!=Page.Codex) { codexSelected=-1; pendingRecruit=-1; }
         if(next==Page.Campaign) { previewDifficulty=campaignDifficulty; previewRoute=stage; }
         if(next!=Page.Campaign) sweepConfirmation=false;
         if(next!=Page.Shop) pendingShopOffer=-1;
@@ -3192,6 +3195,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void RenderPage()
     {
+        if(recruitDialog!=null) { Destroy(recruitDialog);recruitDialog=null; }
         if(equipmentDialog!=null) { Destroy(equipmentDialog);equipmentDialog=null; }
         if(summonDialog!=null){Destroy(summonDialog);summonDialog=null;}
         RefreshMusicForPage();
@@ -4624,7 +4628,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         AddFullBodyIllustration(card.transform,hero,new Vector2(.025f,.08f),new Vector2(.47f,.96f));
 
         var stamp=MakeText(card.transform,"Reveal stamp",12,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
-        stamp.text=revealFromPearlExchange?"FRAGMENTO DO MERIDIANO   /   ROTA GARANTIDA":"BÚSSOLA DO MERIDIANO   /   REGISTRO DE ROTA";
+        stamp.text=revealDirectRecruit?"CÓDICE   /   RECRUTAMENTO DIRETO":revealFromPearlExchange?"FRAGMENTO DO MERIDIANO   /   ROTA GARANTIDA":"BÚSSOLA DO MERIDIANO   /   REGISTRO DE ROTA";
         Position(stamp.rectTransform,new Vector2(.52f,.84f),new Vector2(.95f,.91f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var rarity=MakeText(card.transform,"Reveal rarity",18,accent,TextAnchor.MiddleLeft,FontStyle.Bold);
         rarity.text=hero.rarity.ToUpper()+"   ·   "+hero.role.ToString().ToUpper();
@@ -4646,7 +4650,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Stretch(resultText.rectTransform,14,8,14,8);
         var guarantee=MakeText(card.transform,"Summon guarantee progress",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
         int callsUntilGuarantee=10-(summons%10);
-        guarantee.text=revealFromPearlExchange
+        guarantee.text=revealDirectRecruit?"RECRUTAMENTO GARANTIDO   /   CHAMADAS PRESERVADAS":revealFromPearlExchange
             ?"TROCA DE 60 PÉROLAS   /   FORA DA GARANTIA POR CHAMADAS"
             :"PRÓXIMA GARANTIA "+GuaranteeRarityLabel+"   /   "+callsUntilGuarantee+" CHAMADA"+(callsUntilGuarantee==1?"":"S");
         Position(guarantee.rectTransform,new Vector2(.52f,.15f),new Vector2(.95f,.20f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
@@ -4830,6 +4834,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int id=batch?revealBatchIds[inspected]:revealHeroId;
         revealHeroId=-1;
         revealFromPearlExchange=false;
+        revealDirectRecruit=false;
         revealBatchIds.Clear(); revealBatchDuplicates.Clear();
         revealBatchSelected=-1;
         if(crewRevealRoot!=null) Destroy(crewRevealRoot);
@@ -5261,12 +5266,40 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var close=MakeButton(panel.transform,"FECHAR",new Color(.09f,.23f,.24f),gold,14,()=>{codexSelected=-1;RenderPage();});
         Position(close.GetComponent<RectTransform>(),new Vector2(.05f,.05f),new Vector2(.36f,.17f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         bool recruited=owned.Contains(h.id);
-        var action=MakeButton(panel.transform,recruited?"ABRIR TRIPULAÇÃO":"IR À CONVOCAÇÃO",new Color(.55f,.34f,.20f),Color.white,14,()=>{
+        var action=MakeButton(panel.transform,recruited?"ABRIR TRIPULAÇÃO":"RECRUTAR · "+NacarRecruitExchange.Cost(h.rarity)+" PÉROLAS",new Color(.55f,.34f,.20f),Color.white,14,()=>{
             codexSelected=-1;
             if(recruited){selectedHero=h.id;crewRoleFilter=-1;crewSearch="";crewScrollPosition=1;ChangePage(Page.Crew);}
-            else ChangePage(Page.Summon);
+            else { pendingRecruit=h.id; codexSelected=h.id; RenderPage(); }
         });
         Position(action.GetComponent<RectTransform>(),new Vector2(.40f,.05f),new Vector2(.95f,.17f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        if(pendingRecruit==h.id && !recruited)
+        {
+            var confirmVeil=MakePanel(uiSafeRoot,"Recruit confirmation",new Color(.008f,.025f,.03f,.96f));
+            recruitDialog=confirmVeil.gameObject;
+            Stretch(confirmVeil.rectTransform,0,0,0,0);
+            var confirmCard=MakeFramedPanel(confirmVeil.transform,"Recruit navigator");
+            Position(confirmCard.rectTransform,new Vector2(.25f,.25f),new Vector2(.75f,.75f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            int cost=NacarRecruitExchange.Cost(h.rarity);
+            var prompt=MakeText(confirmCard.transform,"Recruit cost",22,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+            prompt.text="Recrutar "+h.name+"?\n"+cost+" PÉROLAS  ·  SALDO "+pearls;
+            Position(prompt.rectTransform,new Vector2(.08f,.40f),new Vector2(.92f,.90f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            var cancel=MakeButton(confirmCard.transform,"CANCELAR",new Color(.10f,.21f,.23f),ink,14,()=>{pendingRecruit=-1;RenderPage();});
+            Position(cancel.GetComponent<RectTransform>(),new Vector2(.08f,.10f),new Vector2(.46f,.34f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            var confirm=MakeButton(confirmCard.transform,"CONFIRMAR",new Color(.55f,.34f,.20f),ink,14,()=>ConfirmDirectRecruit(h.id));
+            confirm.interactable=NacarRecruitExchange.CanRecruit(h.rarity,owned.Contains(h.id),pearls);
+            Position(confirm.GetComponent<RectTransform>(),new Vector2(.54f,.10f),new Vector2(.92f,.34f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
+    }
+
+    private void ConfirmDirectRecruit(int id)
+    {
+        if(id<0 || id>=Roster.Length || pendingRecruit!=id) return;
+        Hero hero=Roster[id];
+        if(!NacarRecruitExchange.TryRecruit(hero.rarity,id,owned,ref pearls)) return;
+        pendingRecruit=-1; codexSelected=-1; selectedHero=id;
+        revealHeroId=id; revealDuplicate=false; revealFromPearlExchange=false; revealDirectRecruit=true;
+        PlaySfx("ui-recruit-reveal-v01"); SaveGame();
+        page=Page.Summon; SetWorldMode(true); RenderPage();
     }
 
     private void RenderExpedition()
