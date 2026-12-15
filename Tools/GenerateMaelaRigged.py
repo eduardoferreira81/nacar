@@ -52,7 +52,7 @@ for side,suffix in ((-1,"L"),(1,"R")):
         g.torus("Boot binding",(side*.15,0,z),.064,.011,"gold","shin."+suffix,"horizontal",20,6)
     g.sphere("Boot",(side*.15,.08,.105),(.09,.20,.105),"hide","foot."+suffix)
 g.segment("Neck",(0,0,1.60),(0,0,1.78),.077,"skin","neck")
-g.sphere("Face",(0,.01,1.95),(.16,.145,.21),"skin","head",32,20)
+g.sculpted_head("Face",(0,.01,1.95),"skin","head")
 g.sphere("Hair",(0,-.04,2.06),(.18,.15,.15),"hair","head")
 g.sphere("Nose",(0,.15,1.95),(.032,.042,.045),"skin","head")
 for side in (-1,1):
