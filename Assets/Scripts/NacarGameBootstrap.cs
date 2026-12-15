@@ -565,6 +565,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private bool enemyPhase;
     private bool autoBattle;
     private Coroutine autoBattleRoutine;
+    private int battleSession;
     private string notice = "A corrente está calma. Escolha seu próximo rumo.";
     private readonly int[] teamOrder = { 0, 1, 2 };
 
@@ -2020,10 +2021,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void ChangePage(Page next)
     {
+        if(battleStarted && next!=Page.Expedition && next!=Page.Settings)
+            EndBattleSession();
         if(next!=Page.Crew) pendingSkillUpgrade=-1;
         if(next!=Page.Shop) pendingShopOffer=-1;
         Time.timeScale=next==Page.Settings?0f:1f;
-        if(next!=Page.Expedition && victoryPending)
+        if(next!=Page.Expedition && next!=Page.Settings && victoryPending)
         {
             victoryPending=false;
             if(victoryRoot!=null){Destroy(victoryRoot);victoryRoot=null;}
@@ -2036,11 +2039,35 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(page==Page.Bastion) battleStarted=false;
         SetWorldMode(page==Page.Expedition || page==Page.Summon,page==Page.Bastion);
         RenderPage();
+        if(page==Page.Expedition) QueueAutoBattleAction();
     }
+
+    private void EndBattleSession()
+    {
+        battleSession++;
+        battleStarted=false;
+        enemyPhase=false;
+        autoBattle=false;
+        if(autoBattleRoutine!=null) { StopCoroutine(autoBattleRoutine); autoBattleRoutine=null; }
+        if(cameraShakeRoutine!=null)
+        {
+            StopCoroutine(cameraShakeRoutine); cameraShakeRoutine=null;
+            if(gameCamera!=null) gameCamera.transform.position=cameraShakeAnchor;
+        }
+        ClearBossChargeVisual();
+        bossAttackCharged=false; bossChargeActorsNeeded.Clear();
+    }
+
+    private bool IsBattleSession(int session) { return battleStarted && session==battleSession; }
 
     private void OpenAudioSettings()
     {
         pageBeforeSettings=page==Page.Settings?Page.Bastion:page;
+        if(cameraShakeRoutine!=null)
+        {
+            StopCoroutine(cameraShakeRoutine); cameraShakeRoutine=null;
+            if(gameCamera!=null) gameCamera.transform.position=cameraShakeAnchor;
+        }
         ChangePage(Page.Settings);
     }
 
@@ -3297,6 +3324,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         energy-=ExpeditionEnergyCost;
         SaveGame();
+        battleSession++;
         battleStarted=true;
         round=1; campaignWave=1; enemiesAlive=2; roundTurnOrder.Clear();
         combatTurnMeters.Clear(); actorsThisRound.Clear(); activeTurnActor=int.MinValue; enemyPhase=false;
@@ -4110,6 +4138,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private IEnumerator StrikeEffect(Vector3 from,Vector3 to,Color tint,bool charged)
     {
+        int session=battleSession;
         var beamObject=new GameObject(charged?"Skill wake arc":"Nacre wake slash");
         var beam=beamObject.AddComponent<LineRenderer>();
         beam.useWorldSpace=true; beam.positionCount=7; beam.loop=false; beam.alignment=LineAlignment.View;
@@ -4128,6 +4157,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         SpawnGroundRipple(to,tint,charged?1.5f:1f);
         yield return new WaitForSeconds(.12f);
+        if(!IsBattleSession(session))
+        {
+            Destroy(beamObject); Destroy(beamMaterial); yield break;
+        }
         TriggerCameraShake(charged?.14f:.07f);
         SpawnOrbitHalo(to,tint,charged?1.08f:.78f);
         SpawnImpactBurst(to,tint,charged?32:22,charged?1.45f:1.18f);
@@ -4210,7 +4243,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private IEnumerator IncomingImpactEffect(Vector3 point,VisualActor target,int damage)
     {
+        int session=battleSession;
         yield return new WaitForSeconds(.16f);
+        if(!IsBattleSession(session)) yield break;
         if(target!=null && target.root!=null) StartCoroutine(ReactToHit(target,damage>=30));
         Color impact=new Color(1f,.48f,.25f);
         TriggerCameraShake(.055f);
@@ -4577,7 +4612,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(enemiesAlive<=0){StartCoroutine(CompleteCurrentWave());return;}
         if(crew.All(id=>!heroHp.ContainsKey(id) || heroHp[id]<=0))
         {
-            enemyPhase=false;
+            EndBattleSession();
             notice="A tripulação recuou. Recuperação no bastião; tente outra formação.";
             battleStarted=false; page=Page.Bastion; SetWorldMode(false);
             foreach(int id in crew) heroHp[id]=HeroMaxHp(id)/2;
@@ -4619,6 +4654,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private IEnumerator CompleteCurrentWave()
     {
+        int session=battleSession;
         enemyPhase=false;
         if(campaignWave>=3){WinBattle();yield break;}
 
@@ -4642,6 +4678,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         float elapsed=0f;
         while(elapsed<travelDuration)
         {
+            if(!IsBattleSession(session)) yield break;
+            if(page==Page.Settings) { yield return null; continue; }
             elapsed+=Time.deltaTime;
             float progress=Mathf.SmoothStep(0f,1f,Mathf.Clamp01(elapsed/travelDuration));
             Vector3 offset=Vector3.forward*(travel*progress);
@@ -4675,7 +4713,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private IEnumerator EnemyTurn(int enemyIndex)
     {
+        int session=battleSession;
         yield return new WaitForSeconds(.45f);
+        if(!IsBattleSession(session)) yield break;
         if(enemyIndex<0 || enemyIndex>=enemyHp.Length || enemyHp[enemyIndex]<=0)
         {
             enemyPhase=false; AdvanceTurn(); yield break;
@@ -4695,6 +4735,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 PlaySfx("skill-current-burst-v01");
                 RenderPage();
                 yield return new WaitForSeconds(.65f);
+                if(!IsBattleSession(session)) yield break;
                 enemyPhase=false;
                 AdvanceTurn();
                 yield break;
@@ -4707,6 +4748,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 notice=EnemyName(enemyIndex)+" sustenta a carga; a tripulação ainda pode agir antes da descarga.";
                 RenderPage();
                 yield return new WaitForSeconds(.35f);
+                if(!IsBattleSession(session)) yield break;
                 enemyPhase=false;
                 AdvanceTurn();
                 yield break;
@@ -4739,6 +4781,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             notice=EnemyName(enemyIndex)+" libera "+region.bossAttackName+"! A equipe sofre "+totalDamage+" de dano após as barreiras.";
             RenderPage();
             yield return new WaitForSeconds(.65f);
+            if(!IsBattleSession(session)) yield break;
             enemyPhase=false;
             AdvanceTurn();
             yield break;
@@ -4746,6 +4789,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(enemyIndex==0 && campaignWave>=2 && region!=null && enemy0SkillCooldown<=0)
         {
             yield return EnemyRegionTechnique(alive,region);
+            if(!IsBattleSession(session)) yield break;
             enemyPhase=false;
             AdvanceTurn();
             yield break;
@@ -4768,12 +4812,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(enemyFractureTurns[enemyIndex]>0) enemyFractureTurns[enemyIndex]--;
         RenderPage();
         yield return new WaitForSeconds(.65f);
+        if(!IsBattleSession(session)) yield break;
         enemyPhase=false;
         AdvanceTurn();
     }
 
     private IEnumerator EnemyRegionTechnique(int[] alive,CampaignRegionRecord region)
     {
+        int session=battleSession;
         enemy0SkillCooldown=3;
         Color tint=BossChargeColor(region);
         PlayEnemyAttackAnimation(0);
@@ -4846,6 +4892,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
         RenderPage();
         yield return new WaitForSeconds(.65f);
+        if(!IsBattleSession(session)) yield break;
     }
 
     private void WinBattle()

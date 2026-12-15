@@ -158,3 +158,7 @@ Os avanços e recuos agora usam deslocamentos próprios sobre a posição de for
 ## Aprimoramento de técnicas
 
 A ficha compara o efeito atual e o próximo grau antes de gastar Selos e Conchas. A prévia usa os multiplicadores de dano compartilhados com o combate. O grau da técnica aumenta o dano da habilidade e seus efeitos de cura ou barreira conforme o perfil. O golpe básico usa apenas o ataque do personagem.
+
+## Navegação durante expedições
+
+Sair para outro menu encerra a sessão de combate. Turnos e efeitos pendentes verificam a sessão antes de continuar. As configurações de áudio pausam a expedição e permitem voltar ao mesmo combate, inclusive durante a transição de ondas.
