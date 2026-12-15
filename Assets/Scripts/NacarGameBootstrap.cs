@@ -635,6 +635,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private GameObject arenaBackdrop;
     private Texture2D loadedBattleBackdrop;
     private Camera gameCamera;
+    private Light sun;
     private bool orthographicCameraPreview;
     private Font displayFont;
     private Font bodyFont;
@@ -1680,7 +1681,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
         RenderSettings.ambientLight = new Color(.57f,.64f,.68f);
         RenderSettings.ambientIntensity = .8f;
-        var sun = new GameObject("Sun - nacre morning").AddComponent<Light>();
+        sun = new GameObject("Sun - nacre morning").AddComponent<Light>();
         sun.type = LightType.Directional;
         sun.intensity = 1.2f;
         sun.color = new Color(1f,.85f,.68f);
@@ -2502,6 +2503,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void SetWorldMode(bool battle,bool harborVisible=true)
     {
         CampaignRegionRecord activeRegion=CurrentBattleRegion();
+        NacarRegionalLighting.Apply(sun,battle && page!=Page.Summon,activeRegion==null?null:activeRegion.key);
         if(gameCamera!=null)
         {
             var grade=gameCamera.GetComponent<NacarBattleGrade>();
