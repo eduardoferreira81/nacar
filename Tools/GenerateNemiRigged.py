@@ -91,7 +91,8 @@ def add_costume_and_body():
         meshlib.segment("Nemi | shin wrap " + suffix,
             (side*.15,0,.46),(side*.15,.01,.17),.078,"teal_light","shin."+suffix,.060,14)
         meshlib.sphere("Nemi | knee shell " + suffix,(side*.15,.03,.48),(.09,.10,.075),"gold","shin."+suffix,18,12)
-        meshlib.sphere("Nemi | field boot " + suffix,(side*.15,.075,.115),(.12,.22,.12),"leather","foot."+suffix,22,14)
+        meshlib.segment("Nemi | field boot " + suffix,
+            (side*.15,-.12,.13),(side*.15,.26,.10),.085,"leather","foot."+suffix,.052,16)
         meshlib.segment("Nemi | boot brass seam " + suffix,
             (side*.15,.185,.11),(side*.15,.15,.29),.075,"gold_light","shin."+suffix,.055,12)
 
@@ -231,7 +232,7 @@ def add_costume_and_body():
         elbow=(side*.43,.01,1.34)
         wrist=(side*.53,.065,1.12)
         hand=(side*.59,.12,1.05)
-        meshlib.sphere("Nemi | shoulder joint "+suffix,shoulder,(.12,.14,.14),"teal_light","chest",18,12)
+        meshlib.sphere("Nemi | shoulder joint "+suffix,shoulder,(.085,.105,.105),"teal","chest",18,12)
         meshlib.segment("Nemi | linen sleeve "+suffix,shoulder,elbow,.10,"ivory","upper_arm."+suffix,.082,16)
         meshlib.sphere("Nemi | elbow "+suffix,elbow,(.067,.068,.067),"skin","forearm."+suffix,14,9)
         meshlib.segment("Nemi | bracer "+suffix,elbow,wrist,.067,"teal","forearm."+suffix,.052,14)
