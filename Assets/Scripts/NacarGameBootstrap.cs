@@ -447,6 +447,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private readonly Dictionary<int,int> ranks = new Dictionary<int,int>();
     private readonly Dictionary<int,int> ascensions = new Dictionary<int,int>();
     private readonly Dictionary<int,int> skillRanks = new Dictionary<int,int>();
+    private int pendingSkillUpgrade=-1;
     private readonly Dictionary<int,int> heroHp = new Dictionary<int,int>();
     private readonly Dictionary<int,int> skillCooldown = new Dictionary<int,int>();
     private readonly Dictionary<int,int> tacticalCooldown = new Dictionary<int,int>();
@@ -2019,6 +2020,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void ChangePage(Page next)
     {
+        if(next!=Page.Crew) pendingSkillUpgrade=-1;
         if(next!=Page.Shop) pendingShopOffer=-1;
         Time.timeScale=next==Page.Settings?0f:1f;
         if(next!=Page.Expedition && victoryPending)
@@ -2398,7 +2400,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         for(int i=0;i<owned.Count;i++)
         {
             int id=owned[i]; Hero h=Roster[id]; int row=i;
-            var card=MakeButton(listRect,"",selectedHero==id?new Color(.16f,.30f,.29f,.98f):new Color(.06f,.16f,.17f,.95f),ink,13,()=>{selectedHero=owned[row];RenderPage();});
+            var card=MakeButton(listRect,"",selectedHero==id?new Color(.16f,.30f,.29f,.98f):new Color(.06f,.16f,.17f,.95f),ink,13,()=>{pendingSkillUpgrade=-1; selectedHero=owned[row];RenderPage();});
             float rowTop=-i*45f;
             Position(card.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,rowTop-45f),new Vector2(0,rowTop));
             var portrait=card.GetComponentInChildren<Text>();
@@ -2431,13 +2433,36 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int nextAscension=ascensions[selected.id]+1;
         var ascend=MakeButton(info.transform,"ASCENDER\n"+nextAscension+" BRUMA · "+(nextAscension*70)+" C",new Color(.20f,.31f,.42f),Color.white,11,()=>AscendHero(selected.id));
         Position(ascend.GetComponent<RectTransform>(),new Vector2(.50f,0),new Vector2(.74f,0),new Vector2(0,0),new Vector2(0,77),new Vector2(-4,137));
-        var skill=MakeButton(info.transform,"TÉCNICA +\n"+(skillRanks[selected.id]*2)+" SELOS · "+(skillRanks[selected.id]*90)+" C",new Color(.33f,.25f,.39f),Color.white,11,()=>ImproveSkill(selected.id));
+        var skill=MakeButton(info.transform,skillRanks[selected.id]>=5?"TÉCNICA\nMÁXIMO":"TÉCNICA +\n"+(skillRanks[selected.id]*2)+" SELOS · "+(skillRanks[selected.id]*90)+" C",new Color(.33f,.25f,.39f),Color.white,11,()=>{pendingSkillUpgrade=selected.id; RenderPage();});
+        skill.interactable=skillRanks[selected.id]<5;
         Position(skill.GetComponent<RectTransform>(),new Vector2(.75f,0),new Vector2(1,0),new Vector2(1,0),new Vector2(4,77),new Vector2(-18,137));
         var place=MakeButton(info.transform,crew.Contains(selected.id)?"NA TRIPULAÇÃO":"ADICIONAR À EQUIPE",new Color(.66f,.42f,.25f),Color.white,15,()=>ToggleCrew(selected.id));
         Position(place.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(18,20),new Vector2(-18,70));
         int factionCount=FactionCount(selected.id); int resonance=FactionResonancePercent(selected.id);
         var mlabel=MakeText(content,"Collection note",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal); mlabel.text="RESSONÂNCIA  /  "+selected.faction.ToUpper()+"   ·   "+factionCount+" NA TRIPULAÇÃO   ·   "+(resonance>0?"+"+resonance+"% VIDA E ATAQUE":"ADICIONE 2 PARA +4%, 3 PARA +8%");
         Position(mlabel.rectTransform,new Vector2(.34f,.13f),new Vector2(.95f,.18f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        if(pendingSkillUpgrade==selected.id) RenderSkillUpgrade(selected.id);
+    }
+
+    private void RenderSkillUpgrade(int id)
+    {
+        int grade=skillRanks[id];
+        var veil=MakePanel(content,"Technique upgrade",new Color(.01f,.025f,.03f,.98f));
+        Stretch(veil.rectTransform,0,0,0,0);
+        var title=MakeText(veil.transform,"Upgrade title",30,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+        title.text=Roster[id].skill+"  ·  Grau "+grade+" → "+(grade+1);
+        Position(title.rectTransform,new Vector2(.10f,.75f),new Vector2(.90f,.88f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var effect=MakeText(veil.transform,"Upgrade comparison",20,gold,TextAnchor.MiddleCenter,FontStyle.Normal);
+        effect.text="ATUAL\n"+SkillEffectPreview(id,grade)+"\n\nPRÓXIMO GRAU\n"+SkillEffectPreview(id,grade+1);
+        Position(effect.rectTransform,new Vector2(.12f,.38f),new Vector2(.88f,.74f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var cost=MakeText(veil.transform,"Upgrade cost",16,muted,TextAnchor.MiddleCenter,FontStyle.Normal);
+        cost.text="CUSTO  ·  "+(grade*2)+" Selos e "+(grade*90)+" Conchas\nSALDO  ·  "+skillSeals+" Selos e "+shells+" Conchas";
+        Position(cost.rectTransform,new Vector2(.15f,.22f),new Vector2(.85f,.37f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var confirm=MakeButton(veil.transform,"APRIMORAR",new Color(.33f,.25f,.39f),ink,16,()=>{pendingSkillUpgrade=-1; ImproveSkill(id);});
+        Position(confirm.GetComponent<RectTransform>(),new Vector2(.20f,.09f),new Vector2(.48f,.20f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        confirm.interactable=grade<5 && skillSeals>=grade*2 && shells>=grade*90;
+        var cancel=MakeButton(veil.transform,"CANCELAR",new Color(.10f,.18f,.20f),ink,16,()=>{pendingSkillUpgrade=-1; RenderPage();});
+        Position(cancel.GetComponent<RectTransform>(),new Vector2(.52f,.09f),new Vector2(.80f,.20f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
     }
 
     private void RenderProgressionTracks(Transform parent,int id)
@@ -2446,7 +2471,38 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int ascensionCap=Math.Min(6,ranks[id]);
         MakeProgressionTrack(parent,0f,.32f,"RUMO  "+ranks[id]+" / 6","NÍVEL "+levels[id]+" / "+cap,levels[id]-1,Math.Max(1,cap-1),new Color(.83f,.69f,.40f));
         MakeProgressionTrack(parent,.34f,.66f,"ASCENSÃO  "+ascensions[id]+" / "+ascensionCap,levels[id]>=5?"ATRIBUTOS-BASE ↑":"DESBLOQUEIA NO NV. 5",ascensions[id],Math.Max(1,ascensionCap),new Color(.35f,.66f,.78f));
-        MakeProgressionTrack(parent,.68f,1f,"TÉCNICA  "+skillRanks[id]+" / 5","APRIMORA A HABILIDADE",skillRanks[id]-1,4,new Color(.65f,.49f,.79f));
+        MakeProgressionTrack(parent,.68f,1f,"TÉCNICA  "+skillRanks[id]+" / 5","EFEITO POR GRAU",skillRanks[id]-1,4,new Color(.65f,.49f,.79f));
+    }
+
+    private float SkillDamageMultiplier(Hero hero)
+    {
+        switch(hero.skillProfile)
+        {
+            case "sweep": return 1.25f;
+            case "double-strike": return .82f;
+            case "drag-strike": return 1.22f;
+            case "tempo-strike": case "ward-strike": return 1.55f;
+            case "recoil-strike": return 1.72f;
+            case "fracture-strike": return 2.35f;
+            case "mark-strike": return 1.7f;
+            case "heavy-strike": return 2.15f;
+            case "resonance-strike": return 1.75f;
+            default: return 1.85f;
+        }
+    }
+
+    private string SkillEffectPreview(int id,int grade)
+    {
+        Hero hero=Roster[id];
+        int step=Mathf.Clamp(grade,1,5)-1;
+        if(hero.role==Role.Guardiao) return "Barreira " +(24+step*6+hero.barrierBonus)+" por aliado";
+        if(hero.skillProfile=="heal-single") return "Cura "+(38+step*5)+" em 1 aliado";
+        if(hero.skillProfile=="heal-team") return "Cura "+(26+step*5)+" por aliado";
+        if(hero.skillProfile=="relay-heal") return "Cura "+(18+step*4)+" por aliado · +24 Ritmo";
+        int baseDamage=Mathf.Max(8,HeroAttack(id)+step*2);
+        int damage=Mathf.RoundToInt(baseDamage*SkillDamageMultiplier(hero));
+        string extra=hero.skillProfile=="ward-strike"?" · barreira "+(16+step*4):hero.skillProfile=="tempo-strike"?" · +"+(20+step*3)+" Ritmo":hero.skillProfile=="recoil-strike"?" · dreno "+Mathf.RoundToInt(28+step*2.5f)+"%":hero.skillProfile=="double-strike"?" × 2":hero.skillProfile=="sweep"?" por alvo":"";
+        return "Dano base "+damage+extra;
     }
 
     private void MakeProgressionTrack(Transform parent,float left,float right,string heading,string detail,int current,int total,Color accent)
@@ -3815,30 +3871,30 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             PlaySfx(special?"skill-current-burst-v01":"combat-wake-sweep-v01");
             int target=Mathf.Clamp(selectedTarget,0,1);
-            int damage=Mathf.Max(8,HeroAttack(heroId)+(skillRanks[heroId]-1)*2);
+            int damage=Mathf.Max(8,HeroAttack(heroId)+(special?(skillRanks[heroId]-1)*2:0));
             Color strikeColor=Color.Lerp(hero.color,new Color(1f,.84f,.52f),special?.42f:.12f);
             StartCoroutine(LungeActor(heroId,false));
             if(special && hero.skillProfile=="sweep")
             {
                 int total=0;
-                for(int i=0;i<enemyHp.Length;i++) if(enemyHp[i]>0){QueueStrikeEffect(heroId,i,strikeColor,true);total+=DealHeroDamage(i,Mathf.RoundToInt(damage*1.25f));}
+                for(int i=0;i<enemyHp.Length;i++) if(enemyHp[i]>0){QueueStrikeEffect(heroId,i,strikeColor,true);total+=DealHeroDamage(i,Mathf.RoundToInt(damage*SkillDamageMultiplier(hero)));}
                 notice=hero.name+" gira "+hero.skill+" e atinge a linha inimiga · "+total+" de dano.";
                 skillCooldown[heroId]=2;
             }
             else if(special && hero.skillProfile=="double-strike")
             {
                 QueueStrikeEffect(heroId,target,strikeColor,true);
-                int first=DealHeroDamage(target,Mathf.RoundToInt(damage*.82f));
+                int first=DealHeroDamage(target,Mathf.RoundToInt(damage*SkillDamageMultiplier(hero)));
                 int secondTarget=enemyHp[1-target]>0?1-target:target;
                 QueueStrikeEffect(heroId,secondTarget,strikeColor,true);
-                int second=DealHeroDamage(secondTarget,Mathf.RoundToInt(damage*.82f));
+                int second=DealHeroDamage(secondTarget,Mathf.RoundToInt(damage*SkillDamageMultiplier(hero)));
                 notice=hero.name+" dispara "+hero.skill+" · dois impactos, "+(first+second)+" de dano.";
                 skillCooldown[heroId]=2;
             }
             else if(special && hero.skillProfile=="drag-strike")
             {
                 QueueStrikeEffect(heroId,target,strikeColor,true);
-                int total=DealHeroDamage(target,Mathf.RoundToInt(damage*1.22f));
+                int total=DealHeroDamage(target,Mathf.RoundToInt(damage*SkillDamageMultiplier(hero)));
                 if(enemyHp[target]>0)
                 {
                     int actorKey=-target-1;
@@ -3859,7 +3915,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             else if(special && (hero.skillProfile=="tempo-strike" || hero.skillProfile=="ward-strike"))
             {
                 QueueStrikeEffect(heroId,target,strikeColor,true);
-                int dealt=DealHeroDamage(target,Mathf.RoundToInt(damage*1.55f));
+                int dealt=DealHeroDamage(target,Mathf.RoundToInt(damage*SkillDamageMultiplier(hero)));
                 if(hero.skillProfile=="tempo-strike")
                 {
                     float gain=20f+(skillRanks[heroId]-1)*3f;
@@ -3879,7 +3935,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             {
                 PlaySfx("skill-nacre-heal-v01");
                 QueueStrikeEffect(heroId,target,strikeColor,true);
-                int dealt=DealHeroDamage(target,Mathf.RoundToInt(damage*1.72f));
+                int dealt=DealHeroDamage(target,Mathf.RoundToInt(damage*SkillDamageMultiplier(hero)));
                 int restored=Mathf.CeilToInt(dealt*(.28f+(skillRanks[heroId]-1)*.025f));
                 heroHp[heroId]=Mathf.Min(HeroMaxHp(heroId),heroHp[heroId]+restored);
                 VisualActor actor=actors.FirstOrDefault(x=>x.id==heroId && !x.enemy);
@@ -3895,7 +3951,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             }
             else
             {
-                float multiplier=special?(hero.skillProfile=="fracture-strike"?2.35f:hero.skillProfile=="mark-strike"?1.7f:hero.skillProfile=="heavy-strike"?2.15f:hero.skillProfile=="resonance-strike"?1.75f:1.85f):1f;
+                float multiplier=special?SkillDamageMultiplier(hero):1f;
                 QueueStrikeEffect(heroId,target,strikeColor,special);
                 int total=DealHeroDamage(target,Mathf.RoundToInt(damage*multiplier));
                 if(special){skillCooldown[heroId]=2; if(hero.skillProfile=="mark-strike" && enemyHp[target]>0) markedEnemy=target;}

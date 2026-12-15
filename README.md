@@ -154,3 +154,7 @@ A loja permite trocar Pérolas por energia, Núcleos de Eco, Bruma e Selos. Os p
 ## Movimento no combate
 
 Os avanços e recuos agora usam deslocamentos próprios sobre a posição de formação. Golpes incluem preparação, avanço e retorno, com reação ao impacto para alvos vivos. A atualização de movimento preserva a posição durante o avanço entre ondas. As ações táticas também participam das respostas à carga do chefe.
+
+## Aprimoramento de técnicas
+
+A ficha compara o efeito atual e o próximo grau antes de gastar Selos e Conchas. A prévia usa os multiplicadores de dano compartilhados com o combate. O grau da técnica aumenta o dano da habilidade e seus efeitos de cura ou barreira conforme o perfil. O golpe básico usa apenas o ataque do personagem.
