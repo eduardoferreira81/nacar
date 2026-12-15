@@ -35,6 +35,14 @@ public static class NacarTravelChecks
             if(NacarFormation.Enemy(0).z<=NacarFormation.Crew(2).z ||
                Vector3.Distance(NacarFormation.Enemy(0),NacarFormation.Enemy(1))<2f)
                 throw new Exception("A linha inimiga precisa manter distância da tripulação.");
+            for(int i=0;i<3;i++)
+            {
+                var original=NacarFormation.Crew(i);
+                var narrow=NacarFormation.FitCauseway(original,.5f);
+                if(Mathf.Abs(narrow.x)>2.5f || narrow.z!=original.z ||
+                   NacarFormation.FitCauseway(original,1f)!=original)
+                    throw new Exception("A formação deve caber na passagem e preservar a profundidade.");
+            }
             var facing=typeof(NacarGameBootstrap).GetMethod("BattleFacing",BindingFlags.NonPublic|BindingFlags.Static);
             foreach(Vector3 direction in new[]{Vector3.forward,Vector3.back,Vector3.right})
             {

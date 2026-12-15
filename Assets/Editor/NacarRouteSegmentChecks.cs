@@ -21,6 +21,8 @@ public static class NacarRouteSegmentChecks
             }
             if(!start || !end || Mathf.Abs(floor.bounds.size.z-8)>.001f || floor.normals[0].y<.99f)
                 throw new Exception("Piso modular não encaixa na repetição de oito unidades.");
+            CheckRegionalSegment("TrechoAgulhas","AgulhasRoute3D","Path",3.2f,8.875f);
+            CheckRegionalSegment("TrechoTormentas","TormentasRoute3D","Paving",3f,9.25f);
             var catalog=Resources.Load<TextAsset>("Campaign/regions");
             var catalogType=typeof(NacarGameBootstrap).GetNestedType("CampaignRegionCatalog",BindingFlags.NonPublic);
             var regions=(Array)catalogType.GetField("regions").GetValue(JsonUtility.FromJson(catalog.text,catalogType));
@@ -45,5 +47,22 @@ public static class NacarRouteSegmentChecks
             Debug.Log("NACAR_ROUTE_SEGMENT_CHECKS_PASSED"); EditorApplication.Exit(0);
         }
         catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+    }
+
+    static void CheckRegionalSegment(string segmentName,string arenaName,string floorName,float halfWidth,float join)
+    {
+        var segment=Resources.Load<GameObject>("Campaign/Scenery/"+segmentName);
+        var arena=Resources.Load<GameObject>("Campaign/Arenas/"+arenaName);
+        if(segment==null || arena==null || segment.GetComponentsInChildren<Collider>(true).Length!=0)
+            throw new Exception("Trecho regional ausente ou com colisores: "+segmentName);
+        var floor=segment.transform.Find("Piso contínuo").GetComponent<MeshFilter>().sharedMesh;
+        if(Mathf.Abs(floor.bounds.size.x-halfWidth*2)>.001f || Mathf.Abs(floor.bounds.size.z-8)>.001f || floor.normals[0].y<.99f)
+            throw new Exception("Dimensões ou orientação inválidas: "+segmentName);
+        Renderer source=null;
+        foreach(var renderer in arena.GetComponentsInChildren<Renderer>(true))
+            if(renderer.name.IndexOf(floorName,StringComparison.OrdinalIgnoreCase)>=0) { source=renderer; break; }
+        if(source==null || Mathf.Abs(source.bounds.max.z-join)>.025f ||
+           Mathf.Abs(source.bounds.extents.x-halfWidth)>.025f || Mathf.Abs(source.bounds.center.y)>.025f)
+            throw new Exception("A extensão não se encaixa no piso original: "+arenaName);
     }
 }

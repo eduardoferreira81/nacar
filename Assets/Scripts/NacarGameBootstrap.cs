@@ -92,6 +92,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public float[] encounterOffsets;
         public float[] encounterLateralOffsets;
         public float[] travelBends;
+        public float formationWidthScale;
         public CampaignSceneryModule[] sceneryModules;
         public string enemy0Name;
         public string enemy0Affinity;
@@ -518,6 +519,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                        !NacarSceneryPlacement.ValidVariation(module.yawVariation,module.scaleVariation))
                         errors.Add(region.name+": módulo de cenário inválido.");
             if(region.waveAdvanceDistance<=0f) errors.Add(region.name + ": distância de avanço entre ondas inválida.");
+            if(float.IsNaN(region.formationWidthScale) || float.IsInfinity(region.formationWidthScale) ||
+               region.formationWidthScale<0f || region.formationWidthScale>1f)
+                errors.Add(region.name+": escala lateral da formação inválida.");
             ValidateEnemyModel(region.name+" / primeiro",region.enemy0ModelResource,region.enemy0ModelScale,errors);
             ValidateEnemyModel(region.name+" / segundo",region.enemy1ModelResource,region.enemy1ModelScale,errors);
             ValidateEnemyModel(region.name+" / chefe",region.bossModelResource,region.bossModelScale,errors);
@@ -1870,6 +1874,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private string BattleRegionName() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null?"Corrente desconhecida":region.name; }
     private string BattleRegionShortName() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null?BattleRegionName():region.shortName; }
     private string BattleBackdropPath() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null?string.Empty:region.backdropResource; }
+    private float FormationWidthScale() { var region=CurrentBattleRegion(); return region==null || region.formationWidthScale<=0f?1f:region.formationWidthScale; }
     private float WaveAdvanceDistance() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null || region.waveAdvanceDistance<=0f?3.6f:region.waveAdvanceDistance; }
     private float CampaignPathOffset()
     {
@@ -5505,7 +5510,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         for(int i=0;i<crew.Count && i<3;i++)
         {
             int id=crew[i];
-            Vector3 pos=NacarFormation.Crew(i)+new Vector3(CampaignLateralOffset(),0f,CampaignPathOffset());
+            Vector3 pos=NacarFormation.FitCauseway(NacarFormation.Crew(i),FormationWidthScale())+new Vector3(CampaignLateralOffset(),0f,CampaignPathOffset());
             VisualActor actor=BuildHeroModel(id,pos,false);
             if(!actor.billboard)
             {
@@ -5542,7 +5547,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         for(int i=0;i<2;i++)
         {
-            Vector3 pos=NacarFormation.Enemy(i)+new Vector3(CampaignLateralOffset(),0f,CampaignPathOffset());
+            Vector3 pos=NacarFormation.FitCauseway(NacarFormation.Enemy(i),FormationWidthScale())+new Vector3(CampaignLateralOffset(),0f,CampaignPathOffset());
             CampaignRegionRecord region=CurrentBattleRegion();
             if(region!=null && (region.key=="tormentas" || region.key=="espiral") && EnemyArchetype(i,campaignWave)!=0)
             {
