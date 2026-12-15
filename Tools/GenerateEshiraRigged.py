@@ -473,7 +473,7 @@ def build_character():
 
     # Neck, face and distinctive spiral crown.
     segment("Eshira | neck", (0,0,1.64), (0,0,1.84), .075, "skin", "neck", .068, 18)
-    sphere("Eshira | face", (0,.015,1.98), (.16,.145,.215), "skin", "head", 32, 20)
+    sculpted_head("Eshira | face", (0,.015,1.98), "skin", "head")
     sphere("Eshira | hair cap", (0,-.035,2.085), (.178,.14,.145), "hair", "head", 28, 16)
     for side in (-1,1):
         curved_tube("Eshira | flowing hair lock outer %s" % side,
@@ -491,6 +491,11 @@ def build_character():
         sphere("Eshira | iris", (side*.061,.173,2.005), (.014,.009,.015), "iris", "head", 16, 10)
         sphere("Eshira | eye glint", (side*.056,.180,2.011), (.004,.003,.005), "ivory_light", "head", 10, 7)
         segment("Eshira | brow", (side*.09,.151,2.043), (side*.035,.166,2.047), .009, "hair", "head", .007, 10)
+        curved_tube("Eshira | upper eyelid", [(side*.034,.159,2.005),(side*.052,.173,2.022),
+                    (side*.073,.168,2.020),(side*.091,.154,2.006)],
+                    .005,"hair","head",[.2,.9,.8,.1])
+        curved_tube("Eshira | lower eyelid", [(side*.035,.159,1.999),(side*.060,.172,1.987),
+                    (side*.087,.154,1.999)],.004,"rose","head",[.1,.8,.1])
         sphere("Eshira | cheek warmth", (side*.091,.135,1.96), (.027,.012,.018), "rose", "head", 12, 8)
         sphere("Eshira | shell earring", (side*.168,.02,1.89), (.035,.042,.06), "gold_light", "head", 16, 10)
         sphere("Eshira | earring pearl", (side*.175,.055,1.83), (.025,.026,.032), "mint", "head", 14, 9)
@@ -498,8 +503,13 @@ def build_character():
         segment("Eshira | long hair lock", (side*.12,-.10,2.04), (side*.26,-.14,1.60), .055, "hair", "head", .026, 14)
         segment("Eshira | trailing hair lock", (side*.21,-.12,1.72), (side*.31,-.10,1.12), .043, "hair", "head", .013, 12)
         segment("Eshira | temple curl", (side*.13,.09,2.11), (side*.11,.135,2.025), .035, "hair", "head", .021, 12)
-    sphere("Eshira | nose", (0,.169,1.982), (.018,.020,.031), "skin", "head", 14, 10)
-    ribbon("Eshira | lips", [(-.026,.154,1.932),(0,.165,1.925),(.026,.154,1.932)], .009, "rose", "head")
+    sphere("Eshira | nose bridge", (0,.158,1.998), (.012,.016,.039), "skin", "head", 18, 12)
+    sphere("Eshira | nose tip", (0,.174,1.975), (.018,.019,.017), "skin", "head", 18, 12)
+    curved_tube("Eshira | upper lip",[(-.026,.143,1.934),(-.010,.151,1.940),
+                (0,.154,1.936),(.010,.151,1.940),(.026,.143,1.934)],
+                .005,"rose","head",[.1,.8,.7,.8,.1])
+    curved_tube("Eshira | lower lip",[(-.023,.144,1.931),(0,.153,1.927),(.023,.144,1.931)],
+                .005,"rose","head",[.1,1,.1])
     sphere("Eshira | brow diadem", (0,.105,2.145), (.20,.048,.056), "gold", "head", 24, 12)
     torus("Eshira | spiral crown", (0,.10,2.22), .105, .024, "gold_light", "head", "front", 36, 8)
     sphere("Eshira | crown pearl", (0,.125,2.22), (.045,.032,.045), "mint", "head", 16, 10)
@@ -637,7 +647,8 @@ def main():
         path_mode='AUTO',
         embed_textures=False,
     )
-    bpy.ops.render.render(write_still=True)
+    if os.environ.get("NACAR_SKIP_PORTRAIT") != "1":
+        bpy.ops.render.render(write_still=True)
     print("ESHIRA_ASSET", blend_path, fbx_path, scene_counts())
 
 
