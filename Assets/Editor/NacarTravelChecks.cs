@@ -11,6 +11,14 @@ public static class NacarTravelChecks
         GameObject root=null;
         try
         {
+            Vector3 start=new Vector3(2,7,-12), cameraRight=Vector3.right;
+            if(Vector3.Distance(NacarTravelCamera.Position(start,cameraRight,8,0),start)>.001f ||
+               Vector3.Distance(NacarTravelCamera.Position(start,cameraRight,8,1),start+Vector3.forward*8)>.001f ||
+               NacarTravelCamera.Position(start,cameraRight,8,.5f).y<=start.y ||
+               NacarTravelCamera.Duration(8)<=NacarTravelCamera.Duration(2))
+                throw new Exception("A trajetória da câmera não preservou os pontos de encontro.");
+            foreach(string path in new[]{"Campaign/Scenery/BalizaVigilia","Campaign/Scenery/CondutorTormentas"})
+                if(Resources.Load<GameObject>(path)==null) throw new Exception("Marco de percurso ausente: "+path);
             var flags=BindingFlags.NonPublic|BindingFlags.Static;
             var type=typeof(NacarGameBootstrap);
             var blend=type.GetMethod("TravelBlend",flags);

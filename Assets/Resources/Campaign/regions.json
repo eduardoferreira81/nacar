@@ -2,6 +2,11 @@
   "regions": [
     {
       "key": "vigilia",
+      "sceneryModules": [
+        {"resource": "Campaign/Scenery/BalizaVigilia", "position": {"x": -7.4, "y": 0, "z": -1}, "rotation": {"x": 0, "y": 0, "z": 0}, "scale": 0.8},
+        {"resource": "Campaign/Scenery/BalizaVigilia", "position": {"x": 7.4, "y": 0, "z": 5}, "rotation": {"x": 0, "y": 35, "z": 0}, "scale": 0.9},
+        {"resource": "Campaign/Scenery/BalizaVigilia", "position": {"x": -7.4, "y": 0, "z": 11}, "rotation": {"x": 0, "y": 0, "z": 0}, "scale": 1.1}
+      ],
       "name": "Terraços da Vigília",
       "shortName": "Terraços da Vigília",
       "backdropResource": "Environments/battle-sky-vigil-v01",
@@ -133,6 +138,11 @@
     },
     {
       "key": "tormentas",
+      "sceneryModules": [
+        {"resource": "Campaign/Scenery/CondutorTormentas", "position": {"x": -4.6, "y": 0, "z": -2}, "rotation": {"x": 0, "y": 0, "z": 0}, "scale": 0.75},
+        {"resource": "Campaign/Scenery/CondutorTormentas", "position": {"x": 4.6, "y": 0, "z": 4}, "rotation": {"x": 0, "y": 30, "z": 0}, "scale": 0.8},
+        {"resource": "Campaign/Scenery/CondutorTormentas", "position": {"x": -4.6, "y": 0, "z": 10}, "rotation": {"x": 0, "y": 0, "z": 0}, "scale": 0.95}
+      ],
       "name": "Coroa das Tormentas",
       "shortName": "Coroa das Tormentas",
       "backdropResource": "Environments/storm-crown-panorama-v01",

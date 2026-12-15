@@ -5854,21 +5854,20 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             travel=Mathf.Max(0f,next-CampaignPathOffset());
         }
         Vector3 cameraStart=gameCamera==null?Vector3.zero:gameCamera.transform.position;
+        Vector3 cameraRight=gameCamera==null?Vector3.right:gameCamera.transform.right;
         var actorStarts=actors.Where(actor=>actor.root!=null)
             .Select(actor=>new KeyValuePair<VisualActor,Vector3>(actor,actor.home)).ToList();
         notice=travel>0f?"A tripulação avança pela corrente para a próxima área.":"A próxima onda se aproxima.";
         enemyPhase=true;
         RenderPage();
-        float travelDuration=travel>0f?1.65f:.45f;
+        float travelDuration=NacarTravelCamera.Duration(travel);
         float elapsed=0f;
         while(elapsed<travelDuration)
         {
             if(!IsBattleSession(session)) yield break;
             if(page==Page.Settings) { yield return null; continue; }
             elapsed+=Time.deltaTime;
-            float progress=Mathf.SmoothStep(0f,1f,Mathf.Clamp01(elapsed/travelDuration));
-            Vector3 offset=Vector3.forward*(travel*progress);
-            if(gameCamera!=null) gameCamera.transform.position=cameraStart+offset;
+            if(gameCamera!=null) gameCamera.transform.position=NacarTravelCamera.Position(cameraStart,cameraRight,travel,elapsed/travelDuration);
             for(int i=0;i<actorStarts.Count;i++)
             {
                 var actorStart=actorStarts[i];

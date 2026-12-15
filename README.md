@@ -251,6 +251,8 @@ As regras compartilhadas de afinidade, escala de vida e iniciativa ficam em `Nac
 
 ## Cenários de combate
 
+Os marcos de Vigília e Tormentas são prefabs 3D reutilizáveis em `Campaign/Scenery`. O campo `sceneryModules` posiciona cada peça por recurso, posição, rotação e escala. Os marcos podem ser substituídos por modelos artísticos novos sem alterar o combate. A transição de percurso usa uma curva suave de câmera com duração proporcional à distância. Os percursos atuais são curtos e cabem nos ambientes existentes. Uma rota mais longa exige ampliar a geometria e conferir a câmera em cada encontro.
+
 Cada região referencia um prefab 3D em `Assets/Resources/Campaign/Arenas` pelo campo `arenaPrefabResource` de `Assets/Resources/Campaign/regions.json`. Os arquivos Blender editáveis e os FBX ficam em `Assets/Art/Environments`. A câmera enquadra a geometria em perspectiva. O céu distante pode usar um panorama esférico, enquanto o piso e os elementos próximos são geometria 3D.
 
 Há dois modos de encontro. Com `arenaAdvancesBetweenWaves` ativado, a câmera e a tripulação percorrem a mesma cena entre ondas. `encounterOffsets` define as três posições ao longo do eixo Z em unidades Unity, começando em zero. Os intervalos podem ser diferentes. A geometria deve cobrir o enquadramento completo em todas as posições. Com a opção desativada, as três posições são zero e a câmera permanece na arena. Vigília, Agulhas e Tormentas usam percurso. Espiral usa arena fixa.
