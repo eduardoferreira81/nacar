@@ -180,9 +180,21 @@ public static class NacarVigiliaArenaAssetSetup
         }
         Material stone=materials.First(material=>material.name=="Vigilia • Courtyard");
         Material architecture=materials.First(material=>material.name=="Vigilia • PearlStone");
-        architecture.SetTexture("_MainTex",null);
-        architecture.SetTexture("_BumpMap",null);
-        architecture.DisableKeyword("_NORMALMAP");
+        Texture2D limestone=AssetDatabase.LoadAssetAtPath<Texture2D>(folder+"vigilia-limestone-color.png");
+        Texture2D limestoneNormal=AssetDatabase.LoadAssetAtPath<Texture2D>(folder+"vigilia-limestone-normal.png");
+        if(limestone==null || limestoneNormal==null) throw new InvalidOperationException("Mapas do calcário da Vigília ausentes.");
+        var limestoneImporter=AssetImporter.GetAtPath(folder+"vigilia-limestone-normal.png") as TextureImporter;
+        if(limestoneImporter!=null && limestoneImporter.textureType!=TextureImporterType.NormalMap)
+        {
+            limestoneImporter.textureType=TextureImporterType.NormalMap;
+            limestoneImporter.SaveAndReimport();
+            limestoneNormal=AssetDatabase.LoadAssetAtPath<Texture2D>(folder+"vigilia-limestone-normal.png");
+        }
+        architecture.color=Color.white;
+        architecture.SetTexture("_MainTex",limestone);
+        architecture.SetTexture("_BumpMap",limestoneNormal);
+        architecture.SetFloat("_BumpScale",.65f);
+        architecture.EnableKeyword("_NORMALMAP");
         EditorUtility.SetDirty(architecture);
         stone.color=Color.white;
         stone.SetTexture("_MainTex",color);
