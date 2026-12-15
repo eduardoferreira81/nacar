@@ -56,7 +56,7 @@ def spire(x,y,z,height,r):
 
 # The recessed bed and individual beveled slabs form one continuous causeway.
 # Slab tops stay at zero so actors remain grounded throughout the route.
-box((0,4.25,-.21),(12.8,27,.32),'Slate')
+box((0,0,-.21),(12.8,35.5,.32),'Slate')
 verts=[]; faces=[]
 paving_rng=random.Random(28147)
 def slab(x0,x1,y0,y1):
@@ -79,7 +79,7 @@ def slab(x0,x1,y0,y1):
    faces.append((a,b,b+8,a+8))
  faces.append(tuple(start+16+j for j in range(8)))
 
-y=-9.25
+y=-17.75
 while y<17.75-.01:
  depth=min(paving_rng.uniform(.64,.91),17.75-y)
  x=-6.4
@@ -96,13 +96,13 @@ for loop in mesh.loops:
 obj=bpy.data.objects.new('Continuous carved slate path',mesh); bpy.context.collection.objects.link(obj); assign(obj,'Path')
 for side in (-1,1):
  x=side*6.25
- rod((x,-9,.04),(x,17.5,.04),.09,'Brass')
- for i in range(14):
-  y=-9+i*2
+ rod((x,-17.5,.04),(x,17.5,.04),.09,'Brass')
+ for i in range(18):
+  y=-17+i*2
   cone((x,y,.37),.12,.10,.74,'Slate',8)
   cone((x,y,.80),.17,.03,.26,'Crystal',6)
-  if i<13: rod((x,y,.53),(x,y+2,.53),.035,'Rope')
- for y in (-7,0,7,14):
+  if i<17: rod((x,y,.53),(x,y+2,.53),.035,'Rope')
+ for y in (-16,-11,-7,0,7,14):
   crag(side*7.0,y,-.1,3.2,8.5)
   spire(side*8.4,y,-.15,random.uniform(3,6),.80)
   cone((side*6.7,y,.02),.75,.68,.13,'Moss',12)
