@@ -1,0 +1,18 @@
+# Cenários de combate
+
+O Nácar usa geometria 3D para o ambiente de combate. A câmera enquadra uma parte da cena em perspectiva de três quartos. O céu pode usar uma textura panorâmica distante. As telas de apresentação podem usar ilustrações próprias.
+
+## Arenas e percursos
+
+- **Arena fixa** — as ondas chegam ao mesmo espaço. O Observatório Espiral usa este modo.
+- **Percurso contínuo** — a tripulação caminha para pontos sucessivos do mesmo ambiente. A câmera acompanha o deslocamento e revela a próxima área. Terraços da Vigília, Arquipélago das Agulhas e Coroa das Tormentas usam este modo.
+
+## Adicionar um cenário
+
+1. Criar a malha do ambiente no Blender, incluindo piso, elementos laterais e elementos de fundo. Para um percurso, estender a geometria além das três posições de encontro e conferir o enquadramento em cada uma.
+2. Exportar o FBX e criar um prefab em `Assets/Resources/Campaign/Arenas/`. Manter a origem do piso em Y = 0 nas coordenadas do Unity. A rota avança no eixo Z positivo.
+3. Adicionar uma região a `Assets/Resources/Campaign/regions.json` com `arenaPrefabResource`, os três encontros e `arenaAdvancesBetweenWaves`. Em percursos, configurar `encounterOffsets` em ordem crescente a partir de zero. `encounterLateralOffsets` desloca os pontos no eixo X e `travelBends` curva as duas transições.
+4. Adicionar adereços reutilizáveis por `sceneryModules`, quando necessário. Cada módulo referencia um prefab e aceita posição, rotação, escala e repetição com variação determinística.
+5. Validar o catálogo com `NacarTravelChecks` e gerar imagens das ondas com `NacarRegionalArenaPreview.RenderTravelProofFromCommandLine`. Conferir também a legibilidade e o desempenho na build Android.
+
+Os personagens e os cenários podem crescer por catálogos independentes. Cada cenário novo exige arte, materiais, iluminação e revisão de enquadramento próprios.

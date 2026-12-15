@@ -6587,6 +6587,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             StopCoroutine(cameraShakeRoutine);
             cameraShakeRoutine=null;
+            if(gameCamera!=null) gameCamera.transform.position=cameraShakeAnchor;
         }
         CampaignRegionRecord region=CurrentBattleRegion();
         float travel=0f;
