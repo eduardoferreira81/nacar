@@ -5099,7 +5099,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(source==null || target==null || source.root==null || target.root==null) return;
         Vector3 from=source.root.position+Vector3.up*(source.billboard?1.30f:1.48f);
         Vector3 to=target.root.position+Vector3.up*(target.billboard?1.28f:1.42f);
-        StartCoroutine(StrikeEffect(from,to,tint,charged));
+        var style=NacarStrikeMotion.ForProfile(Roster[heroId].skillProfile,charged);
+        StartCoroutine(StrikeEffect(from,to,tint,charged,style));
     }
 
     private static string CombatSkillVoice(string profile)
@@ -5119,12 +5120,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
     }
 
-    private IEnumerator StrikeEffect(Vector3 from,Vector3 to,Color tint,bool charged)
+    private IEnumerator StrikeEffect(Vector3 from,Vector3 to,Color tint,bool charged,NacarStrikeMotion.Style style)
     {
         int session=battleSession;
         var beamObject=new GameObject(charged?"Skill wake arc":"Nacre wake slash");
         var beam=beamObject.AddComponent<LineRenderer>();
-        beam.useWorldSpace=true; beam.positionCount=7; beam.loop=false; beam.alignment=LineAlignment.View;
+        beam.useWorldSpace=true; beam.positionCount=25; beam.loop=false; beam.alignment=LineAlignment.View;
         beam.numCapVertices=3; beam.widthMultiplier=charged?.17f:.095f;
         Material beamMaterial=CreateVfxMaterial(); beam.material=beamMaterial;
         Gradient gradient=new Gradient();
@@ -5133,11 +5134,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         for(int i=0;i<beam.positionCount;i++)
         {
             float u=i/(float)(beam.positionCount-1);
-            Vector3 point=Vector3.Lerp(from,to,u);
-            point.y+=Mathf.Sin(u*Mathf.PI)*(charged?.70f:.42f);
-            point+=Vector3.forward*(Mathf.Sin(u*Mathf.PI)*.10f);
+            Vector3 point=NacarStrikeMotion.Point(from,to,u,style);
             beam.SetPosition(i,point);
         }
+        if(charged) SpawnStrikeAccent(from,to,tint,style);
         SpawnGroundRipple(to,tint,charged?1.5f:1f);
         yield return new WaitForSeconds(.12f);
         if(!IsBattleSession(session))
@@ -5157,6 +5157,48 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             yield return null;
         }
         Destroy(beamObject); Destroy(beamMaterial);
+    }
+
+    private void SpawnStrikeAccent(Vector3 from,Vector3 to,Color tint,NacarStrikeMotion.Style style)
+    {
+        var root=new GameObject("Skill trajectory pearls");
+        var material=CreateVfxMaterial();
+        material.color=Color.Lerp(tint,Color.white,.35f);
+        const int count=7;
+        var pearls=new Transform[count];
+        for(int i=0;i<count;i++)
+        {
+            var pearl=GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            pearl.name="Trajectory pearl";
+            pearl.transform.SetParent(root.transform,false);
+            var collider=pearl.GetComponent<Collider>();
+            if(collider!=null) Destroy(collider);
+            var renderer=pearl.GetComponent<Renderer>();
+            renderer.sharedMaterial=material;
+            renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            pearls[i]=pearl.transform;
+        }
+        StartCoroutine(AnimateStrikeAccent(root,pearls,material,from,to,style));
+    }
+
+    private IEnumerator AnimateStrikeAccent(GameObject root,Transform[] pearls,Material material,
+        Vector3 from,Vector3 to,NacarStrikeMotion.Style style)
+    {
+        float elapsed=0f;
+        while(root!=null && elapsed<.65f)
+        {
+            elapsed+=Time.deltaTime;
+            for(int i=0;i<pearls.Length;i++)
+            {
+                float u=Mathf.Clamp01(elapsed/.42f-i*.035f);
+                if(pearls[i]==null) continue;
+                pearls[i].position=NacarStrikeMotion.Point(from,to,u,style);
+                pearls[i].localScale=Vector3.one*Mathf.Max(.001f,Mathf.Sin(u*Mathf.PI)*(.13f-i*.009f));
+            }
+            yield return null;
+        }
+        if(root!=null) Destroy(root);
+        if(material!=null) Destroy(material);
     }
 
     private Color BossChargeColor(CampaignRegionRecord region)

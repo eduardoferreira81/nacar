@@ -6,6 +6,10 @@ Protótipo Unity de um RPG de coleção e batalhas por turnos, para PC e celular
 
 ## Estado atual
 
+### Efeitos de combate
+
+As técnicas ofensivas usam trajetórias em arco, pulso, espiral ou fratura conforme o perfil. Pérolas luminosas percorrem a trajetória durante a técnica. `NacarStrikeChecks.RunFromCommandLine` verifica os extremos e a validade das curvas.
+
 ### Caçadas
 
 O Bastião oferece Caçadas repetíveis em cada região desbloqueada. Cada região tem cinco graus, liberados em sequência por vitória. Graus maiores aumentam vida e dano inimigos e concedem mais Conchas e Núcleos. A campanha mantém sua fase e estrelas ao participar de uma Caçada. Os graus vencidos são salvos localmente. `NacarHuntChecks.RunFromCommandLine` verifica as regras e a integração com a vida dos inimigos.
