@@ -1,8 +1,35 @@
 using System;
 using System.Globalization;
+using System.Collections.Generic;
+using System.Linq;
 
 public static class NacarEquipmentRules
 {
+    public struct Piece
+    {
+        public string slot,rarity;
+        public int attack,health,speed;
+    }
+
+    // The same rounding and resonance rules are used by combat and previews.
+    public static int WithBonus(int value,int factionPercent,int equipmentPercent)
+    {
+        return UnityEngine.Mathf.RoundToInt(value*(100+factionPercent+equipmentPercent)/100f);
+    }
+
+    public static int MatchingPieces(IEnumerable<Piece> pieces)
+    {
+        return pieces.Where(p=>p.slot!="Legado").GroupBy(p=>p.rarity)
+            .Select(group=>group.Select(p=>p.slot).Distinct().Count()).DefaultIfEmpty(0).Max();
+    }
+
+    public static List<Piece> AfterEquip(IEnumerable<Piece> equipped,Piece target,bool remove)
+    {
+        var result=equipped.Where(p=>p.slot!=target.slot).ToList();
+        if(!remove) result.Add(target);
+        return result;
+    }
+
     public static string Encode(int id,string name,string rarity,int attack,int health,string slot,int owner,int speed)
     {
         return string.Join(":",new[]{id.ToString(CultureInfo.InvariantCulture),name,rarity,

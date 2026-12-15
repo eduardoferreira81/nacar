@@ -22,6 +22,17 @@ public static class NacarEquipmentChecks
                 Check(NacarEquipmentRules.VitalityResonance(count)==(count>=2?3:0),"Ressonância de vida");
                 Check(NacarEquipmentRules.AttackResonance(count)==(count>=3?6:0),"Ressonância de ataque");
             }
+            var lens=new NacarEquipmentRules.Piece{slot="Lente",rarity="Maré",attack=8};
+            var hull=new NacarEquipmentRules.Piece{slot="Casco",rarity="Maré",health=24};
+            var seal=new NacarEquipmentRules.Piece{slot="Selo",rarity="Maré",attack=4,health=12,speed=3};
+            var replacement=new NacarEquipmentRules.Piece{slot="Lente",rarity="Vela",attack=4};
+            var equipped=new[]{lens,hull,seal};
+            Check(NacarEquipmentRules.MatchingPieces(equipped)==3,"Ressonância completa");
+            var replaced=NacarEquipmentRules.AfterEquip(equipped,replacement,false);
+            Check(replaced.Count==3 && NacarEquipmentRules.MatchingPieces(replaced)==2,"Troca desfaz ressonância de ataque");
+            Check(NacarEquipmentRules.MatchingPieces(NacarEquipmentRules.AfterEquip(equipped,seal,true))==2,"Remoção");
+            Check(NacarEquipmentRules.WithBonus(100,4,6)==110 &&
+                  NacarEquipmentRules.WithBonus(100,4,0)==104,"Prévia com bônus");
             var meters=new Dictionary<int,float>();
             int winner=NacarCombatRules.AdvanceInitiative(new[]{0,1},meters,
                 id=>id==0?25+NacarEquipmentRules.SailingSpeedBonus(3):28);

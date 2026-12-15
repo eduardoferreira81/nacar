@@ -665,6 +665,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private bool revealBatchAnimated;
     private GameObject crewRevealRoot;
     private int selectedHero;
+    private int pendingRelic=-1;
+    private GameObject equipmentDialog;
     private int crewRoleFilter=-1;
     private string crewSearch="",codexSearch="";
     private int crewSort,codexSort;
@@ -1533,8 +1535,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int EquipmentResonanceCount(int id)
     {
         if(equipmentResonanceCache.TryGetValue(id,out int count)) return count;
-        count=relics.Where(x=>x.equippedHero==id && x.slot!="Legado")
-            .GroupBy(x=>x.rarity).Select(group=>group.Select(x=>x.slot).Distinct().Count()).DefaultIfEmpty(0).Max();
+        count=NacarEquipmentRules.MatchingPieces(relics.Where(x=>x.equippedHero==id).Select(EquipmentPiece));
         equipmentResonanceCache[id]=count;
         return count;
     }
@@ -1542,8 +1543,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int FactionCount(int id) { string faction=Roster[id].faction; return crew.Count(member=>member>=0 && member<Roster.Length && Roster[member].faction==faction); }
     private int FactionResonancePercent(int id) { if(!crew.Contains(id)) return 0; int allies=FactionCount(id); return allies<2?0:Math.Min(8,(allies-1)*4); }
     private int CrewResonancePercent() { return crew.Count==0?0:crew.Max(id=>FactionResonancePercent(id)); }
-    private int HeroMaxHp(int id) { Hero h=Roster[id]; int baseValue=h.hp+(levels[id]-1)*8+(ranks[id]-1)*14+ascensions[id]*4+RelicHealthBonus()+HeroRelicHealthBonus(id); return Mathf.RoundToInt(baseValue*(100+FactionResonancePercent(id)+NacarEquipmentRules.VitalityResonance(EquipmentResonanceCount(id)))/100f); }
-    private int HeroAttack(int id) { Hero h=Roster[id]; int baseValue=h.attack+(levels[id]-1)*2+(ranks[id]-1)*3+ascensions[id]+RelicAttackBonus()+HeroRelicAttackBonus(id); return Mathf.RoundToInt(baseValue*(100+FactionResonancePercent(id)+NacarEquipmentRules.AttackResonance(EquipmentResonanceCount(id)))/100f); }
+    private NacarEquipmentRules.Piece EquipmentPiece(Relic relic)
+    {
+        return new NacarEquipmentRules.Piece{slot=relic.slot,rarity=relic.rarity,attack=relic.attack,health=relic.health,speed=relic.speed};
+    }
+    private int HeroMaxHp(int id) { Hero h=Roster[id]; int baseValue=h.hp+(levels[id]-1)*8+(ranks[id]-1)*14+ascensions[id]*4+RelicHealthBonus()+HeroRelicHealthBonus(id); return NacarEquipmentRules.WithBonus(baseValue,FactionResonancePercent(id),NacarEquipmentRules.VitalityResonance(EquipmentResonanceCount(id))); }
+    private int HeroAttack(int id) { Hero h=Roster[id]; int baseValue=h.attack+(levels[id]-1)*2+(ranks[id]-1)*3+ascensions[id]+RelicAttackBonus()+HeroRelicAttackBonus(id); return NacarEquipmentRules.WithBonus(baseValue,FactionResonancePercent(id),NacarEquipmentRules.AttackResonance(EquipmentResonanceCount(id))); }
     private int BattleRegionIndex() { return CampaignRegions.Length==0?0:Mathf.Clamp((CombatStage-1)/StagesPerRegion,0,CampaignRegions.Length-1); }
     private string BattleRegionName() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null?"Corrente desconhecida":region.name; }
     private string BattleRegionShortName() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null?BattleRegionName():region.shortName; }
@@ -2801,6 +2806,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(battleStarted && next!=Page.Expedition && next!=Page.Settings)
             EndBattleSession();
         if(next!=Page.Crew) pendingSkillUpgrade=-1;
+        if(next!=Page.Armory) pendingRelic=-1;
         if(next!=Page.Codex) codexSelected=-1;
         if(next==Page.Campaign) previewRoute=stage;
         if(next!=Page.Shop) pendingShopOffer=-1;
@@ -2860,6 +2866,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void RenderPage()
     {
+        if(equipmentDialog!=null) { Destroy(equipmentDialog);equipmentDialog=null; }
         if(summonDialog!=null){Destroy(summonDialog);summonDialog=null;}
         RefreshMusicForPage();
         foreach(Transform child in content) Destroy(child.gameObject);
@@ -4389,6 +4396,53 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         RenderPage();
     }
 
+    private Vector3Int EquipmentPreview(int heroId,int relicId)
+    {
+        Relic target=relics[relicId];
+        var current=relics.Where(x=>x.equippedHero==heroId).ToArray();
+        bool remove=target.equippedHero==heroId;
+        var after=NacarEquipmentRules.AfterEquip(current.Select(EquipmentPiece),EquipmentPiece(target),remove);
+        int oldCount=NacarEquipmentRules.MatchingPieces(current.Select(EquipmentPiece));
+        int newCount=NacarEquipmentRules.MatchingPieces(after);
+        int faction=FactionResonancePercent(heroId);
+        int baseAttack=Roster[heroId].attack+(levels[heroId]-1)*2+(ranks[heroId]-1)*3+ascensions[heroId]+RelicAttackBonus();
+        int baseHealth=Roster[heroId].hp+(levels[heroId]-1)*8+(ranks[heroId]-1)*14+ascensions[heroId]*4+RelicHealthBonus();
+        int attack=NacarEquipmentRules.WithBonus(baseAttack+after.Sum(x=>x.attack),faction,NacarEquipmentRules.AttackResonance(newCount))-
+            NacarEquipmentRules.WithBonus(baseAttack+current.Sum(x=>x.attack),faction,NacarEquipmentRules.AttackResonance(oldCount));
+        int health=NacarEquipmentRules.WithBonus(baseHealth+after.Sum(x=>x.health),faction,NacarEquipmentRules.VitalityResonance(newCount))-
+            NacarEquipmentRules.WithBonus(baseHealth+current.Sum(x=>x.health),faction,NacarEquipmentRules.VitalityResonance(oldCount));
+        return new Vector3Int(attack,health,after.Sum(x=>x.speed)-current.Sum(x=>x.speed));
+    }
+
+    private static string Signed(int value) { return value>0?"+"+value:value.ToString(); }
+
+    private void RenderEquipmentConfirmation()
+    {
+        if(pendingRelic<0 || pendingRelic>=relics.Count) return;
+        int index=pendingRelic;
+        Relic relic=relics[index];
+        bool remove=relic.equippedHero==selectedHero;
+        Vector3Int delta=EquipmentPreview(selectedHero,index);
+        var veil=MakePanel(uiSafeRoot,"Equipment comparison",new Color(.008f,.025f,.03f,.94f));
+        equipmentDialog=veil.gameObject;
+        Stretch(veil.rectTransform,0,0,0,0);
+        var card=MakeFramedPanel(veil.transform,"Confirm equipment");
+        Position(card.rectTransform,new Vector2(.27f,.25f),new Vector2(.73f,.75f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(card.transform,"Relic title",25,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+        title.text=(remove?"Remover · ":"Equipar · ")+relic.name;
+        Position(title.rectTransform,new Vector2(.08f,.74f),new Vector2(.92f,.92f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var comparison=MakeText(card.transform,"Stat changes",19,gold,TextAnchor.MiddleCenter,FontStyle.Bold);
+        comparison.text=Roster[selectedHero].name+"  ·  "+relic.slot+"\nATQ "+Signed(delta.x)+"     VIDA "+Signed(delta.y)+"     VEL "+Signed(delta.z);
+        Position(comparison.rectTransform,new Vector2(.08f,.43f),new Vector2(.92f,.73f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var note=MakeText(card.transform,"Equipment note",14,muted,TextAnchor.MiddleCenter,FontStyle.Normal);
+        note.text=relic.equippedHero>=0 && !remove?"Será removido de "+Roster[relic.equippedHero].name+".":"A comparação inclui a ressonância de equipamento.";
+        Position(note.rectTransform,new Vector2(.08f,.30f),new Vector2(.92f,.43f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var cancel=MakeButton(card.transform,"CANCELAR",new Color(.10f,.21f,.23f),ink,14,()=>{pendingRelic=-1;RenderPage();});
+        Position(cancel.GetComponent<RectTransform>(),new Vector2(.08f,.09f),new Vector2(.47f,.27f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var confirm=MakeButton(card.transform,remove?"REMOVER":"EQUIPAR",new Color(.58f,.37f,.22f),ink,14,()=>{pendingRelic=-1;EquipRelic(index);});
+        Position(confirm.GetComponent<RectTransform>(),new Vector2(.53f,.09f),new Vector2(.92f,.27f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+    }
+
     private void RenderArmory()
     {
         var panel=MakePanel(content,"Armory",new Color(.03f,.11f,.13f,.92f));
@@ -4459,10 +4513,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             var detail=MakeText(card.transform,"Relic detail",13,gold,TextAnchor.MiddleLeft,FontStyle.Normal); detail.text=relic.slot=="Legado"?relic.detail:"ESPAÇO "+relic.slot+"  ·  "+relic.detail;
             Position(detail.rectTransform,new Vector2(0,.30f),new Vector2(1,.52f),new Vector2(0,1),new Vector2(14,0),new Vector2(-12,0));
             string state=relic.equippedHero==-2?"BÔNUS LEGADO":relic.equippedHero==selectedHero?"REMOVER":relic.equippedHero>=0?"USADO · "+Roster[relic.equippedHero].name:"EQUIPAR";
-            var action=MakeButton(card.transform,state,new Color(.16f,.34f,.34f),ink,11,()=>EquipRelic(index));
+            var action=MakeButton(card.transform,state,new Color(.16f,.34f,.34f),ink,11,()=>{pendingRelic=index;RenderPage();});
             action.interactable=relic.equippedHero!=-2;
             Position(action.GetComponent<RectTransform>(),new Vector2(.08f,.02f),new Vector2(.92f,.29f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         }
+        if(pendingRelic>=0) RenderEquipmentConfirmation();
     }
 
     private void RenderCodex()

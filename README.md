@@ -183,6 +183,10 @@ Brann possui modelo original criado em Blender, malha com esqueleto e animaçõe
 
 Cada entrada em `Assets/Resources/Characters/roster.json` pode definir `riggedModelResource`, `skillAnimationTrigger` e `riggedModelScale`. O combate carrega o prefab e dispara o gatilho configurado. Sem prefab configurado, usa a arte 2.5D. A validação verifica o esqueleto e o gatilho no controller. Nemi, Eshira, Brann e Liora usam modelos 3D. A fonte de Liora é gerada por `Tools/GenerateLioraRigged.py`.
 
+## Comparação de relíquias
+
+No Arsenal, a confirmação de equipamento mostra a variação efetiva de ataque, vida e velocidade, incluindo a ressonância. Ao transferir uma peça, a confirmação informa o navegante que a perderá. As regras são verificadas em `NacarEquipmentChecks.RunFromCommandLine`.
+
 ## Loja das Correntes
 
 A loja permite trocar Pérolas por energia, Núcleos de Eco, Bruma e Selos. Os preços e limites diários são exibidos antes da confirmação. As compras e a data de renovação são salvas localmente. As chances de relíquias seguem as raridades do catálogo. A loja usa moeda obtida no jogo e ainda não integra pagamentos reais.
