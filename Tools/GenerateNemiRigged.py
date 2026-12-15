@@ -119,7 +119,7 @@ def add_costume_and_body():
 
     # Face and sculpted hair are separate material forms within one skinned mesh.
     meshlib.segment("Nemi | neck",(0,0,1.58),(0,.008,1.79),.092,"skin","neck",.086,16)
-    meshlib.sphere("Nemi | face",(0,.022,1.97),(.16,.145,.205),"skin","head",32,20)
+    meshlib.sculpted_head("Nemi | face",(0,.022,1.97),"skin","head")
     meshlib.sphere("Nemi | wavy hair cap",(0,-.035,2.075),(.18,.145,.15),"hair","head",28,18)
     for side in (-1,1):
         meshlib.sphere("Nemi | ear",(side*.16,.008,1.96),(.042,.035,.073),"skin","head",14,9)
@@ -127,6 +127,13 @@ def add_costume_and_body():
         meshlib.sphere("Nemi | jade iris",(side*.061,.171,1.997),(.013,.008,.014),"iris","head",14,9)
         meshlib.sphere("Nemi | eye glint",(side*.057,.179,2.003),(.004,.003,.005),"ivory_light","head",10,7)
         meshlib.segment("Nemi | brow",(side*.09,.148,2.037),(side*.035,.16,2.04),.008,"hair_light","head",.006,8)
+        meshlib.curved_tube("Nemi | upper eyelid " + str(side),
+            [(side*.034,.164,1.998),(side*.052,.172,2.014),
+             (side*.073,.168,2.012),(side*.090,.155,1.999)],
+            .005,"hair_light","head",[.25,.85,.8,.15])
+        meshlib.curved_tube("Nemi | lower eyelid " + str(side),
+            [(side*.035,.164,1.991),(side*.060,.171,1.981),(side*.087,.155,1.991)],
+            .004,"rose","head",[.15,.8,.15])
         meshlib.sphere("Nemi | cheek color",(side*.09,.134,1.95),(.025,.01,.016),"rose","head",12,8)
         meshlib.sphere("Nemi | shell earring",(side*.17,.01,1.88),(.03,.036,.05),"gold_light","head",14,9)
         meshlib.sphere("Nemi | pearl earring",(side*.175,.045,1.82),(.023,.023,.03),"mint","head",12,8)
@@ -138,8 +145,12 @@ def add_costume_and_body():
              (side*.24,-.12,1.57)],.018,"hair_light","head",[.25,.7,.6,.05])
         meshlib.curved_tube("Nemi | temple curl " + str(side),
             [(side*.12,.065,2.11),(side*.16,.12,2.055),(side*.12,.145,1.99)],.028,"hair","head",[.4,1,.05])
-    meshlib.sphere("Nemi | nose",(0,.167,1.975),(.017,.019,.028),"skin","head",14,9)
-    meshlib.ribbon("Nemi | lips",[(-.023,.154,1.927),(0,.162,1.922),(.023,.154,1.927)],.008,"rose","head")
+    meshlib.sphere("Nemi | nose bridge",(0,.163,1.991),(.012,.016,.039),"skin","head",18,12)
+    meshlib.sphere("Nemi | nose tip",(0,.179,1.968),(.018,.019,.017),"skin","head",18,12)
+    meshlib.curved_tube("Nemi | upper lip",[(-.026,.147,1.926),(-.010,.155,1.932),
+        (0,.158,1.928),(.010,.155,1.932),(.026,.147,1.926)],.005,"rose","head",[.1,.8,.7,.8,.1])
+    meshlib.curved_tube("Nemi | lower lip",[(-.023,.148,1.923),(0,.157,1.919),(.023,.148,1.923)],
+        .005,"rose","head",[.1,1,.1])
     # Sculpted locks fan down the back, with a few copper-highlight strands.
     for i in range(7):
         x=(i-3)*.047
@@ -251,7 +262,8 @@ def main():
         bake_anim=True,bake_anim_use_all_actions=True,bake_anim_use_nla_strips=False,
         bake_anim_force_startend_keying=True,bake_anim_step=1.0,
         bake_anim_simplify_factor=1.0,path_mode="AUTO",embed_textures=False)
-    bpy.ops.render.render(write_still=True)
+    if os.environ.get("NACAR_SKIP_PORTRAIT") != "1":
+        bpy.ops.render.render(write_still=True)
     print("NEMI_ASSET",blend_path,fbx_path,
           {"bones":len(arm.data.bones),"skinned_meshes":sum(1 for o in bpy.context.scene.objects if o.type=="MESH"),
            "actions":[action.name for action in bpy.data.actions]})

@@ -699,7 +699,8 @@ public static class NacarRegionalArenaPreview
             if(key=="enemy-3d")
             {
                 var animator=host.GetComponentsInChildren<Animator>(true)
-                    .FirstOrDefault(item=>item.gameObject.name.StartsWith("Enemy 3D rigged"));
+                    .FirstOrDefault(item=>item.GetComponentsInParent<Transform>(true)
+                        .Any(t=>t.name.StartsWith("Inimigo 3D - ")));
                 if(animator==null || animator.runtimeAnimatorController==null) throw new InvalidOperationException("Animator 3D do inimigo não encontrado.");
                 var renderer=animator.GetComponentInChildren<SkinnedMeshRenderer>(true);
                 if(renderer==null) throw new InvalidOperationException("SkinnedMeshRenderer do Guardião de Sal não encontrado.");

@@ -111,6 +111,33 @@ def tapered_form(name, profile, material, bone, segments=32, phase=0.0):
     return mesh_object(name, verts, faces, material, bone)
 
 
+def sculpted_head(name, center, material, bone):
+    """Jaw, cheekbones and brow shaped in rings. The face points along +Y."""
+    cx, cy, cz = center
+    # Height, width, front depth, rear depth. The jaw narrows toward the chin.
+    profile = [(-.205,.035,.070,.065),(-.185,.075,.105,.085),
+               (-.145,.115,.121,.113),(-.095,.133,.132,.130),
+               (-.040,.155,.140,.144),(.015,.158,.143,.150),
+               (.065,.151,.140,.148),(.105,.147,.145,.140),
+               (.150,.133,.130,.126),(.185,.092,.092,.090),(.200,.025,.035,.035)]
+    verts, faces = [], []
+    sides = 48
+    for z, width, front, back in profile:
+        for i in range(sides):
+            a = math.tau*i/sides
+            s = math.sin(a)
+            # Flatten the frontal planes slightly to support the eyelids.
+            depth = front * s**.72 if s >= 0 else -back * (-s)**.95
+            verts.append((cx+width*math.cos(a), cy+depth, cz+z))
+    for row in range(len(profile)-1):
+        for i in range(sides):
+            a=row*sides+i; b=row*sides+(i+1)%sides
+            faces.append((a,b,b+sides,a+sides))
+    faces.extend((tuple(reversed(range(sides))),
+                  tuple((len(profile)-1)*sides+i for i in range(sides))))
+    return mesh_object(name, verts, faces, material, bone)
+
+
 def segment(name, start, end, radius, material, bone, radius_end=None, sides=16):
     start, end = Vector(start), Vector(end)
     axis = end - start
