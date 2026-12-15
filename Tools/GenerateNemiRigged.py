@@ -82,9 +82,12 @@ def add_costume_and_body():
 
     # Wide trousers, articulated boots and a split, ankle-length tidecoat.
     for side, suffix in ((-1, "L"), (1, "R")):
-        meshlib.tapered_form("Nemi | gathered trouser " + suffix,
+        trouser=meshlib.tapered_form("Nemi | gathered trouser " + suffix,
             [(.20,.12,.15,0),(.34,.15,.18,0),(.62,.17,.19,0),(.83,.15,.16,0)],
             "dark", "thigh." + suffix, 24, math.pi/10)
+        # Each leg must sit under its own hip and follow its own thigh bone.
+        from mathutils import Matrix
+        trouser.data.transform(Matrix.Translation((side*.15,0,0)))
         meshlib.segment("Nemi | shin wrap " + suffix,
             (side*.15,0,.46),(side*.15,.01,.17),.078,"teal_light","shin."+suffix,.060,14)
         meshlib.sphere("Nemi | knee shell " + suffix,(side*.15,.03,.48),(.09,.10,.075),"gold","shin."+suffix,18,12)
@@ -100,17 +103,35 @@ def add_costume_and_body():
     meshlib.tapered_form("Nemi | ivory center stole",
         [(.31,.12,.035,.285),(.48,.15,.04,.29),(.78,.14,.04,.25),
          (1.08,.12,.035,.205),(1.30,.10,.03,.18)],"ivory_light","pelvis",24)
-    meshlib.tapered_form("Nemi | split left coat panel",
-        [(.29,.17,.045,.225),(.49,.20,.05,.23),(.80,.17,.045,.205),
-         (1.08,.13,.035,.18),(1.31,.10,.03,.16)],"ivory","pelvis",24,math.pi)
-    meshlib.tapered_form("Nemi | split right coat panel",
-        [(.29,.17,.045,-.225),(.49,.20,.05,-.23),(.80,.17,.045,-.205),
-         (1.08,.13,.035,-.18),(1.31,.10,.03,-.16)],"teal_light","pelvis",24)
+    for side in (-1,1):
+        meshlib.flowing_cloth_panel("Nemi | split coat panel "+str(side),
+            [(side*.15,.16,1.31,.09),(side*.17,.19,1.08,.10),
+             (side*.22,.22,.80,.12),(side*.27,.25,.49,.13),(side*.29,.24,.29,.11)],
+            "ivory" if side<0 else "teal_light","pelvis",12)
+        meshlib.curved_tube("Nemi | front hem embroidery "+str(side),
+            [(side*.22,.18,1.23),(side*.26,.23,1.03),(side*.32,.26,.78),
+             (side*.38,.28,.48),(side*.38,.26,.31)],.012,"gold_light","pelvis",[.25,.8,1,.9,.25])
+        for j in range(4):
+            z=.42+j*.14
+            x=side*(.30-j*.025)
+            meshlib.curved_tube("Nemi | woven wave motif %d %d"%(side,j),
+                [(x-side*.055,.295,z-.025),(x,.304,z),(x+side*.045,.285,z+.035)],
+                .007,"gold" if side<0 else "ivory_light","pelvis",[.15,1,.15])
     meshlib.sphere("Nemi | waist and belt core",(0,0,1.01),(.26,.18,.22),"teal","spine")
     meshlib.tapered_form("Nemi | fitted linen bodice",
         [(1.12,.22,.15,0),(1.28,.29,.18,0),(1.49,.32,.17,0),(1.61,.23,.14,0)],
         "ivory","chest",32)
-    meshlib.sphere("Nemi | mantle yoke",(0,-.005,1.52),(.36,.19,.16),"teal","chest",28,18)
+    meshlib.tapered_form("Nemi | tailored mantle yoke",
+        [(1.40,.33,.185,-.005),(1.49,.37,.20,-.005),(1.57,.33,.18,-.005),
+         (1.64,.19,.135,0),(1.67,.12,.105,0)],"teal","chest",40)
+    meshlib.torus("Nemi | raised collar piping",(0,0,1.66),.115,.014,"gold_light","chest","horizontal",32,8)
+    for side in (-1,1):
+        meshlib.curved_tube("Nemi | mantle front seam "+str(side),
+            [(side*.10,.11,1.64),(side*.17,.17,1.56),(side*.25,.15,1.49),(side*.32,.10,1.43)],
+            .012,"gold_light","chest",[.4,1,.8,.2])
+        meshlib.curved_tube("Nemi | bodice seam "+str(side),
+            [(side*.22,.12,1.42),(side*.19,.15,1.32),(side*.14,.15,1.19),(side*.12,.15,1.10)],
+            .008,"teal_light","chest",[.3,.8,1,.2])
     meshlib.torus("Nemi | brass tide belt",(0,.0,1.075),.27,.028,"gold","pelvis","horizontal",40,8)
     meshlib.sphere("Nemi | compass clasp",(0,.205,1.08),(.075,.032,.095),"gold_light","pelvis",20,12)
     meshlib.sphere("Nemi | moonstone clasp center",(0,.234,1.09),(.033,.013,.042),"mint","pelvis",16,10)
