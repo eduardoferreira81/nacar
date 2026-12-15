@@ -28,7 +28,10 @@ public static class NacarEnemyIntentChecks
                 Target(NacarEnemyIntent.Action.Scout)==2 && Target(NacarEnemyIntent.Action.Sweep)==-1,"Seleção de alvo.");
             Expect(NacarEnemyIntent.Target(NacarEnemyIntent.Action.Strike,new int[0],id=>1,id=>0,id=>0,id=>0,0)==-1,"Sem alvo.");
             foreach(NacarEnemyIntent.Action action in Enum.GetValues(typeof(NacarEnemyIntent.Action)))
-                Expect(!string.IsNullOrEmpty(NacarEnemyIntent.Label(action)),"Rótulo ausente.");
+                {
+                    Expect(!string.IsNullOrEmpty(NacarEnemyIntent.Label(action)),"Rótulo ausente.");
+                    Expect(!string.IsNullOrEmpty(NacarEnemyIntent.Explanation(action)),"Explicação ausente.");
+                }
             UnityEngine.Debug.Log("NACAR_ENEMY_INTENT_CHECKS_PASSED"); EditorApplication.Exit(0);
         }
         catch(Exception e) { UnityEngine.Debug.LogException(e); EditorApplication.Exit(1); }

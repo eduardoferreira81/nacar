@@ -89,7 +89,12 @@ public static class NacarBattleHudPreview
             {
                 Set("campaignWave",2); Set("enemyPhase",false); Set("playerResolving",false);
             }
-            if(pickerPreview) { Set("enemyPhase",false); Set("targetPickerOpen",true); }
+            if(pickerPreview)
+            {
+                Set("enemyPhase",false); Set("playerResolving",false); Set("autoBattle",false);
+                Set("targetPickerOpen",true); Set("campaignWave",2);
+                Set("markedEnemy",0); Set("enemyFractureTurns",new[]{2,0}); Set("enemyDragTurns",new[]{1,0});
+            }
             if(supportPreview)
             {
                 Set("enemyPhase",false); Set("playerResolving",false); Set("autoBattle",false); Set("activeTurnActor",0);

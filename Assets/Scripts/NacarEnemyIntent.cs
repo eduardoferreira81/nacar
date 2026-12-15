@@ -31,6 +31,22 @@ public static class NacarEnemyIntent
         }
     }
 
+    public static string Explanation(Action action)
+    {
+        switch(action)
+        {
+            case Action.Strike: return "Ataque direto contra o alvo indicado.";
+            case Action.Scout: return "Ataca e reduz o Ritmo do alvo em 18 pontos.";
+            case Action.Delay: return "Ataca o aliado com maior Ritmo e atrasa 38 pontos.";
+            case Action.Pierce: return "Prioriza o aliado com maior barreira e a perfura.";
+            case Action.Sweep: return "Atinge toda a tripulação.";
+            case Action.Charge: return "Prepara uma descarga em área. Romper o casco interrompe a carga.";
+            case Action.Hold: return "Mantém a carga enquanto os aliados ainda agem.";
+            case Action.Release: return "Libera a descarga contra toda a tripulação.";
+            default: return "";
+        }
+    }
+
     public static string Label(Action action)
     {
         switch(action)

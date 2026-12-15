@@ -993,7 +993,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(enemyPhase) StartCoroutine(EnemyTurn(-activeTurnActor-1));
         return true;
     }
-    private string notice = "A corrente está calma. Escolha seu próximo rumo.";
+    private string notice = "";
     private readonly int[] teamOrder = { 0, 1, 2 };
 
     private void Start()
@@ -2139,9 +2139,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         for(int i=0;i<sides;i++)
         {
             float angle=i*Mathf.PI*2f/sides;
-            float x=Mathf.Cos(angle)*6.9f, z=Mathf.Sin(angle)*3.9f;
+            float x=Mathf.Cos(angle)*8.42f, z=Mathf.Sin(angle)*4.94f;
             vertices[i+1]=new Vector3(x,0,z);
-            uv[i+1]=new Vector2(x/13.8f+.5f,z/7.8f+.5f);
+            uv[i+1]=new Vector2(x/16.84f+.5f,z/9.88f+.5f);
             triangles[i*3]=0; triangles[i*3+1]=(i+1)%sides+1; triangles[i*3+2]=i+1;
         }
         uv[0]=new Vector2(.5f,.5f);
@@ -3103,7 +3103,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         BuildHeader(uiSafeRoot);
         BuildFooter(uiSafeRoot);
         hintText = MakeText(uiSafeRoot, "Notice", 18, muted, TextAnchor.MiddleCenter, FontStyle.Normal);
-        Position(hintText.rectTransform, new Vector2(.22f,.095f), new Vector2(.78f,.14f), new Vector2(.5f,.5f), Vector2.zero, Vector2.zero);
+        Position(hintText.rectTransform, new Vector2(.25f,.145f), new Vector2(.75f,.19f), new Vector2(.5f,.5f), Vector2.zero, Vector2.zero);
     }
 
     public static Rect SafeAreaAnchors(Rect safe,int width,int height)
@@ -3178,6 +3178,18 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             float left = .12f + index*.145f;
             var b=MakeButton(bar.transform,names[i],new Color(.06f,.16f,.18f,.97f),gold,16,()=>ChangePage(pages[index]));
             Position(b.GetComponent<RectTransform>(),new Vector2(left,0),new Vector2(left+.12f,1),new Vector2(.5f,.5f),new Vector2(0,12),new Vector2(-8,-10));
+            string[] iconNames={"bastion","crew","summon","armory","expedition","codex"};
+            var iconTexture=Resources.Load<Texture2D>("UI/Navigation/"+iconNames[index]);
+            if(iconTexture!=null)
+            {
+                var label=b.GetComponentInChildren<Text>();
+                Position(label.rectTransform,new Vector2(.28f,0),new Vector2(.98f,1),new Vector2(.5f,.5f),new Vector2(0,3),new Vector2(0,-3));
+                label.fontSize=14; label.resizeTextForBestFit=true; label.resizeTextMinSize=10; label.resizeTextMaxSize=14;
+                var iconObject=new GameObject("Navigation icon",typeof(RectTransform),typeof(RawImage));
+                iconObject.transform.SetParent(b.transform,false);
+                var icon=iconObject.GetComponent<RawImage>(); icon.texture=iconTexture; icon.raycastTarget=false;
+                Position(icon.rectTransform,new Vector2(.15f,.5f),new Vector2(.15f,.5f),new Vector2(.5f,.5f),new Vector2(-15,-15),new Vector2(15,15));
+            }
             footerButtons.Add(b);
             var marker=MakePanel(bar.transform,"Active route marker - "+names[i],new Color(.91f,.72f,.40f,.96f));
             Position(marker.rectTransform,new Vector2(left,1),new Vector2(left+.12f,1),new Vector2(.5f,1),new Vector2(8,-3),new Vector2(-8,0));
@@ -3386,48 +3398,71 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void RenderBastion()
     {
-        var shade=MakePanel(content,"Bastion vignette",new Color(.025f,.08f,.09f,.36f));
-        Position(shade.rectTransform,new Vector2(0,.15f),new Vector2(.45f,.88f),new Vector2(0,.5f),new Vector2(0,0),new Vector2(0,0));
-        var eyebrow=MakeText(content,"Act",13,gold,TextAnchor.MiddleLeft,FontStyle.Bold); eyebrow.text="ARQUIPELAGO DA NÁCAR   /   CAPÍTULO I";
-        Position(eyebrow.rectTransform,new Vector2(.045f,.68f),new Vector2(.48f,.74f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-        var h=MakeText(content,"Hub title",39,ink,TextAnchor.MiddleLeft,FontStyle.Bold); h.text="Bastião das Correntes";
-        Position(h.rectTransform,new Vector2(.045f,.60f),new Vector2(.53f,.68f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-        var desc=MakeText(content,"Hub description",18,new Color(.83f,.86f,.81f),TextAnchor.UpperLeft,FontStyle.Normal);
-        desc.text="Rotas antigas despertam sob as nuvens.\nReúna sua tripulação e siga o mapa de maré.";
-        Position(desc.rectTransform,new Vector2(.047f,.48f),new Vector2(.43f,.58f),new Vector2(0,1),Vector2.zero,Vector2.zero);
-        var mission=MakePanel(content,"Campaign card",new Color(.035f,.13f,.15f,.9f));
-        Position(mission.rectTransform,new Vector2(.04f,.17f),new Vector2(.39f,.41f),new Vector2(0,.5f),new Vector2(0,0),new Vector2(0,0));
-        var mtitle=MakeText(mission.transform,"Mission title",20,ink,TextAnchor.MiddleLeft,FontStyle.Bold); mtitle.text="Expedição "+stage.ToString("00")+"  ·  "+BattleRegionName();
-        Position(mtitle.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(24,-54),new Vector2(-22,-18));
-        var mdesc=MakeText(mission.transform,"Mission details",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal); mdesc.text="3 ondas  ·  "+CurrentRouteCondition.name+"  ·  "+ExpeditionEnergyCost+" energia\nRecompensa  90 Conchas  +  XP";
-        Position(mdesc.rectTransform,new Vector2(0,0),new Vector2(1,1),new Vector2(0,.5f),new Vector2(24,48),new Vector2(-22,-56));
-        var enter=MakeButton(mission.transform,checkpoint!=null?"RETOMAR EXPEDIÇÃO     ›":"INICIAR EXPEDIÇÃO     ›",new Color(.67f,.40f,.24f),Color.white,17,()=>
+        // The harbor remains visible between the navigation labels.
+        var heading=MakePanel(content,"Harbor heading",new Color(.025f,.09f,.11f,.88f));
+        Position(heading.rectTransform,new Vector2(.035f,.76f),new Vector2(.33f,.88f),new Vector2(0,1),Vector2.zero,Vector2.zero);
+        var eyebrow=MakeText(heading.transform,"Harbor chapter",11,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+        eyebrow.text="ARQUIPÉLAGO DA NÁCAR  /  CAPÍTULO I";
+        Position(eyebrow.rectTransform,new Vector2(.05f,.60f),new Vector2(.96f,.94f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(heading.transform,"Harbor title",27,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
+        title.text="Bastião das Correntes";
+        Position(title.rectTransform,new Vector2(.05f,.08f),new Vector2(.96f,.60f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+
+        string[] names={"Tripulação","Arsenal","Campanha","Caçadas","Loja","Jornada","Códice"};
+        Page[] destinations={Page.Crew,Page.Armory,Page.Campaign,Page.Hunt,Page.Shop,Page.Journey,Page.Codex};
+        // Match the positions of the seven harbor buildings in BuildHub.
+        var occupied=new List<Rect>();
+        occupied.Add(new Rect(.025f,.74f,.32f,.15f));
+        for(int i=0;i<names.Length;i++)
+        {
+            int index=i;
+            float x=-7.2f+i*2.4f;
+            float z=i%2==0?5.3f:4.2f;
+            Vector3 screen=gameCamera.WorldToViewportPoint(new Vector3(x,1.75f+(i%3)*.58f,z));
+            Rect label=HarborLabelRect(new Vector2(screen.x,screen.y),occupied);
+            occupied.Add(label);
+            var button=MakeButton(content,names[i].ToUpper(),new Color(.045f,.16f,.18f,.96f),gold,13,()=>ChangePage(destinations[index]));
+            Position(button.GetComponent<RectTransform>(),label.min,label.max,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
+        var mission=MakeFramedPanel(content,"Harbor expedition");
+        Position(mission.rectTransform,new Vector2(.035f,.145f),new Vector2(.42f,.32f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var caption=MakeText(mission.transform,"Expedition heading",18,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
+        caption.text="Expedição "+stage.ToString("00")+"  ·  "+BattleRegionName();
+        caption.resizeTextForBestFit=true; caption.resizeTextMinSize=13; caption.resizeTextMaxSize=18;
+        Position(caption.rectTransform,new Vector2(.06f,.62f),new Vector2(.94f,.91f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var sub=MakeText(mission.transform,"Expedition cost",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
+        sub.text="3 ondas  ·  "+ExpeditionEnergyCost+" energia";
+        Position(sub.rectTransform,new Vector2(.06f,.42f),new Vector2(.94f,.62f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var enter=MakeButton(mission.transform,checkpoint!=null?"RETOMAR EXPEDIÇÃO  ›":"INICIAR EXPEDIÇÃO  ›",
+            new Color(.56f,.34f,.17f),Color.white,15,()=>
         {
             if(checkpoint!=null) huntActive=checkpoint.hunt;
             ChangePage(Page.Expedition);
         });
-        Position(enter.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(20,8),new Vector2(-20,44));
-        var map=MakeButton(content,"MAPA DA CAMPANHA   ›",new Color(.12f,.28f,.30f),gold,14,()=>ChangePage(Page.Campaign));
-        Position(map.GetComponent<RectTransform>(),new Vector2(.04f,.105f),new Vector2(.39f,.155f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
-        var hunt=MakeButton(content,"CAÇADAS   ›",new Color(.22f,.26f,.33f),gold,14,()=>ChangePage(Page.Hunt));
-        Position(hunt.GetComponent<RectTransform>(),new Vector2(.40f,.105f),new Vector2(.60f,.155f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
-        var shop=MakeButton(content,"LOJA DAS CORRENTES   ›",new Color(.20f,.22f,.34f),gold,14,()=>ChangePage(Page.Shop));
-        Position(shop.GetComponent<RectTransform>(),new Vector2(.61f,.105f),new Vector2(.96f,.17f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
-        var task=MakePanel(content,"Contract card",new Color(.035f,.12f,.14f,.91f));
-        Position(task.rectTransform,new Vector2(.68f,.50f),new Vector2(.96f,.80f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
-        var ttitle=MakeText(task.transform,"Contract",11,gold,TextAnchor.MiddleLeft,FontStyle.Bold); ttitle.text="JORNADA DIÁRIA   ›";
-        Position(ttitle.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(22,-38),new Vector2(-18,-16));
-        var taskButton=task.gameObject.AddComponent<Button>(); taskButton.targetGraphic=task; taskButton.onClick.AddListener(()=>ChangePage(Page.Journey));
-        bool contractComplete=JourneyContractCompleteToday();
-        var tdesc=MakeText(task.transform,"Contract desc",14,ink,TextAnchor.UpperLeft,FontStyle.Normal);
-        tdesc.text=contractComplete?"Rota concluída por hoje.\nA próxima chega amanhã.":"Conclua uma expedição de três ondas.";
-        Position(tdesc.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(22,-78),new Vector2(-18,-48));
-        var tprize=MakeText(task.transform,"Contract prize",10,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
-        tprize.text=contractComplete?"CONCLUÍDO  ·  RECEBIDO":"0 / 1   ·   +60 CONCHAS   ·   +1 SELO";
-        Position(tprize.rectTransform,new Vector2(0,0),new Vector2(1,0),new Vector2(0,0),new Vector2(22,13),new Vector2(-18,35));
-        RenderCrewStrip(content,new Vector2(.55f,.22f),new Vector2(.95f,.42f));
-        var tag=MakeText(content,"World tag",11,muted,TextAnchor.MiddleRight,FontStyle.Bold); tag.text="HUB  /  MARÉ ALTA";
-        Position(tag.rectTransform,new Vector2(.76f,.16f),new Vector2(.96f,.20f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
+        Position(enter.GetComponent<RectTransform>(),new Vector2(.06f,.07f),new Vector2(.94f,.39f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var team=MakeButton(content,"CONVOCAR  ›",new Color(.16f,.22f,.31f),gold,14,()=>ChangePage(Page.Summon));
+        Position(team.GetComponent<RectTransform>(),new Vector2(.76f,.145f),new Vector2(.96f,.215f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+    }
+
+    // Keep labels within the playable UI and separate overlapping projections.
+    public static Rect HarborLabelRect(Vector2 point,IList<Rect> occupied)
+    {
+        const float width=.105f,height=.048f;
+        float x=Mathf.Clamp(point.x-width*.5f,.035f,.965f-width);
+        float y=Mathf.Clamp(point.y-.105f,.34f,.73f-height);
+        Rect candidate=new Rect(x,y,width,height);
+        for(int step=0;step<32;step++)
+        {
+            bool collision=false;
+            foreach(Rect other in occupied) if(candidate.Overlaps(other)) { collision=true; break; }
+            if(!collision) return candidate;
+            int ring=step/4+1;
+            float dx=(step%4==0?1:step%4==1?-1:0)*(width+.008f)*ring;
+            float dy=(step%4==2?1:step%4==3?-1:0)*(height+.008f)*ring;
+            candidate.x=Mathf.Clamp(x+dx,.035f,.965f-width);
+            candidate.y=Mathf.Clamp(y+dy,.34f,.73f-height);
+        }
+        return candidate;
     }
 
     private void RenderAudioSettings()
@@ -6303,7 +6338,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         defend.interactable=!enemyPhase && !playerResolving && NacarGuardRules.CanGuard(heroHp[active]>0,guarding.Contains(active));
         var targetButtons=MakeButton(content,"ESCOLHER ALVO",new Color(.035f,.10f,.12f,.9f),gold,13,()=>
         { targetPickerOpen=true; RenderPage(); });
-        targetButtons.interactable=!enemyPhase && !playerResolving && !autoBattle && enemyHp.Count(hp=>hp>0)>1;
+        targetButtons.interactable=!enemyPhase && !playerResolving && !autoBattle && enemyHp.Any(hp=>hp>0);
         Position(targetButtons.GetComponent<RectTransform>(),compact?new Vector2(.73f,.50f):new Vector2(.76f,.48f),new Vector2(.96f,compact?.50f:.48f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,compact?40:42));
         var auto=MakeButton(content,autoBattle?"AUTO   /   LIGADO":"AUTO   /   DESLIGADO",autoBattle?new Color(.20f,.36f,.30f,.96f):new Color(.035f,.10f,.12f,.9f),autoBattle?new Color(.72f,.92f,.68f):gold,12,ToggleAutoBattle);
         Position(auto.GetComponent<RectTransform>(),compact?new Vector2(.25f,.50f):new Vector2(.55f,.48f),compact?new Vector2(.48f,.50f):new Vector2(.74f,.48f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,compact?40:42));
@@ -6323,7 +6358,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             compact?new Vector2(.24f,.59f):new Vector2(.24f,.22f),new Vector2(0,0),Vector2.zero,new Vector2(0,36));
         if(targetPickerOpen)
         {
-            if(enemyPhase || playerResolving || autoBattle || enemyHp.Count(hp=>hp>0)<2) targetPickerOpen=false;
+            if(enemyPhase || playerResolving || autoBattle || !enemyHp.Any(hp=>hp>0)) targetPickerOpen=false;
             else RenderTargetPicker();
         }
         if(supportPickerOpen)
@@ -6410,24 +6445,40 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var veil=MakePanel(content,"Seleção de alvo",new Color(.008f,.025f,.03f,.94f));
         Stretch(veil.rectTransform,0,0,0,0);
         var card=MakeFramedPanel(veil.transform,"Alvos disponíveis");
-        Position(card.rectTransform,new Vector2(.20f,.22f),new Vector2(.80f,.76f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        Position(card.rectTransform,new Vector2(.12f,.13f),new Vector2(.88f,.87f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var title=MakeText(card.transform,"Target picker title",24,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
-        title.text="ESCOLHER ALVO";
-        Position(title.rectTransform,new Vector2(.05f,.77f),new Vector2(.95f,.96f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
-        for(int i=0;i<enemyHp.Length;i++)
+        title.text="ANÁLISE DE ALVOS";
+        Position(title.rectTransform,new Vector2(.05f,.86f),new Vector2(.95f,.97f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        int[] living=crew.Where(id=>heroHp.ContainsKey(id) && heroHp[id]>0).ToArray();
+        int[] slots=Enumerable.Range(0,enemyHp.Length).Where(i=>enemyHp[i]>0).ToArray();
+        for(int i=0;i<slots.Length;i++)
         {
-            int slot=i;
-            if(enemyHp[slot]<=0) continue;
-            string label=(slot==selectedTarget?"●  ":"")+EnemyName(slot)+"\n"+EnemyAffinity(slot)+"  ·  "+enemyHp[slot]+" / "+GetWaveEnemyHealth(campaignWave)[slot]+" PV";
-            var button=MakeButton(card.transform,label,slot==selectedTarget?new Color(.20f,.35f,.30f):new Color(.09f,.22f,.24f),ink,16,()=>
+            int slot=slots[i];
+            var panel=MakePanel(card.transform,"Ficha inimiga",new Color(.045f,.15f,.17f,.97f));
+            float width=.88f/slots.Length;
+            float left=.06f+i*width;
+            Position(panel.rectTransform,new Vector2(left,.23f),new Vector2(left+width-.015f,.84f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            var name=MakeText(panel.transform,"Enemy name",19,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
+            name.text=EnemyName(slot);
+            Position(name.rectTransform,new Vector2(.05f,.81f),new Vector2(.95f,.98f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            var details=MakeText(panel.transform,"Enemy details",15,muted,TextAnchor.UpperLeft,FontStyle.Normal);
+            var intent=EnemyIntent(slot);
+            int target=IntentTarget(intent,slot,living);
+            details.text=EnemyAffinity(slot)+" · "+enemyHp[slot]+" / "+GetWaveEnemyHealth(campaignWave)[slot]+" PV"
+                +"\n\n"+NacarEnemyIntent.Label(intent)+(target>=0?" → "+Roster[target].name:"")
+                +"\n"+NacarEnemyIntent.Explanation(intent)
+                +"\n\n"+NacarStatusLabels.EnemyDetails(markedEnemy==slot,enemyFractureTurns[slot],enemyDragTurns[slot]);
+            details.resizeTextForBestFit=true; details.resizeTextMinSize=11; details.resizeTextMaxSize=15;
+            Position(details.rectTransform,new Vector2(.05f,.23f),new Vector2(.95f,.79f),new Vector2(0,1),Vector2.zero,Vector2.zero);
+            var button=MakeButton(panel.transform,slot==selectedTarget?"ALVO ATUAL":"SELECIONAR",new Color(.18f,.32f,.29f),ink,14,()=>
             {
                 if(!enemyPhase && !playerResolving && slot<enemyHp.Length && enemyHp[slot]>0) selectedTarget=slot;
                 targetPickerOpen=false; PlaySfx("ui-shell-click-v01"); RenderPage();
             });
-            Position(button.GetComponent<RectTransform>(),new Vector2(.07f+i*.47f,.30f),new Vector2(.48f+i*.47f,.72f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            Position(button.GetComponent<RectTransform>(),new Vector2(.06f,.04f),new Vector2(.94f,.20f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         }
-        var cancel=MakeButton(card.transform,"CANCELAR",new Color(.10f,.21f,.23f),ink,14,()=>{targetPickerOpen=false;RenderPage();});
-        Position(cancel.GetComponent<RectTransform>(),new Vector2(.30f,.06f),new Vector2(.70f,.24f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var cancel=MakeButton(card.transform,"FECHAR",new Color(.10f,.21f,.23f),ink,14,()=>{targetPickerOpen=false;RenderPage();});
+        Position(cancel.GetComponent<RectTransform>(),new Vector2(.32f,.04f),new Vector2(.68f,.17f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
     }
 
     private bool CompactBattleLayout()
