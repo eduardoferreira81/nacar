@@ -189,6 +189,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public bool impactBonesChecked,impactModified,heavyImpact;
         public float impactWeight;
         public Quaternion[] savedImpactRotations;
+        public float fallStarted=-1f;
+        public Vector3 fallDirection;
     }
 
     private sealed class Relic
@@ -1073,6 +1075,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 float turn=TravelBlend(actor.travelStride);
                 Quaternion walkFacing=Quaternion.Euler(0f,180f,0f);
                 actor.root.rotation=Quaternion.Slerp(actor.baseRotation,walkFacing,turn);
+            }
+            if(actor.fallStarted>=0f)
+            {
+                float fall=Mathf.Clamp01((Time.time-actor.fallStarted)/NacarFallMotion.Duration);
+                actor.root.rotation=NacarFallMotion.Rotation(actor.fallDirection,fall)*actor.root.rotation;
+                actor.root.localPosition-=Vector3.up*(NacarFallMotion.Drop(fall)*.12f);
+                if(fall>=1f) actor.root.gameObject.SetActive(false);
             }
             if(actor.focusAura!=null)
                 actor.focusAura.localRotation=Quaternion.Euler(0f,0f,time*.28f+actor.phase*.25f);
@@ -2561,7 +2570,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         RefreshBattleBackdrop();
         RefreshRegionalArenaDressing(battle);
         if (arenaBackdrop != null) arenaBackdrop.SetActive(false);
-        foreach (var actor in actors) if (actor.root != null) actor.root.gameObject.SetActive(battle && page!=Page.Summon);
+        foreach (var actor in actors) if (actor.root != null)
+            actor.root.gameObject.SetActive(battle && page!=Page.Summon && actor.fallStarted<0f &&
+                (actor.enemy || !heroHp.ContainsKey(actor.id) || heroHp[actor.id]>0));
         if (gameCamera != null)
         {
             if (battle)
@@ -4837,7 +4848,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             }
             actors.Add(actor);
         }
-        foreach(var actor in actors) if(actor.root!=null) actor.root.gameObject.SetActive(true);
+        foreach(var actor in actors) if(actor.root!=null)
+            actor.root.gameObject.SetActive(actor.enemy || !heroHp.ContainsKey(actor.id) || heroHp[actor.id]>0);
         foreach(int id in crew) if(wardPoints.ContainsKey(id) && wardPoints[id]>0 && heroHp.ContainsKey(id) && heroHp[id]>0) SyncWardVisual(id);
     }
 
@@ -5881,7 +5893,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int session=battleSession;
         yield return new WaitForSeconds(.16f);
         if(!IsBattleSession(session)) yield break;
-        if(target!=null && target.root!=null) StartCoroutine(ReactToHit(target,damage>=30,attacker));
+        if(target!=null && target.root!=null)
+        {
+            if(heroHp.ContainsKey(target.id) && heroHp[target.id]<=0) BeginFall(target,attacker);
+            else StartCoroutine(ReactToHit(target,damage>=30,attacker));
+        }
         Color impact=new Color(1f,.48f,.25f);
         TriggerCameraShake(.055f);
         PlaySfx(damage>=30?"combat-heavy-hit-v02":"combat-shell-impact-v01");
@@ -6304,7 +6320,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             enemiesAlive=Mathf.Max(0,enemiesAlive-1);
             enemyDragTurns[target]=0; enemyFractureTurns[target]=0;
             if(markedEnemy==target) markedEnemy=-1;
-            SetEnemyVisible(target,false);
+            if(hitActor!=null && hitActor.root!=null)
+            {
+                BeginFall(hitActor,attacker);
+            }
             int next=NacarCombatRules.SecondStrikeTarget(target,enemyHp);
             selectedTarget=next>=0?next:target;
         }
@@ -6352,6 +6371,16 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             target=actors.Where(item=>item.enemy!=actor.enemy && item.root!=null && item.root.gameObject.activeInHierarchy)
                 .OrderBy(item=>(item.home-actor.home).sqrMagnitude).FirstOrDefault();
         return NacarStrikeMotion.GroundDirection(actor.home,target==null?actor.home:target.home,actor.enemy);
+    }
+
+    private void BeginFall(VisualActor actor,int attacker)
+    {
+        if(actor==null || actor.root==null || actor.fallStarted>=0f) return;
+        actor.fallDirection=-ActorStrikeDirection(actor,attacker);
+        actor.fallStarted=Time.time;
+        actor.motionSequence++;
+        actor.motionOffset=Vector3.zero;
+        actor.impactWeight=0f;
     }
 
     private IEnumerator LungeActor(int id,bool enemy,int targetId=-1)
@@ -6456,6 +6485,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private IEnumerator CompleteCurrentWave()
     {
         int session=battleSession;
+        enemyPhase=true;
+        yield return new WaitForSeconds(NacarFallMotion.Duration);
+        if(!IsBattleSession(session)) yield break;
+        while(page==Page.Settings) yield return null;
+        if(!IsBattleSession(session)) yield break;
         enemyPhase=false;
         if(campaignWave>=3){WinBattle();yield break;}
         PlaySfx("combat-wave-arrival-v01");

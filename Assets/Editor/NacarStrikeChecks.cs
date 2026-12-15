@@ -11,6 +11,11 @@ public static class NacarStrikeChecks
             Vector3 from=new Vector3(-3,1,-2),to=new Vector3(2,1,4);
             Vector3 direction=NacarStrikeMotion.GroundDirection(from,to,false);
             Vector3 reverse=NacarStrikeMotion.GroundDirection(to,from,true);
+            Quaternion fall=NacarFallMotion.Rotation(direction,1f);
+            if(Quaternion.Angle(NacarFallMotion.Rotation(direction,0f),Quaternion.identity)>.01f ||
+               Vector3.Dot(fall*Vector3.up,direction)<.98f ||
+               NacarFallMotion.Drop(0f)!=0f || Mathf.Abs(NacarFallMotion.Drop(1f)-1f)>.001f)
+                throw new Exception("Queda de combate inválida.");
             if(Mathf.Abs(direction.y)>.001f || Mathf.Abs(direction.magnitude-1f)>.001f ||
                Vector3.Distance(direction,-reverse)>.001f ||
                Vector3.Distance(NacarStrikeMotion.GroundDirection(from,from,true),Vector3.back)>.001f)
