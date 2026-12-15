@@ -66,6 +66,16 @@ public static class NacarCombatChecks
         Equal(true,Mathf.Abs(counts[-1]-counts[1]*1.25f)<=2f,"Proporção intermediária");
         meters.Clear();
         Equal(-2,NacarCombatRules.AdvanceInitiative(new List<int>{-1,-2},meters,id=>25),"Desempate inimigo estável");
+        meters.Clear();
+        int current=NacarCombatRules.AdvanceInitiative(actors,meters,speed);
+        var before=new Dictionary<int,float>(meters);
+        var forecast=NacarCombatRules.PredictTurns(actors,meters,speed,current,20);
+        Equal(20,forecast.Count,"Quantidade prevista");
+        Equal(current,forecast[0],"Turno atual");
+        foreach(var entry in before) Equal(entry.Value,meters[entry.Key],"Previsão preserva o combate");
+        for(int i=1;i<forecast.Count;i++)
+            Equal(NacarCombatRules.AdvanceInitiative(actors,meters,speed),forecast[i],"Previsão "+i);
+        Equal(0,NacarCombatRules.PredictTurns(new List<int>(),meters,speed,current,6).Count,"Sem previsão");
         Debug.Log("NACAR_COMBAT_CHECKS_PASSED "+checks);
     }
     public static void RunFromCommandLine()

@@ -1,0 +1,64 @@
+using System;
+using System.IO;
+using System.Reflection;
+using UnityEditor;
+using UnityEngine;
+
+public static class NacarBattleHudPreview
+{
+    const BindingFlags Flags=BindingFlags.Instance|BindingFlags.NonPublic;
+    public static void RenderFromCommandLine()
+    {
+        EditorApplication.delayCall+=Render;
+    }
+    static void Render()
+    {
+        GameObject host=null,camObject=null,canvasObject=null;
+        RenderTexture target=null;
+        Texture2D pixels=null;
+        var previous=RenderTexture.active;
+        try
+        {
+            camObject=new GameObject("Battle HUD proof camera",typeof(Camera));
+            camObject.tag="MainCamera";
+            var camera=camObject.GetComponent<Camera>();
+            host=new GameObject("Battle HUD proof");
+            var bootstrap=host.AddComponent<NacarGameBootstrap>();
+            void Set(string field,object value) { typeof(NacarGameBootstrap).GetField(field,Flags).SetValue(bootstrap,value); }
+            void Invoke(string method,params object[] args) { typeof(NacarGameBootstrap).GetMethod(method,Flags).Invoke(bootstrap,args); }
+            Set("gameCamera",camera); Set("armoryPreviewMode",true);
+            Invoke("LoadGame"); Invoke("CreateWorld");
+            foreach(string field in new[]{"arenaWorld","hubWorld"})
+                ((GameObject)typeof(NacarGameBootstrap).GetField(field,Flags).GetValue(bootstrap)).transform.SetParent(host.transform,true);
+            foreach(var light in UnityEngine.Object.FindObjectsOfType<Light>())
+                if(light.name.StartsWith("Sun -")) light.transform.SetParent(host.transform,true);
+            Invoke("CreateInterface");
+            canvasObject=GameObject.Find("Nacar Interface");
+            var canvas=canvasObject.GetComponent<Canvas>();
+            canvas.renderMode=RenderMode.ScreenSpaceCamera; canvas.worldCamera=camera; canvas.planeDistance=1f;
+            var page=typeof(NacarGameBootstrap).GetField("page",Flags);
+            page.SetValue(bootstrap,Enum.Parse(page.FieldType,"Expedition"));
+            Invoke("StartBattle"); Invoke("SetWorldMode",true,true); Invoke("RenderPage"); Invoke("UpdateBattleNameplates");
+            target=new RenderTexture(1440,810,24); camera.targetTexture=target; camera.aspect=16f/9f;
+            pixels=new Texture2D(1440,810,TextureFormat.RGB24,false);
+            Canvas.ForceUpdateCanvases(); camera.Render();
+            RenderTexture.active=target; pixels.ReadPixels(new Rect(0,0,1440,810),0,0); pixels.Apply();
+            string root=Directory.GetParent(Application.dataPath).FullName;
+            string output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","UI"));
+            Directory.CreateDirectory(output);
+            File.WriteAllBytes(Path.Combine(output,"nacar-battle-hud.png"),pixels.EncodeToPNG());
+            Debug.Log("NACAR_BATTLE_HUD_PREVIEW_READY");
+        }
+        catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }
+        finally
+        {
+            RenderTexture.active=previous;
+            if(canvasObject!=null) UnityEngine.Object.DestroyImmediate(canvasObject);
+            if(host!=null) UnityEngine.Object.DestroyImmediate(host);
+            if(camObject!=null) UnityEngine.Object.DestroyImmediate(camObject);
+            if(pixels!=null) UnityEngine.Object.DestroyImmediate(pixels);
+            if(target!=null) { target.Release(); UnityEngine.Object.DestroyImmediate(target); }
+        }
+        EditorApplication.Exit(0);
+    }
+}

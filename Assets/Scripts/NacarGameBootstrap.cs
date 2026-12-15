@@ -660,6 +660,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private GameObject targetMarker;
     private AutomaticTargetPolicy automaticTargetPolicy;
     private readonly List<int> roundTurnOrder = new List<int>();
+    private readonly Dictionary<int,BattleNameplate> battleNameplates=new Dictionary<int,BattleNameplate>();
+    private sealed class BattleNameplate
+    {
+        public RectTransform root,fill,ward;
+        public Text label;
+        public Image frame;
+        public int seen,hp=-1,max=-1,shield=-1;
+        public bool active;
+    }
     private readonly Dictionary<int,float> combatTurnMeters = new Dictionary<int,float>();
     private readonly HashSet<int> actorsThisRound = new HashSet<int>();
     private int activeTurnActor = int.MinValue;
@@ -850,6 +859,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         AnimateActors(actors,t);
         AnimateActors(hubActors,t);
         UpdateTargetMarker(t);
+        UpdateBattleNameplates();
         if(summonAltarRoot!=null && summonAltarRoot.activeInHierarchy)
         {
             if(summonAltarSpin!=null) summonAltarSpin.localRotation=Quaternion.Euler(0f,Mathf.Sin(t*.32f)*8f,Mathf.Sin(t*.23f)*3f);
@@ -918,6 +928,82 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         targetMarker.transform.position=target.root.position+Vector3.up*.065f;
         float pulse=1f+Mathf.Sin(time*3f)*.035f;
         targetMarker.transform.localScale=new Vector3(pulse,1f,pulse);
+    }
+
+    private void UpdateBattleNameplates()
+    {
+        if(canvas==null || gameCamera==null) return;
+        bool visible=page==Page.Expedition && battleStarted && !victoryPending;
+        if(!visible)
+        {
+            foreach(var plate in battleNameplates.Values)
+                if(plate.root!=null && plate.root.gameObject.activeSelf) plate.root.gameObject.SetActive(false);
+            return;
+        }
+        foreach(var actor in actors)
+        {
+            if(actor.root==null || !actor.root.gameObject.activeInHierarchy) continue;
+            int key=actor.enemy?-actor.id-1:actor.id;
+            int hp,max;
+            string name;
+            if(actor.enemy)
+            {
+                if(actor.id<0 || actor.id>=enemyHp.Length || enemyHp[actor.id]<=0) continue;
+                hp=enemyHp[actor.id]; max=GetWaveEnemyHealth(campaignWave)[actor.id]; name=EnemyName(actor.id);
+            }
+            else
+            {
+                if(!heroHp.ContainsKey(actor.id) || heroHp[actor.id]<=0) continue;
+                hp=heroHp[actor.id]; max=HeroMaxHp(actor.id); name=Roster[actor.id].name;
+            }
+            Vector3 viewport=gameCamera.WorldToViewportPoint(actor.root.position+Vector3.up*(actor.billboard?2.65f:3.45f));
+            if(viewport.z<=0 || viewport.x<0 || viewport.x>1 || viewport.y<0 || viewport.y>1) continue;
+            var canvasRect=canvas.transform as RectTransform;
+            Rect bounds=canvasRect.rect;
+            Vector2 point=new Vector2(Mathf.Lerp(bounds.xMin,bounds.xMax,viewport.x),Mathf.Lerp(bounds.yMin,bounds.yMax,viewport.y));
+            if(!battleNameplates.TryGetValue(key,out BattleNameplate plate) || plate.root==null)
+            {
+                var frame=MakePanel(canvas.transform,"Combat nameplate",new Color(.018f,.055f,.065f,.92f));
+                frame.raycastTarget=false;
+                plate=new BattleNameplate{root=frame.rectTransform,frame=frame};
+                plate.root.anchorMin=plate.root.anchorMax=new Vector2(.5f,.5f);
+                plate.root.sizeDelta=new Vector2(134,32);
+                var label=MakeText(frame.transform,"Name",12,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+                Position(label.rectTransform,new Vector2(.02f,.40f),new Vector2(.98f,1),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+                plate.label=label;
+                var fill=MakePanel(frame.transform,"Health",Color.white);
+                fill.raycastTarget=false; plate.fill=fill.rectTransform;
+                var ward=MakePanel(frame.transform,"Barrier",new Color(.43f,.84f,.98f));
+                ward.raycastTarget=false; plate.ward=ward.rectTransform;
+                battleNameplates[key]=plate;
+            }
+            plate.seen=Time.frameCount;
+            if(!plate.root.gameObject.activeSelf) plate.root.gameObject.SetActive(true);
+            plate.root.anchoredPosition=point;
+            if(plate.label.text!=name) plate.label.text=name;
+            bool active=key==activeTurnActor;
+            if(plate.active!=active || plate.hp<0)
+            {
+                plate.frame.color=active?new Color(.24f,.19f,.09f,.96f):new Color(.018f,.055f,.065f,.92f);
+                plate.active=active;
+            }
+            if(plate.hp!=hp || plate.max!=max)
+            {
+                plate.fill.GetComponent<Image>().color=actor.enemy?new Color(.90f,.30f,.20f):new Color(.28f,.80f,.61f);
+                float fraction=Mathf.Clamp01(hp/(float)Mathf.Max(1,max));
+                Position(plate.fill,new Vector2(.04f,.10f),new Vector2(.04f+.92f*fraction,.31f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+                plate.hp=hp; plate.max=max;
+            }
+            int shield=!actor.enemy && wardPoints.ContainsKey(actor.id)?wardPoints[actor.id]:0;
+            if(plate.shield!=shield)
+            {
+                plate.ward.gameObject.SetActive(shield>0);
+                Position(plate.ward,new Vector2(.04f,.32f),new Vector2(.04f+.92f*Mathf.Clamp01(shield/(float)Mathf.Max(1,max)),.39f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+                plate.shield=shield;
+            }
+        }
+        foreach(var plate in battleNameplates.Values)
+            if(plate.root!=null && plate.seen!=Time.frameCount && plate.root.gameObject.activeSelf) plate.root.gameObject.SetActive(false);
     }
 
     private void AnimateActors(List<VisualActor> collection,float time)
@@ -4718,13 +4804,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(!battleStarted){RenderBastion();return;}
         }
         var top=MakePanel(content,"Battle info",new Color(.025f,.09f,.10f,.90f));
-        Position(top.rectTransform,new Vector2(.035f,.77f),new Vector2(.37f,.92f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        Position(top.rectTransform,new Vector2(.035f,.77f),new Vector2(.43f,.875f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var title=MakeText(top.transform,"Stage title",20,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text=BattleRegionShortName().ToUpper()+"   /   "+(huntActive?"CAÇADA "+huntTier:"FASE "+stage.ToString("00"));
-        Position(title.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(18,-48),new Vector2(-16,-14));
+        Position(title.rectTransform,new Vector2(.035f,.48f),new Vector2(.97f,.96f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var subtitle=MakeText(top.transform,"Stage sub",13,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
         var waveProfile=WaveProfile(campaignWave);
         subtitle.text="Onda  "+campaignWave+" de 3      ·      "+(waveProfile==null?"Rodada "+round:waveProfile.name)+"      ·      "+CurrentRouteCondition.name;
-        Position(subtitle.rectTransform,new Vector2(0,0),new Vector2(1,1),new Vector2(0,1),new Vector2(18,-52),new Vector2(-16,-80));
+        Position(subtitle.rectTransform,new Vector2(.035f,.05f),new Vector2(.97f,.46f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        RenderTurnForecast();
         RenderBattleRoster();
         var action=MakePanel(content,"Battle actions",new Color(.025f,.09f,.10f,.94f));
         Position(action.rectTransform,new Vector2(.68f,.13f),new Vector2(.96f,.45f),new Vector2(1,0),Vector2.zero,Vector2.zero);
@@ -4769,6 +4856,30 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(autoTarget.GetComponent<RectTransform>(),new Vector2(.55f,.55f),new Vector2(.96f,.55f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,40));
         var guard=MakeButton(content,"RECUAR AO BASTIÃO",new Color(.035f,.10f,.12f,.82f),muted,12,()=>ChangePage(Page.Bastion));
         Position(guard.GetComponent<RectTransform>(),new Vector2(.04f,.14f),new Vector2(.24f,.14f),new Vector2(0,0),new Vector2(0,12),new Vector2(0,50));
+    }
+
+    private void RenderTurnForecast()
+    {
+        var living=crew.Where(id=>heroHp.ContainsKey(id) && heroHp[id]>0)
+            .Concat(Enumerable.Range(0,enemyHp.Length).Where(i=>enemyHp[i]>0).Select(i=>-i-1)).ToList();
+        var forecast=NacarCombatRules.PredictTurns(living,combatTurnMeters,CombatActorSpeed,activeTurnActor,6);
+        var panel=MakeFramedPanel(content,"Previsão de iniciativa");
+        Position(panel.rectTransform,new Vector2(.52f,.77f),new Vector2(.965f,.875f),new Vector2(1,1),Vector2.zero,Vector2.zero);
+        var heading=MakeText(panel.transform,"Initiative label",11,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+        heading.text="RITMO  /  PRÓXIMOS TURNOS";
+        Position(heading.rectTransform,new Vector2(.04f,.60f),new Vector2(.96f,.88f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        for(int i=0;i<forecast.Count;i++)
+        {
+            int actor=forecast[i];
+            bool enemy=actor<0;
+            Color accent=enemy?new Color(.92f,.46f,.29f):Roster[actor].color;
+            var tile=MakePanel(panel.transform,"Turn forecast",Color.Lerp(new Color(.035f,.10f,.11f),accent,i==0?.48f:.19f));
+            float x=.035f+i*.155f;
+            Position(tile.rectTransform,new Vector2(x,.10f),new Vector2(x+.145f,.57f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            var label=MakeText(tile.transform,"Actor",12,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+            label.text=enemy?"INIM. "+(-actor):Roster[actor].name;
+            Stretch(label.rectTransform,1,1,1,1);
+        }
     }
 
     private void RenderBattleRoster()

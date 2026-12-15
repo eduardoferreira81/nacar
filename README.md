@@ -6,6 +6,8 @@ Protótipo Unity de um RPG de coleção e batalhas por turnos, para PC e celular
 
 ## Estado atual
 
+O combate exibe uma previsão de seis turnos calculada com as regras reais de iniciativa. A previsão considera a velocidade atual e pode mudar após habilidades. Barras sobre os combatentes mostram vida e barreira. `NacarCombatChecks.RunFromCommandLine` verifica a previsão sem modificar os medidores reais. `NacarBattleHudPreview.RenderFromCommandLine` gera uma prévia da interface.
+
 A câmera de combate aplica correção de cor regional, suavização leve de bordas e vinheta discreta. A interface permanece em resolução nativa. A opção Cor de combate nas preferências desativa o efeito e persiste localmente. Modelos 3D recebem sombras suaves de contato. `NacarBattleGradeChecks.RunFromCommandLine` verifica a saída do shader e a desativação com um dispositivo gráfico disponível.
 
 Na revelação de dez rotas, selecione um cartão para consultar título, técnica e atributos. O botão de tripulação abre o navegante selecionado quando ele é novo. A seleção inicial destaca a primeira descoberta. `NacarRevealChecks.RunFromCommandLine` verifica os limites da seleção.

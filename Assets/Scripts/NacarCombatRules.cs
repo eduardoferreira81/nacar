@@ -42,6 +42,18 @@ public static class NacarCombatRules
         return best;
     }
     // Actor keys are nonnegative for crew and -1/-2 for enemies.
+    public static List<int> PredictTurns(IList<int> living,Dictionary<int,float> meters,
+        Func<int,int> speed,int current,int count)
+    {
+        var result=new List<int>();
+        if(count<=0 || living.Count==0) return result;
+        var projected=new Dictionary<int,float>(meters);
+        if(living.Contains(current)) result.Add(current);
+        while(result.Count<count)
+            result.Add(AdvanceInitiative(living,projected,speed));
+        return result;
+    }
+
     public static int AdvanceInitiative(IList<int> living,Dictionary<int,float> meters,Func<int,int> speed)
     {
         if(living.Count==0) return int.MinValue;
