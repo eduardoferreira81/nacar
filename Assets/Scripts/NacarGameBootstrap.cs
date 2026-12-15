@@ -739,6 +739,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private bool revealBatchSkip;
     private GameObject crewRevealRoot;
     private int selectedHero;
+    private int crewDetailTab;
     private int pendingRelic=-1;
     private int pendingRelicUpgrade=-1;
     private int pendingRelicSalvage=-1;
@@ -4254,7 +4255,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var info=MakeCollectionPanel(content,"Hero details");
         Position(info.rectTransform,new Vector2(.63f,.14f),new Vector2(.97f,.87f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var detailViewport=MakePanel(info.transform,"Character detail viewport",new Color(.02f,.06f,.07f,.02f));
-        Position(detailViewport.rectTransform,Vector2.zero,Vector2.one,new Vector2(.5f,.5f),new Vector2(28,225),new Vector2(-28,-115));
+        Position(detailViewport.rectTransform,Vector2.zero,Vector2.one,new Vector2(.5f,.5f),new Vector2(28,225),new Vector2(-28,-153));
         detailViewport.gameObject.AddComponent<Mask>().showMaskGraphic=false;
         var detailScroll=detailViewport.gameObject.AddComponent<ScrollRect>();
         detailScroll.horizontal=false; detailScroll.vertical=true; detailScroll.movementType=ScrollRect.MovementType.Clamped;
@@ -4263,6 +4264,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(detailRect,new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,-890),Vector2.zero);
         detailScroll.content=detailRect; detailScroll.viewport=detailViewport.rectTransform;
         detailScroll.verticalNormalizedPosition=1f;
+        var detailTrack=MakePanel(info.transform,"Detail scrollbar",new Color(.02f,.07f,.08f,.95f));
+        Position(detailTrack.rectTransform,new Vector2(1,0),new Vector2(1,1),new Vector2(1,.5f),new Vector2(-24,225),new Vector2(-17,-153));
+        var detailHandle=MakePanel(detailTrack.transform,"Detail scroll handle",new Color(.69f,.55f,.32f,.92f));
+        Stretch(detailHandle.rectTransform,0,0,0,0);
+        var detailBar=detailTrack.gameObject.AddComponent<Scrollbar>();
+        detailBar.direction=Scrollbar.Direction.BottomToTop; detailBar.handleRect=detailHandle.rectTransform;
+        detailBar.targetGraphic=detailHandle; detailScroll.verticalScrollbar=detailBar;
+        detailScroll.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.AutoHide;
         Transform details=detailRect;
         var name=MakeText(info.transform,"Hero name",25,ink,TextAnchor.MiddleLeft,FontStyle.Bold); name.text=selected.name;
         Position(name.rectTransform,new Vector2(0,1),new Vector2(.52f,1),new Vector2(0,1),new Vector2(28,-48),new Vector2(-4,-6));
@@ -4283,6 +4292,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             stat.resizeTextForBestFit=true; stat.resizeTextMinSize=10; stat.resizeTextMaxSize=14;
             Position(stat.rectTransform,new Vector2(i/3f,0),new Vector2((i+1)/3f,1),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         }
+        string[] tabs={"PERFIL","TÉCNICAS","EQUIPAMENTO"};
+        for(int i=0;i<tabs.Length;i++)
+        {
+            int tab=i;
+            var button=MakeButton(info.transform,tabs[i],crewDetailTab==i?new Color(.28f,.33f,.25f):new Color(.07f,.20f,.21f),
+                crewDetailTab==i?gold:muted,11,()=>{crewDetailTab=tab;RenderPage();});
+            Position(button.GetComponent<RectTransform>(),new Vector2(i/3f,1),new Vector2((i+1)/3f,1),new Vector2(.5f,1),
+                new Vector2(i==0?28:2,-149),new Vector2(i==2?-28:-2,-111));
+        }
 
         var heroTitle=MakeText(details,"Hero title",17,gold,TextAnchor.MiddleLeft,FontStyle.Normal); heroTitle.text=selected.title;
         Position(heroTitle.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-36),new Vector2(-10,-3));
@@ -4295,6 +4313,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
         var stats=MakeText(details,"Stats",16,ink,TextAnchor.UpperLeft,FontStyle.Normal); stats.text="VIDA   "+HeroMaxHp(selected.id)+"     ATAQUE   "+HeroAttack(selected.id)+"     VEL.   "+HeroSpeed(selected.id)+"\nNÍVEL   "+levels[selected.id]+" / "+LevelCap(selected.id)+"      ·      XP   "+(levels[selected.id]>=LevelCap(selected.id)?"LIMITE":xp[selected.id]+" / 100")+"\nMATERIAIS   Núcleos "+echoCores+"   Bruma "+tideMist+"   Selos "+skillSeals;
         Position(stats.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-790),new Vector2(-10,-640));
+        if(crewDetailTab!=0)
+        {
+            foreach(Transform child in details) child.gameObject.SetActive(false);
+            if(crewDetailTab==1) RenderCrewSkills(details,selected);
+            else RenderCrewEquipment(details,selected.id);
+        }
         Canvas.ForceUpdateCanvases();
         detailScroll.StopMovement();
         detailRect.anchoredPosition=Vector2.zero;
@@ -4336,6 +4360,57 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         else if(pendingPromotion==selected.id) RenderPromotion(selected.id);
         else if(formationPresetsOpen) RenderFormationPresets();
         else if(comparisonCandidate==selected.id) RenderFormationComparison();
+    }
+
+    private void RenderCrewSkills(Transform parent,Hero hero)
+    {
+        var title=MakeText(parent,"Technique heading",19,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+        title.text=hero.skill.ToUpper();
+        Position(title.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-42),new Vector2(-10,-4));
+        var effect=MakeText(parent,"Technique effect",16,ink,TextAnchor.UpperLeft,FontStyle.Normal);
+        effect.text=SkillEffectPreview(hero.id,skillRanks[hero.id])+"\nNível da técnica  "+skillRanks[hero.id]+" / 5";
+        Position(effect.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-145),new Vector2(-10,-48));
+        var passive=MakeText(parent,"Passive heading",16,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+        passive.text="PASSIVA";
+        Position(passive.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-190),new Vector2(-10,-150));
+        var description=MakeText(parent,"Passive description",15,muted,TextAnchor.UpperLeft,FontStyle.Normal);
+        description.text=NacarPassiveRules.Description(hero.passive);
+        Position(description.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-285),new Vector2(-10,-194));
+        for(int grade=1;grade<=5;grade++)
+        {
+            int level=grade;
+            var row=MakePanel(parent,"Technique level "+grade,new Color(.07f,.20f,.22f,.96f));
+            Position(row.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-300-grade*66),new Vector2(-10,-304-(grade-1)*66));
+            var text=MakeText(row.transform,"Technique rank",14,grade<=skillRanks[hero.id]?gold:muted,TextAnchor.MiddleLeft,FontStyle.Normal);
+            text.text="NV. "+level+"  ·  "+SkillEffectPreview(hero.id,level);
+            text.resizeTextForBestFit=true; text.resizeTextMinSize=10; text.resizeTextMaxSize=14;
+            Stretch(text.rectTransform,8,0,8,0);
+        }
+    }
+
+    private void RenderCrewEquipment(Transform parent,int heroId)
+    {
+        var heading=MakeText(parent,"Equipment heading",19,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+        heading.text="RELIQUIAS EQUIPADAS";
+        Position(heading.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-44),new Vector2(-10,-4));
+        string[] slots={"Lente","Casco","Selo"};
+        for(int i=0;i<slots.Length;i++)
+        {
+            string slot=slots[i];
+            var relic=relics.FirstOrDefault(r=>r.equippedHero==heroId && r.slot==slot);
+            var card=MakePanel(parent,"Equipment slot "+slot,new Color(.07f,.20f,.22f,.96f));
+            Position(card.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-135-i*92),new Vector2(-10,-50-i*92));
+            var label=MakeText(card.transform,"Equipment detail",15,relic==null?muted:RarityColor(relic.rarity),TextAnchor.MiddleLeft,FontStyle.Bold);
+            label.text=slot.ToUpper()+"  ·  "+(relic==null?"VAZIO":relic.name+" +"+relic.upgrade+"\n"+relic.detail);
+            label.resizeTextForBestFit=true; label.resizeTextMinSize=10; label.resizeTextMaxSize=15;
+            Stretch(label.rectTransform,10,0,10,0);
+        }
+        int matching=EquipmentResonanceCount(heroId);
+        var resonance=MakeText(parent,"Equipment resonance",15,gold,TextAnchor.UpperLeft,FontStyle.Normal);
+        resonance.text="RESSONÂNCIA  "+matching+"/3\n2 peças da mesma raridade: +3% vida\n3 peças: +6% ataque";
+        Position(resonance.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-440),new Vector2(-10,-332));
+        var open=MakeButton(parent,"ABRIR ARSENAL  ›",new Color(.18f,.33f,.31f),gold,15,()=>ChangePage(Page.Armory));
+        Position(open.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-500),new Vector2(-10,-446));
     }
 
     private void RenderTraining(int id)

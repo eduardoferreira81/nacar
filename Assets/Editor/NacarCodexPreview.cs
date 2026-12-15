@@ -128,6 +128,14 @@ public static class NacarCodexPreview
             string root=Directory.GetParent(Application.dataPath).FullName;
             string output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","UI")); Directory.CreateDirectory(output);
             File.WriteAllBytes(Path.Combine(output,"nacar-crew-showcase.png"),pixels.EncodeToPNG());
+            var tabField=typeof(NacarGameBootstrap).GetField("crewDetailTab",Flags);
+            for(int tab=1;tab<=2;tab++)
+            {
+                tabField.SetValue(game,tab); Invoke("RenderPage");
+                Canvas.ForceUpdateCanvases(); camera.Render(); RenderTexture.active=target;
+                pixels.ReadPixels(new Rect(0,0,1440,810),0,0); pixels.Apply();
+                File.WriteAllBytes(Path.Combine(output,"nacar-crew-tab-"+tab+".png"),pixels.EncodeToPNG());
+            }
             Debug.Log("NACAR_CREW_SHOWCASE_PREVIEW_READY");
         }
         catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }
