@@ -19,6 +19,9 @@ public static class NacarProgressStoreChecks
         {
             Func<string,bool> valid=s=>s!=null && s.StartsWith("save:",StringComparison.Ordinal);
             Check(!NacarProgressStore.TryRead(dir,valid,out _),"Empty directory");
+            Check(NacarProgressStore.PreferPendingSnapshot(true,true),"Recover pending preferences after disk failure");
+            Check(!NacarProgressStore.PreferPendingSnapshot(false,true) &&
+                  !NacarProgressStore.PreferPendingSnapshot(true,false),"Prefer validated disk when no valid pending write");
             NacarProgressStore.Write(dir,"save:1",valid);
             NacarProgressStore.Write(dir,"save:2",valid);
             Check(NacarProgressStore.TryRead(dir,valid,out string latest) && latest=="save:2","Latest slot");
@@ -32,6 +35,12 @@ public static class NacarProgressStoreChecks
             catch(ArgumentException) { rejected=true; }
             Check(rejected,"Reject invalid write");
             Check(NacarProgressStore.TryRead(dir,valid,out latest) && latest=="save:3","Preserve previous save");
+            string invalidDirectory=Path.Combine(dir,"progress-0.save");
+            bool failed=false;
+            try { NacarProgressStore.Write(invalidDirectory,"save:4",valid); }
+            catch(IOException) { failed=true; }
+            Check(failed && NacarProgressStore.TryRead(dir,valid,out latest) && latest=="save:3",
+                "Failed write preserves previous disk generation");
             var prefs=new Dictionary<string,string> {
                 {"nacar_shells","100"},{"nacar_stage_stars_0004","3"},
                 {"nacar_hunt_best_1","5"},{"nacar_music_mix","0.5"} };

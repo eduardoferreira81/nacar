@@ -1400,7 +1400,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         ProgressSnapshot snapshot;
         string filePayload;
-        if(NacarProgressStore.TryRead(ProgressDirectory(),s=>TryParseSnapshot(s,out _),out filePayload))
+        bool validPending=TryReadSnapshot("nacar_progress_snapshot",out snapshot);
+        if(NacarProgressStore.PreferPendingSnapshot(PlayerPrefs.GetInt("nacar_progress_pending",0)==1,validPending))
+        {
+            // Preferences contain the last committed session when the disk slot was unavailable.
+        }
+        else if(NacarProgressStore.TryRead(ProgressDirectory(),s=>TryParseSnapshot(s,out _),out filePayload))
         {
             if(!TryParseSnapshot(filePayload,out snapshot)) return;
         }
@@ -1449,7 +1454,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(TryReadSnapshot("nacar_progress_snapshot",out previous)) PlayerPrefs.SetString("nacar_progress_backup",PlayerPrefs.GetString("nacar_progress_snapshot"));
         string envelope=ProgressChecksum(json)+":"+json;
         PlayerPrefs.SetString("nacar_progress_snapshot",envelope);
-        try { NacarProgressStore.Write(ProgressDirectory(),envelope,s=>TryParseSnapshot(s,out _)); }
+        // Persist the pending marker and payload before attempting the file write.
+        PlayerPrefs.SetInt("nacar_progress_pending",1);
+        PlayerPrefs.Save();
+        try
+        {
+            NacarProgressStore.Write(ProgressDirectory(),envelope,s=>TryParseSnapshot(s,out _));
+            PlayerPrefs.SetInt("nacar_progress_pending",0);
+        }
         catch(System.IO.IOException e) { Debug.LogWarning("Não foi possível gravar o arquivo de progresso: "+e.Message); }
         catch(UnauthorizedAccessException e) { Debug.LogWarning("Sem acesso ao arquivo de progresso: "+e.Message); }
     }

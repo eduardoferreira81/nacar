@@ -7,6 +7,12 @@ using System.Text;
 // Two independently validated slots keep the previous save intact during a write.
 public static class NacarProgressStore
 {
+    // A failed disk write leaves the newer, validated preferences snapshot pending.
+    public static bool PreferPendingSnapshot(bool pending,bool validPreferences)
+    {
+        return pending && validPreferences;
+    }
+
     // Only keys owned by the progress snapshot may be removed on rollback.
     public static void ClearMissingKeys(IEnumerable<string> known,IEnumerable<string> saved,Action<string> delete)
     {
