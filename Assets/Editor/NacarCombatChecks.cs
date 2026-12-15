@@ -43,6 +43,11 @@ public static class NacarCombatChecks
         Equal(-1,NacarCombatRules.HealingTarget(new[]{2,3},id=>hp[id],id=>maximum[id]),"Sem alvo de cura");
         hp[1]=100; hp[4]=100;
         Equal(1,NacarCombatRules.HealingTarget(new[]{4,1},id=>hp[id],id=>maximum[id]),"Desempate estável");
+        Equal(-1,NacarCombatRules.ScoutTarget(new int[0],id=>1f,id=>0,id=>0),"Batedor sem alvo");
+        Equal(2,NacarCombatRules.ScoutTarget(new[]{0,2},id=>id==2?.2f:.9f,id=>0,id=>0),"Batedor busca feridos");
+        Equal(82f,NacarCombatRules.DelayInitiative(100f,18f),"Arrasto de investida");
+        Equal(0f,NacarCombatRules.DelayInitiative(8f,18f),"Ritmo mínimo");
+        Equal(12f,NacarCombatRules.DelayInitiative(12f,-2f),"Atraso negativo");
         Equal(120,NacarCombatRules.ScaleHealth(120,1,1f,1f),"Vida inicial");
         Equal(172,NacarCombatRules.ScaleHealth(120,5,1.15f,.96f),"Vida composta");
         Equal(1,NacarCombatRules.ScaleHealth(0,1,1f,1f),"Vida mínima");

@@ -6566,6 +6566,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             AdvanceTurn();
             yield break;
         }
+        if(EnemyArchetype(enemyIndex,campaignWave)==1 && campaignWave>=2 && enemySkillCooldown[enemyIndex]<=0)
+        {
+            yield return EnemyScoutTechnique(alive,enemyIndex);
+            if(!IsBattleSession(session)) yield break;
+            enemyPhase=false;
+            AdvanceTurn();
+            yield break;
+        }
         if(EnemyArchetype(enemyIndex,campaignWave)==0 && campaignWave>=2 && region!=null && enemySkillCooldown[enemyIndex]<=0)
         {
             yield return EnemyRegionTechnique(alive,region,enemyIndex);
@@ -6599,6 +6607,42 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(!IsBattleSession(session)) yield break;
         enemyPhase=false;
         AdvanceTurn();
+    }
+
+    private IEnumerator EnemyScoutTechnique(int[] alive,int enemyIndex)
+    {
+        int session=battleSession;
+        enemySkillCooldown[enemyIndex]=3;
+        string affinity=EnemyAffinity(enemyIndex);
+        int target=NacarCombatRules.ScoutTarget(alive,
+            id=>heroHp[id]/(float)Mathf.Max(1,HeroMaxHp(id)),
+            id=>NacarCombatRules.AffinityRelation(affinity,Roster[id].affinity),
+            id=>wardPoints.ContainsKey(id)?wardPoints[id]:0);
+        if(target<0) yield break;
+        int damage=AdjustAffinityDamage(RouteEnemyDamage(12+campaignWave*2+Mathf.Max(0,CombatStage-1)/3),affinity,Roster[target].affinity);
+        int absorbed=Math.Min(wardPoints[target],damage);
+        wardPoints[target]-=absorbed;
+        int lifeDamage=damage-absorbed;
+        if(lifeDamage>0) QueueIncomingImpact(target,lifeDamage);
+        heroHp[target]=Mathf.Max(0,heroHp[target]-lifeDamage);
+        int key=target;
+        combatTurnMeters[key]=NacarCombatRules.DelayInitiative(combatTurnMeters.ContainsKey(key)?combatTurnMeters[key]:0f,18f);
+        SyncWardVisual(target);
+        PlayEnemyAttackAnimation(enemyIndex);
+        StartCoroutine(LungeActor(enemyIndex,true));
+        PlaySfx("combat-initiative-v01");
+        VisualActor actor=actors.FirstOrDefault(a=>a.id==target && !a.enemy);
+        if(actor!=null && actor.root!=null)
+        {
+            Vector3 point=actor.root.position+Vector3.up*(actor.billboard?1.12f:1.25f);
+            SpawnGroundRipple(point,new Color(.39f,.72f,1f),.85f);
+            SpawnOrbitHalo(point,new Color(.39f,.72f,1f),.7f);
+        }
+        notice=EnemyName(enemyIndex)+" usa Investida Rápida em "+Roster[target].name+
+            " · "+lifeDamage+" de dano e −18 no Ritmo"+(absorbed>0?" · "+absorbed+" absorvido.":".");
+        RenderPage();
+        yield return new WaitForSeconds(.65f);
+        if(!IsBattleSession(session)) yield break;
     }
 
     private IEnumerator EnemyRegionTechnique(int[] alive,CampaignRegionRecord region,int enemyIndex)

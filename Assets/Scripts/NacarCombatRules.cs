@@ -49,6 +49,18 @@ public static class NacarCombatRules
         }
         return best;
     }
+
+    // Scouts spend their quick strike to disrupt the most exposed living ally.
+    public static int ScoutTarget(IList<int> living,Func<int,float> healthFraction,
+        Func<int,int> affinity,Func<int,int> ward)
+    {
+        return SelectEnemyTarget(living,healthFraction,affinity,ward,1);
+    }
+
+    public static float DelayInitiative(float meter,float delay)
+    {
+        return Mathf.Max(0f,meter-Mathf.Max(0f,delay));
+    }
     public static int ScaleHealth(int health,int stage,float routeScale,float waveScale)
     {
         float chapter=1f+Mathf.Max(0,stage-1)*.075f;
