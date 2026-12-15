@@ -12,7 +12,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 {
     private enum Page { Bastion, Crew, Summon, Armory, Expedition, Codex, Journey, Settings, Campaign, Shop, Hunt }
     private enum Role { Vanguarda, Vigia, Tecela, Guardiao }
-    private enum AutomaticTargetPolicy { Brecha, MenorVida, ProximoTurno }
+    private enum AutomaticTargetPolicy { Brecha, MenorVida, ProximoTurno, Finalizar }
 #if UNITY_EDITOR
     private static readonly HashSet<string> ValidSkillProfiles = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -1443,7 +1443,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         equipmentResonanceCache.Clear();
         if(!armoryPreviewMode) RestoreProgressSnapshot();
         bool firstLaunch=PlayerPrefs.GetInt("nacar_initialized",0)==0;
-        automaticTargetPolicy=(AutomaticTargetPolicy)Mathf.Clamp(PlayerPrefs.GetInt("nacar_auto_target_policy",0),0,2);
+        automaticTargetPolicy=(AutomaticTargetPolicy)Mathf.Clamp(PlayerPrefs.GetInt("nacar_auto_target_policy",0),0,3);
         battleSpeed=NacarBattleSpeed.Normalize(PlayerPrefs.GetInt("nacar_battle_speed",1));
         if (PlayerPrefs.GetInt("nacar_initialized", 0) == 0)
         {
@@ -6529,13 +6529,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             case AutomaticTargetPolicy.MenorVida: return "MENOR VIDA";
             case AutomaticTargetPolicy.ProximoTurno: return "PRÓXIMO TURNO";
+            case AutomaticTargetPolicy.Finalizar: return "FINALIZAR";
             default: return "BRECHA";
         }
     }
 
     private void CycleAutomaticTargetPolicy()
     {
-        automaticTargetPolicy=(AutomaticTargetPolicy)(((int)automaticTargetPolicy+1)%3);
+        automaticTargetPolicy=(AutomaticTargetPolicy)(((int)automaticTargetPolicy+1)%4);
         SaveGame();
         PlaySfx("ui-shell-click-v01");
         notice="Prioridade automática: "+AutomaticTargetPolicyLabel()+".";
@@ -6552,8 +6553,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             case AutomaticTargetPolicy.MenorVida:
                 return weakest;
             case AutomaticTargetPolicy.ProximoTurno:
-                return alive.OrderByDescending(i=>combatTurnMeters.ContainsKey(-i-1)?combatTurnMeters[-i-1]:0f)
-                    .ThenByDescending(i=>CombatActorSpeed(-i-1)).ThenBy(i=>i).First();
+                return NacarAutoTargetRules.NextEnemy(alive,combatTurnMeters,CombatActorSpeed);
+            case AutomaticTargetPolicy.Finalizar:
+                int hero=CurrentHero();
+                return NacarAutoTargetRules.Finish(alive,i=>enemyHp[i],
+                    i=>PreviewHitDamage(hero,i,Mathf.Max(8,HeroAttack(hero))),
+                    i=>Mathf.Max(0f,100f-(combatTurnMeters.TryGetValue(-i-1,out float meter)?meter:0f))/Mathf.Max(1,CombatActorSpeed(-i-1)));
             default:
                 if(markedEnemy>=0 && markedEnemy<enemyHp.Length && enemyHp[markedEnemy]>0) return markedEnemy;
                 int fractured=alive.Where(i=>enemyFractureTurns[i]>0).OrderBy(i=>enemyHp[i]/(float)GetWaveEnemyHealth(campaignWave)[i]).ThenBy(i=>i).DefaultIfEmpty(-1).First();

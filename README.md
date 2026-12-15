@@ -1,5 +1,9 @@
 # Nácar: Ecos da Corrente
 
+## Prioridades do combate automático
+
+Finalizar prioriza golpes básicos capazes de derrotar um alvo, usando o tempo até a ação inimiga como desempate. Próximo turno considera os medidores e velocidades. A previsão de dano inclui a passiva do navegante. As regras ficam em `NacarAutoTargetRules` e são verificadas por `NacarAutoTargetChecks.RunFromCommandLine`.
+
 ## Treino em lote
 
 Na Tripulação, o treino permite escolher até dez sessões. A confirmação mostra o custo, a XP retida e o nível resultante. A quantidade disponível considera o saldo e o limite do Rumo. `NacarTrainingChecks.RunFromCommandLine` verifica os limites e a aplicação de XP.
