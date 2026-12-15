@@ -13,6 +13,18 @@ public static class NacarEshiraAssetSetup
         NacarProjectSetup.BuildWindowsDevelopmentWindow();
     }
 
+    public static void PrepareRuunFromCommandLine()
+    {
+        try
+        {
+            PrepareCharacterFromCommandLine("Ruun","ruun","Attack");
+            NacarGameBootstrap.ValidateRosterForProduction();
+            Debug.Log("RUUN_PIPELINE_COMPLETE");
+            EditorApplication.Exit(0);
+        }
+        catch(System.Exception e){Debug.LogException(e); EditorApplication.Exit(1);}
+    }
+
     public static void PrepareAmaruFromCommandLine()
     {
         try

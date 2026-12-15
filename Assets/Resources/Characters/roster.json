@@ -298,7 +298,10 @@
       "portraitResource": "Portraits/ruun-skyforge-v01",
       "battleArtResource": "Characters/Battle/ruun-fullbody-v01",
       "skillProfile": "fracture-strike",
-      "barrierBonus": 0
+      "barrierBonus": 0,
+      "riggedModelResource": "Characters/Models/RuunRigged",
+      "skillAnimationTrigger": "Attack",
+      "riggedModelScale": 1.5
     },
     {
       "id": 11,
