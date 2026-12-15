@@ -195,6 +195,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public Quaternion[] savedImpactRotations;
         public float fallStarted=-1f;
         public Vector3 fallDirection;
+        public float attackWeight;
+        public Vector3 attackDirection;
+        public bool attackBonesChecked,attackModified;
+        public Transform attackChest,attackSpine,attackHead,attackArm,attackForearm,attackCounterArm;
+        public Quaternion[] savedAttackRotations;
     }
 
     private sealed class Relic
@@ -1056,6 +1061,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         RestoreTravelLegs(hubActors);
         RestoreImpactPose(actors);
         RestoreImpactPose(hubActors);
+        RestoreAttackPose(actors);
         float t = Time.time;
         AnimateActors(actors,t);
         AnimateActors(hubActors,t);
@@ -1268,8 +1274,54 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         ApplyTravelLegs(actors);
         ApplyTravelLegs(hubActors);
+        ApplyAttackPose(actors);
         ApplyImpactPose(actors);
         ApplyImpactPose(hubActors);
+    }
+
+    private static void ApplyAttackPose(List<VisualActor> collection)
+    {
+        foreach(var actor in collection)
+        {
+            if(actor.billboard || actor.root==null || !actor.root.gameObject.activeInHierarchy || actor.attackWeight==0f) continue;
+            if(!actor.attackBonesChecked)
+            {
+                actor.attackBonesChecked=true;
+                foreach(Transform bone in actor.root.GetComponentsInChildren<Transform>(true))
+                {
+                    switch(bone.name)
+                    {
+                        case "chest": actor.attackChest=bone; break;
+                        case "spine": actor.attackSpine=bone; break;
+                        case "head": actor.attackHead=bone; break;
+                        case "upper_arm.R": actor.attackArm=bone; break;
+                        case "forearm.R": actor.attackForearm=bone; break;
+                        case "upper_arm.L": actor.attackCounterArm=bone; break;
+                    }
+                }
+            }
+            if(actor.attackChest==null || actor.attackArm==null) continue;
+            Transform[] bones={actor.attackSpine,actor.attackChest,actor.attackHead,actor.attackArm,actor.attackForearm,actor.attackCounterArm};
+            if(actor.savedAttackRotations==null) actor.savedAttackRotations=new Quaternion[bones.Length];
+            for(int i=0;i<bones.Length;i++) if(bones[i]!=null) actor.savedAttackRotations[i]=bones[i].localRotation;
+            actor.attackModified=true;
+            Vector3 axis=NacarAttackPose.Axis(actor.attackDirection);
+            float weight=actor.attackWeight;
+            float[] angles={10f,16f,-7f,25f,12f,-13f};
+            for(int i=0;i<bones.Length;i++) if(bones[i]!=null)
+                bones[i].rotation=Quaternion.AngleAxis(angles[i]*weight,axis)*bones[i].rotation;
+        }
+    }
+
+    private static void RestoreAttackPose(List<VisualActor> collection)
+    {
+        foreach(var actor in collection)
+        {
+            if(!actor.attackModified || actor.savedAttackRotations==null) continue;
+            Transform[] bones={actor.attackSpine,actor.attackChest,actor.attackHead,actor.attackArm,actor.attackForearm,actor.attackCounterArm};
+            for(int i=0;i<bones.Length;i++) if(bones[i]!=null) bones[i].localRotation=actor.savedAttackRotations[i];
+            actor.attackModified=false;
+        }
     }
 
     private static void ApplyImpactPose(List<VisualActor> collection)
@@ -7053,6 +7105,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         actor.fallDirection=-ActorStrikeDirection(actor,attacker);
         actor.fallStarted=Time.time;
         actor.motionSequence++;
+        actor.attackWeight=0f;
         actor.motionOffset=Vector3.zero;
         actor.impactWeight=0f;
     }
@@ -7064,6 +7117,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int sequence=++actor.motionSequence;
         actor.impactWeight=0f;
         Vector3 direction=ActorStrikeDirection(actor,targetId);
+        actor.attackDirection=direction;
         Vector3 start=actor.motionOffset;
         Vector3 anticipation=-direction*.18f;
         Vector3 strike=direction*.68f;
@@ -7072,18 +7126,20 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         while(elapsed<windup+impact+recovery && actor.root!=null && sequence==actor.motionSequence)
         {
             elapsed+=Time.deltaTime;
+            actor.attackWeight=NacarAttackPose.Weight(elapsed/NacarAttackPose.Duration);
             if(elapsed<windup) actor.motionOffset=Vector3.Lerp(start,anticipation,Mathf.SmoothStep(0,1,elapsed/windup));
             else if(elapsed<windup+impact) actor.motionOffset=Vector3.Lerp(anticipation,strike,Mathf.SmoothStep(0,1,(elapsed-windup)/impact));
             else actor.motionOffset=Vector3.Lerp(strike,Vector3.zero,Mathf.SmoothStep(0,1,(elapsed-windup-impact)/recovery));
             yield return null;
         }
-        if(sequence==actor.motionSequence) actor.motionOffset=Vector3.zero;
+        if(sequence==actor.motionSequence) { actor.motionOffset=Vector3.zero; actor.attackWeight=0f; }
     }
 
     private IEnumerator ReactToHit(VisualActor actor,bool heavy,int attacker=-1)
     {
         if(actor==null || actor.root==null) yield break;
         int sequence=++actor.motionSequence;
+        actor.attackWeight=0f;
         actor.heavyImpact=heavy;
         actor.impactWeight=0f;
         Vector3 start=actor.motionOffset;

@@ -1,5 +1,9 @@
 # Nácar: Ecos da Corrente
 
+## Movimento de ataque
+
+O combate combina a animação dos modelos rigados com uma pose procedural de preparação, impacto e recuperação. A direção acompanha o alvo e os ossos são restaurados antes da próxima avaliação. Modelos sem os ossos esperados mantêm a animação original. `NacarAttackPoseChecks` verifica a curva, o rig e a restauração e gera prévias do Brann.
+
 ## Passivas dos navegantes
 
 Cada navegante possui uma passiva descrita na ficha e no códice. As regras incluem bônus contra alvos com vida cheia ou casco rompido, dano com pouca vida, críticos ampliados, cura de aliados feridos, barreiras reforçadas e resistência com pouca vida. Os perfis ficam em `Assets/Resources/Characters/roster.json`. `NacarPassiveChecks.RunFromCommandLine` verifica os limites das regras.
