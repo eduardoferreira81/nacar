@@ -937,6 +937,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void LoadGame()
     {
         if(!armoryPreviewMode) RestoreProgressSnapshot();
+        bool firstLaunch=PlayerPrefs.GetInt("nacar_initialized",0)==0;
         automaticTargetPolicy=(AutomaticTargetPolicy)Mathf.Clamp(PlayerPrefs.GetInt("nacar_auto_target_policy",0),0,2);
         if (PlayerPrefs.GetInt("nacar_initialized", 0) == 0)
         {
@@ -1033,6 +1034,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             ResetDailyTaskProgress();
             SaveGame();
         }
+        else if(firstLaunch && !armoryPreviewMode) SaveGame();
     }
 
     private void RefreshEnergy()
@@ -1089,8 +1091,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private static bool TryReadSnapshot(string key,out ProgressSnapshot snapshot)
     {
-        snapshot=null;
         string envelope=PlayerPrefs.GetString(key,"");
+        return TryParseSnapshot(envelope,out snapshot);
+    }
+
+    private static bool TryParseSnapshot(string envelope,out ProgressSnapshot snapshot)
+    {
+        snapshot=null;
+        if(string.IsNullOrEmpty(envelope)) return false;
         if(envelope.Length<10 || envelope[8]!=':') return false;
         string json=envelope.Substring(9);
         if(envelope.Substring(0,8)!=ProgressChecksum(json)) return false;
@@ -1098,13 +1106,20 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         catch(ArgumentException) { return false; }
         return snapshot!=null && snapshot.keys!=null && snapshot.values!=null && snapshot.strings!=null &&
             snapshot.keys.Length>0 && snapshot.keys.Length==snapshot.values.Length && snapshot.keys.Length==snapshot.strings.Length &&
-            snapshot.keys.All(k=>k!=null && k.StartsWith("nacar_",StringComparison.Ordinal));
+            snapshot.keys.All(k=>k!=null && k.StartsWith("nacar_",StringComparison.Ordinal) &&
+                k!="nacar_progress_snapshot" && k!="nacar_progress_backup") &&
+            snapshot.keys.Distinct().Count()==snapshot.keys.Length;
     }
 
     private void RestoreProgressSnapshot()
     {
         ProgressSnapshot snapshot;
-        if(!TryReadSnapshot("nacar_progress_snapshot",out snapshot) && !TryReadSnapshot("nacar_progress_backup",out snapshot)) return;
+        string filePayload;
+        if(NacarProgressStore.TryRead(ProgressDirectory(),s=>TryParseSnapshot(s,out _),out filePayload))
+        {
+            if(!TryParseSnapshot(filePayload,out snapshot)) return;
+        }
+        else if(!TryReadSnapshot("nacar_progress_snapshot",out snapshot) && !TryReadSnapshot("nacar_progress_backup",out snapshot)) return;
         for(int i=0;i<snapshot.keys.Length;i++)
         {
             if(snapshot.strings[i]) PlayerPrefs.SetString(snapshot.keys[i],snapshot.values[i]);
@@ -1114,6 +1129,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 if(int.TryParse(snapshot.values[i],NumberStyles.Integer,CultureInfo.InvariantCulture,out value)) PlayerPrefs.SetInt(snapshot.keys[i],value);
             }
         }
+    }
+
+    private static string ProgressDirectory()
+    {
+        return System.IO.Path.Combine(Application.persistentDataPath,"progress");
     }
 
     private void WriteProgressSnapshot()
@@ -1130,7 +1150,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         string json=JsonUtility.ToJson(snapshot);
         ProgressSnapshot previous;
         if(TryReadSnapshot("nacar_progress_snapshot",out previous)) PlayerPrefs.SetString("nacar_progress_backup",PlayerPrefs.GetString("nacar_progress_snapshot"));
-        PlayerPrefs.SetString("nacar_progress_snapshot",ProgressChecksum(json)+":"+json);
+        string envelope=ProgressChecksum(json)+":"+json;
+        PlayerPrefs.SetString("nacar_progress_snapshot",envelope);
+        try { NacarProgressStore.Write(ProgressDirectory(),envelope,s=>TryParseSnapshot(s,out _)); }
+        catch(System.IO.IOException e) { Debug.LogWarning("Não foi possível gravar o arquivo de progresso: "+e.Message); }
+        catch(UnauthorizedAccessException e) { Debug.LogWarning("Sem acesso ao arquivo de progresso: "+e.Message); }
     }
 
     private void SaveGame()
