@@ -28,6 +28,18 @@ public static class NacarTravelChecks
             }
             finally { UnityEngine.Object.DestroyImmediate(skyCameraObject); UnityEngine.Object.DestroyImmediate(sky); }
             Vector3 start=new Vector3(2,7,-12), cameraRight=Vector3.right;
+            var focus=NacarBattleCamera.Focus(0,0);
+            var position=NacarBattleCamera.Position(0,0);
+            var forward=(focus-position).normalized;
+            if(forward.y>=0 || forward.x>=0 || forward.z<=0 ||
+               NacarBattleCamera.Position(2,8)-position!=new Vector3(2,0,8) ||
+               NacarBattleCamera.Focus(2,8)-focus!=new Vector3(2,0,8))
+                throw new Exception("A câmera de batalha precisa acompanhar o percurso em três quartos.");
+            var bossBounds=new Bounds(new Vector3(0,3,5),new Vector3(6,5,4));
+            if(bossBounds.Contains(NacarBossPresentation.ClosePosition(bossBounds)) ||
+               NacarBossPresentation.Letterbox(0)!=0 || NacarBossPresentation.Letterbox(1)!=0 ||
+               NacarBossPresentation.Letterbox(.5f)<=0 || NacarBossPresentation.Smooth(1)!=1)
+                throw new Exception("A apresentação do chefe precisa retornar à câmera de combate.");
             for(int i=1;i<3;i++)
                 if(NacarFormation.Crew(i).z<=NacarFormation.Crew(i-1).z ||
                    Vector3.Distance(NacarFormation.Crew(i),NacarFormation.Crew(i-1))<2f)

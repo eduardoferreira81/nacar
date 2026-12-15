@@ -7,6 +7,22 @@ using UnityEngine;
 
 public static class NacarRegionalArenaPreview
 {
+    public static void RenderBattleCameraFromCommandLine()
+    {
+        var target=new RenderTexture(1440,810,24,RenderTextureFormat.ARGB32);
+        var pixels=new Texture2D(1440,810,TextureFormat.RGB24,false);
+        try
+        {
+            string root=Directory.GetParent(Application.dataPath).FullName;
+            string output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","RegionalArenas"));
+            Directory.CreateDirectory(output);
+            RenderRegion(1,"battle-camera-current",new[]{14,0,1},target,pixels,output,0,1);
+            Debug.Log("NACAR_BATTLE_CAMERA_RENDERED");
+        }
+        catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }
+        finally { UnityEngine.Object.DestroyImmediate(pixels); target.Release(); UnityEngine.Object.DestroyImmediate(target); }
+        EditorApplication.Exit(0);
+    }
     public static void RenderOrunDetailFromCommandLine()
     {
         var target=new RenderTexture(1440,810,24,RenderTextureFormat.ARGB32);

@@ -27,11 +27,21 @@ public static class NacarCheckpointChecks
             bool Valid(object data)=>(bool)valid.Invoke(game,new[]{data});
             object saved=Read(json);
             if(!Valid(saved) || !Valid(Read(JsonUtility.ToJson(saved)))) throw new Exception("Ponto de retomada válido rejeitado.");
+            string encoded=NacarCheckpointCodec.Encode(json);
+            if(!NacarCheckpointCodec.TryDecode(encoded,out string decoded) || decoded!=json ||
+               !NacarCheckpointCodec.TryDecode(json,out decoded) || decoded!=json ||
+               NacarCheckpointCodec.TryDecode(encoded.Replace("\"wave\":2","\"wave\":3"),out _) ||
+               NacarCheckpointCodec.TryDecode("invalid",out _))
+                throw new Exception("Verificação de integridade do ponto de retomada falhou.");
             if(Valid(Read(json.Replace("\"wave\":2","\"wave\":4"))) ||
                Valid(Read(json.Replace("\"crew\":[0,1,2]","\"crew\":[0,0,2]"))) ||
                Valid(Read(json.Replace("\"active\":0","\"active\":999"))) ||
                Valid(Read(json.Replace("\"active\":0","\"active\":1"))) ||
                Valid(Read(json.Replace("[0,20,10]","[0,200,10]"))) ||
+               Valid(Read(json.Replace("\"actorsDone\":[-1]","\"actorsDone\":[-1,-1]"))) ||
+               Valid(Read(json.Replace("\"chargeNeeded\":[]","\"chargeNeeded\":[0,0]"))) ||
+               Valid(Read(json.Replace("\"meterIds\":[0,2,-1]","\"meterIds\":[0,1,-1]"))) ||
+               Valid(Read(json.Replace("\"meterIds\":[0,2,-1]","\"meterIds\":[0,2,-2]"))) ||
                Valid(Read(json.Replace("\"meters\":[0,20,10]","\"guards\":[1],\"meters\":[0,20,10]"))) ||
                Valid(Read(json.Replace("\"meters\":[0,20,10]","\"guards\":[0,0],\"meters\":[0,20,10]"))) ||
                Valid(Read(json.Replace("\"enemies\":[50,0]","\"enemies\":[0,0]"))) || Valid(null))
@@ -61,6 +71,8 @@ public static class NacarCheckpointChecks
                 var guards=(HashSet<int>)Get("guarding"); guards.Add(0);
                 ((int[])Get("enemyHp"))[0]=37;
                 Call("SaveBattleCheckpoint");
+                if(!NacarCheckpointCodec.TryDecode(PlayerPrefs.GetString("nacar_battle_checkpoint"),out string captured) || !Valid(Read(captured)))
+                    throw new Exception("Ponto salvo não passou na verificação de integridade.");
                 hp[0]=1; wards[0]=0; cooldown[0]=0; guards.Clear();
                 ((int[])Get("enemyHp"))[0]=1;
                 if(!(bool)type.GetMethod("RestoreBattleCheckpoint",flags).Invoke(game,null) ||

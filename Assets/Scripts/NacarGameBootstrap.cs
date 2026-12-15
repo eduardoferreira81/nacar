@@ -682,6 +682,18 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private Font bodyBoldFont;
     private Sprite uiPanelFrame;
     private Coroutine cameraShakeRoutine;
+    private float bossLetterbox;
+
+    private void OnGUI()
+    {
+        if(bossLetterbox<=0f) return;
+        Color previous=GUI.color;
+        GUI.color=Color.black;
+        float height=Screen.height*bossLetterbox;
+        GUI.DrawTexture(new Rect(0,0,Screen.width,height),Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(0,Screen.height-height,Screen.width,height),Texture2D.whiteTexture);
+        GUI.color=previous;
+    }
     private Vector3 cameraShakeAnchor;
     private AudioSource musicSource;
     private AudioSource fadingMusicSource;
@@ -696,6 +708,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private bool batteryRendering;
     private AudioSource skillSource;
     private Page pageBeforeSettings=Page.Bastion;
+    private int journeyGuideStep;
     private readonly List<Button> footerButtons=new List<Button>();
     private readonly List<Image> footerMarkers=new List<Image>();
     private Text resourceText;
@@ -881,7 +894,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         if(c==null || c.version!=1 || c.stage<1 || c.stage>CampaignStageCount || c.wave<1 || c.wave>3 || c.round<1 ||
            c.crew==null || c.crew.Length<1 || c.crew.Length>3 || c.crew.Distinct().Count()!=c.crew.Length ||
-           c.crew.Any(id=>!owned.Contains(id)) || c.heroHealth==null || c.heroHealth.Length!=c.crew.Length ||
+           c.crew.Any(id=>id<0 || id>=Roster.Length || !owned.Contains(id)) || c.heroHealth==null || c.heroHealth.Length!=c.crew.Length ||
            c.wards==null || c.wards.Length!=c.crew.Length || c.wardOwners==null || c.wardOwners.Length!=c.crew.Length ||
            c.skills==null || c.skills.Length!=c.crew.Length || c.tactics==null || c.tactics.Length!=c.crew.Length ||
            c.enemies==null || c.enemies.Length!=2 || c.enemySkills==null || c.enemySkills.Length!=2 ||
@@ -895,7 +908,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         return c.difficulty>=0 && c.difficulty<NacarCampaignDifficulty.Count && (c.hunt || DifficultyUnlocked(c.difficulty)) &&
                (!c.hunt || (HuntRegionUnlocked(c.huntRegion) && c.huntTier>=1 && c.huntTier<=NacarExpeditionRules.MaxTier && NacarHuntContracts.Valid(c.huntContract))) &&
                Actor(c.active) && Living(c.active) && c.meterIds.All(Actor) && c.meterIds.Contains(c.active) &&
-               c.actorsDone.All(Actor) && c.chargeNeeded.All(c.crew.Contains) &&
+               c.crew.Where(Living).All(c.meterIds.Contains) &&
+               Enumerable.Range(0,2).Select(i=>-i-1).Where(Living).All(c.meterIds.Contains) &&
+               c.actorsDone.Distinct().Count()==c.actorsDone.Length && c.actorsDone.All(Actor) &&
+               c.chargeNeeded.Distinct().Count()==c.chargeNeeded.Length && c.chargeNeeded.All(c.crew.Contains) &&
                c.wardOwners.All(id=>id==0 || c.crew.Contains(id)) &&
                (c.guards==null || c.guards.Distinct().Count()==c.guards.Length && c.guards.All(id=>c.crew.Contains(id) && Living(id))) &&
                c.wards.All(v=>v>=0) && c.skills.All(v=>v>=0) && c.tactics.All(v=>v>=0) &&
@@ -918,7 +934,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             enemies=(int[])enemyHp.Clone(),enemySkills=(int[])enemySkillCooldown.Clone(),drag=(int[])enemyDragTurns.Clone(),
             fracture=(int[])enemyFractureTurns.Clone(),actorsDone=actorsThisRound.ToArray(),chargeNeeded=bossChargeActorsNeeded.ToArray(),
             meterIds=meters.Select(p=>p.Key).ToArray(),meters=meters.Select(p=>p.Value).ToArray()};
-        PlayerPrefs.SetString("nacar_battle_checkpoint",JsonUtility.ToJson(checkpoint));
+        PlayerPrefs.SetString("nacar_battle_checkpoint",NacarCheckpointCodec.Encode(JsonUtility.ToJson(checkpoint)));
         SaveGame();
     }
 
@@ -983,7 +999,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             string saved=PlayerPrefs.GetString("nacar_battle_checkpoint","");
             if(!string.IsNullOrEmpty(saved))
             {
-                try { checkpoint=JsonUtility.FromJson<BattleCheckpoint>(saved); }
+                try { if(NacarCheckpointCodec.TryDecode(saved,out string json)) checkpoint=JsonUtility.FromJson<BattleCheckpoint>(json); }
                 catch(ArgumentException) { checkpoint=null; }
                 if(!ValidCheckpoint(checkpoint)) { checkpoint=null; PlayerPrefs.DeleteKey("nacar_battle_checkpoint"); }
                 else stage=checkpoint.stage;
@@ -1446,6 +1462,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void LoadGame()
     {
+        journeyGuideStep=Mathf.Clamp(PlayerPrefs.GetInt("nacar_journey_guide",0),0,NacarJourneyGuide.Complete);
         equipmentResonanceCache.Clear();
         if(!armoryPreviewMode) RestoreProgressSnapshot();
         bool firstLaunch=PlayerPrefs.GetInt("nacar_initialized",0)==0;
@@ -1677,6 +1694,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private static void ProgressKeys(List<string> integerKeys,List<string> stringKeys)
     {
+        integerKeys.Add("nacar_journey_guide");
         integerKeys.AddRange(new[]{"nacar_initialized","nacar_shells","nacar_pearls","nacar_echo_cores","nacar_tide_mist","nacar_skill_seals","nacar_stage","nacar_unlocked_stage","nacar_relic_milestone_stage","nacar_energy","nacar_observed_day","nacar_journey_contract_day","nacar_daily_task_day","nacar_daily_summons","nacar_daily_improvements","nacar_daily_claimed","nacar_shop_day","nacar_shop_purchases","nacar_summons","nacar_auto_target_policy"});
         integerKeys.Add("nacar_campaign_difficulty");
         for(int d=1;d<NacarCampaignDifficulty.Count;d++) integerKeys.Add("nacar_difficulty_"+d+"_progress");
@@ -1722,6 +1740,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void SaveGame()
     {
         if(armoryPreviewMode) return;
+        PlayerPrefs.SetInt("nacar_journey_guide",journeyGuideStep);
         RefreshEnergy();
         PlayerPrefs.SetInt("nacar_shells", shells);
         PlayerPrefs.SetInt("nacar_pearls", pearls);
@@ -2867,16 +2886,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 }
                 else
                 {
-                    gameCamera.orthographic = orthographicCameraPreview;
-                    // The battle camera stays slightly above the formation,
-                    // with a restrained diagonal and enough distance to read
-                    // both teams and the continuous arena floor in perspective.
-                    gameCamera.fieldOfView = 36f;
-                    gameCamera.orthographicSize = 6.5f;
                     float pathOffset=CampaignPathOffset();
                     float lateral=CampaignLateralOffset();
-                    gameCamera.transform.position = new Vector3(2.2f+lateral,7.1f,-12.6f+pathOffset);
-                    gameCamera.transform.LookAt(new Vector3(lateral,1.35f,1.15f+pathOffset));
+                    NacarBattleCamera.Apply(gameCamera,lateral,pathOffset,orthographicCameraPreview);
                 }
             }
             else
@@ -3133,6 +3145,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void ChangePage(Page next)
     {
+        if(next==Page.Crew) journeyGuideStep=NacarJourneyGuide.AfterCollection(journeyGuideStep);
+        if(next==Page.Campaign) journeyGuideStep=NacarJourneyGuide.AfterAtlas(journeyGuideStep);
+        if(!battleStarted && (next==Page.Crew || next==Page.Campaign)) SaveGame();
         targetPickerOpen=false;
         supportPickerOpen=false; supportTarget=-1;
         if(next!=Page.Expedition && next!=Page.Settings) huntActive=false;
@@ -3172,6 +3187,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void EndBattleSession()
     {
+        bossLetterbox=0f;
         ClearBattleCheckpoint();
         battleSession++;
         playerResolving=false;
@@ -3252,6 +3268,22 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(summonOddsOpen) RenderSummonOdds();
             else if(pendingSummonAction>=0) RenderSummonConfirmation();
         }
+        RenderJourneyGuide();
+    }
+
+    private void RenderJourneyGuide()
+    {
+        if(armoryPreviewMode || journeyGuideStep>=NacarJourneyGuide.Complete ||
+           (page!=Page.Bastion && page!=Page.Crew && page!=Page.Armory)) return;
+        var panel=MakePanel(content,"Orientação da jornada",new Color(.045f,.13f,.15f,.97f));
+        Position(panel.rectTransform,new Vector2(.30f,.89f),new Vector2(.88f,.975f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var label=MakeText(panel.transform,"Instrução",14,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+        label.text="JORNADA  "+(journeyGuideStep+1)+" / 4     "+NacarJourneyGuide.Hint(journeyGuideStep);
+        label.resizeTextForBestFit=true; label.resizeTextMinSize=10; label.resizeTextMaxSize=14;
+        Stretch(label.rectTransform,12,2,46,2);
+        var skip=MakeButton(panel.transform,"×",new Color(.12f,.23f,.24f),gold,16,()=>
+        { journeyGuideStep=NacarJourneyGuide.Complete; SaveGame(); RenderPage(); });
+        Position(skip.GetComponent<RectTransform>(),new Vector2(1,0),new Vector2(1,1),new Vector2(1,.5f),new Vector2(-38,3),new Vector2(-3,-3));
     }
 
     private void RenderMenuBackdrop()
@@ -5084,6 +5116,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             target.equippedHero=selectedHero;
         }
         equipmentResonanceCache.Clear();
+        journeyGuideStep=NacarJourneyGuide.AfterEquip(journeyGuideStep,target.equippedHero==selectedHero);
         SaveGame();
         notice=target.equippedHero==selectedHero?target.name+" equipado em "+Roster[selectedHero].name+".":target.name+" voltou à bolsa.";
         RenderPage();
@@ -7567,6 +7600,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 NacarHuntContracts.Recovery(huntActive?huntContract:0)));
         PrepareRoundTurnOrder();
         ReplaceWaveEnemies();
+        if(Enumerable.Range(0,enemyHp.Length).Any(i=>enemyHp[i]>0 && EnemyArchetype(i,campaignWave)==2))
+        {
+            enemyPhase=true;
+            yield return PresentBoss(session);
+            if(!IsBattleSession(session)) yield break;
+        }
         var nextWave=WaveProfile(campaignWave);
         notice="Onda "+(campaignWave-1)+" superada. A tripulação se recompõe antes de "+
             (nextWave==null?"onda "+campaignWave:nextWave.name)+".";
@@ -7575,6 +7614,47 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(enemyPhase) StartCoroutine(EnemyTurn(-activeTurnActor-1));
         RenderPage();
         QueueAutoBattleAction();
+    }
+
+    private IEnumerator PresentBoss(int session)
+    {
+        if(gameCamera==null) yield break;
+        var boss=actors.FirstOrDefault(a=>a.enemy && a.id>=0 && a.id<enemyHp.Length &&
+            enemyHp[a.id]>0 && EnemyArchetype(a.id,campaignWave)==2 && a.root!=null);
+        if(boss==null) yield break;
+        var renderers=boss.root.GetComponentsInChildren<Renderer>();
+        Bounds bounds=new Bounds(boss.root.position+Vector3.up,Vector3.one*2f);
+        if(renderers.Length>0) { bounds=renderers[0].bounds; foreach(var r in renderers) bounds.Encapsulate(r.bounds); }
+        Vector3 widePosition=gameCamera.transform.position;
+        Quaternion wideRotation=gameCamera.transform.rotation;
+        float wideFov=gameCamera.fieldOfView;
+        bool wasOrtho=gameCamera.orthographic;
+        Vector3 closePosition=NacarBossPresentation.ClosePosition(bounds);
+        Quaternion closeRotation=Quaternion.LookRotation(bounds.center-closePosition,Vector3.up);
+        gameCamera.orthographic=false;
+        PlaySfx("combat-wave-arrival-v01");
+        float elapsed=0f;
+        while(elapsed<NacarBossPresentation.Duration && IsBattleSession(session))
+        {
+            if(page==Page.Settings) { yield return null; continue; }
+            elapsed+=Time.deltaTime;
+            float t=Mathf.Clamp01(elapsed/NacarBossPresentation.Duration);
+            float blend=t<.38f?NacarBossPresentation.Smooth(t/.38f):
+                1f-NacarBossPresentation.Smooth((t-.58f)/.42f);
+            gameCamera.transform.position=Vector3.Lerp(widePosition,closePosition,blend);
+            gameCamera.transform.rotation=Quaternion.Slerp(wideRotation,closeRotation,blend);
+            gameCamera.fieldOfView=Mathf.Lerp(wideFov,32f,blend);
+            bossLetterbox=NacarBossPresentation.Letterbox(t);
+            yield return null;
+        }
+        bossLetterbox=0f;
+        if(gameCamera!=null)
+        {
+            gameCamera.transform.position=widePosition;
+            gameCamera.transform.rotation=wideRotation;
+            gameCamera.fieldOfView=wideFov;
+            gameCamera.orthographic=wasOrtho;
+        }
     }
 
     private IEnumerator EnemyTurn(int enemyIndex)
@@ -7825,6 +7905,16 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         // A completed encounter may only grant its rewards once.
         if(!battleStarted || victoryPending) return;
+        if(!instant && journeyGuideStep==NacarJourneyGuide.Battle)
+        {
+            journeyGuideStep=NacarJourneyGuide.AfterVictory(journeyGuideStep);
+            // Give the player an item to equip during the first guided expedition.
+            if(relics.Count==0)
+            {
+                relics.Add(new Relic {id=0,name="Selo da Primeira Maré",rarity="Vela",slot="Selo",attack=4,
+                    health=12,equippedHero=-1,detail=RelicDetail(4,12)});
+            }
+        }
         victoryBatchCount=instant?Mathf.Clamp(batchCount,1,NacarCampaignRewards.MaxInstantBatch):1;
         ClearBattleCheckpoint();
         RefreshMusicForPage();

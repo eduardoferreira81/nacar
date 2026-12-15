@@ -55,7 +55,9 @@ $previousNacarJavaHome = $env:NACAR_JAVA_HOME
 $env:JAVA_HOME = $javaHomeForUnity
 $env:NACAR_JAVA_HOME = $javaHomeForUnity
 try {
-    $unity = Start-Process -FilePath $UnityPath -ArgumentList $unityArguments -WindowStyle Hidden -PassThru -Wait
+    $unity = Start-Process -FilePath $UnityPath -ArgumentList $unityArguments -WindowStyle Hidden -PassThru
+    $null = $unity.Handle
+    $unity.WaitForExit()
 } finally {
     if ($null -eq $previousJavaHome) {
         Remove-Item Env:JAVA_HOME -ErrorAction SilentlyContinue
@@ -106,7 +108,9 @@ try {
     # Native tools can write ordinary warnings to stderr. Capture both
     # streams without PowerShell treating those warnings as terminating errors.
     $quotedGradleArgs = $gradleArgs | ForEach-Object { '"' + $_ + '"' }
-    $gradleProcess = Start-Process -FilePath $javaPath -ArgumentList $quotedGradleArgs -WindowStyle Hidden -PassThru -Wait -RedirectStandardOutput $gradleLog -RedirectStandardError "$gradleLog.err"
+    $gradleProcess = Start-Process -FilePath $javaPath -ArgumentList $quotedGradleArgs -WindowStyle Hidden -PassThru -RedirectStandardOutput $gradleLog -RedirectStandardError "$gradleLog.err"
+    $null = $gradleProcess.Handle
+    $gradleProcess.WaitForExit()
     if ($gradleProcess.ExitCode -ne 0) { throw "Gradle encerrou com código $($gradleProcess.ExitCode). Consulte $gradleLog e $gradleLog.err" }
 } finally {
     Pop-Location
