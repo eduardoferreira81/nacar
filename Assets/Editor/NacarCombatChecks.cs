@@ -1,0 +1,71 @@
+using System;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+
+public static class NacarCombatChecks
+{
+    private static int checks;
+    private static void Equal<T>(T expected,T actual,string context)
+    {
+        checks++;
+        if(!EqualityComparer<T>.Default.Equals(expected,actual))
+            throw new InvalidOperationException(context+": esperado "+expected+", recebido "+actual);
+    }
+    [MenuItem("Nácar/Produção/Validar regras de combate")]
+    public static void Run()
+    {
+        checks=0;
+        string[] affinities={"Bruma","Nácar","Aurora","Vento"};
+        for(int a=0;a<4;a++)
+            for(int d=0;d<4;d++)
+            {
+                int delta=(d-a+4)%4;
+                int relation=delta==1?1:delta==3?-1:0;
+                Equal(relation,NacarCombatRules.AffinityRelation(affinities[a],affinities[d]),"Afinidade "+a+"/"+d);
+                Equal(relation* -1,NacarCombatRules.AffinityRelation(affinities[d],affinities[a]),"Simetria "+a+"/"+d);
+            }
+        Equal(0,NacarCombatRules.AffinityRelation("desconhecida","Bruma"),"Afinidade inválida");
+        Equal(120,NacarCombatRules.AdjustAffinityDamage(100,"Bruma","Nácar"),"Vantagem");
+        Equal(85,NacarCombatRules.AdjustAffinityDamage(100,"Nácar","Bruma"),"Resistência");
+        Equal(100,NacarCombatRules.AdjustAffinityDamage(100,"Bruma","Aurora"),"Neutro");
+        Equal(120,NacarCombatRules.ScaleHealth(120,1,1f,1f),"Vida inicial");
+        Equal(172,NacarCombatRules.ScaleHealth(120,5,1.15f,.96f),"Vida composta");
+        Equal(1,NacarCombatRules.ScaleHealth(0,1,1f,1f),"Vida mínima");
+        var actors=new List<int>{0,1,-1};
+        var meters=new Dictionary<int,float>();
+        Func<int,int> speed=id=>id==0?30:id==1?20:25;
+        Equal(0,NacarCombatRules.AdvanceInitiative(actors,meters,speed),"Mais rápido");
+        Equal(-1,NacarCombatRules.AdvanceInitiative(actors,meters,speed),"Segundo mais rápido");
+        Equal(1,NacarCombatRules.AdvanceInitiative(actors,meters,speed),"Mais lento");
+        meters.Clear();
+        Equal(0,NacarCombatRules.AdvanceInitiative(new List<int>{-1,0},meters,id=>25),"Desempate aliado");
+        meters.Clear();
+        Equal(int.MinValue,NacarCombatRules.AdvanceInitiative(new List<int>(),meters,id=>1),"Sem atores");
+        meters.Clear(); meters[1]=100f; meters[0]=0f;
+        Equal(1,NacarCombatRules.AdvanceInitiative(new List<int>{0,1},meters,id=>30),"Ritmo acumulado");
+        meters.Clear();
+        var counts=new Dictionary<int,int>{{0,0},{1,0},{-1,0}};
+        for(int turn=0;turn<1100;turn++)
+        {
+            int actor=NacarCombatRules.AdvanceInitiative(actors,meters,speed);
+            counts[actor]++;
+            foreach(float meter in meters.Values)
+            {
+                checks++;
+                if(float.IsNaN(meter) || float.IsInfinity(meter) || meter<0f)
+                    throw new InvalidOperationException("Ritmo inválido na simulação.");
+            }
+        }
+        Equal(true,Mathf.Abs(counts[0]-counts[1]*1.5f)<=2f,"Proporção rápida");
+        Equal(true,Mathf.Abs(counts[-1]-counts[1]*1.25f)<=2f,"Proporção intermediária");
+        meters.Clear();
+        Equal(-2,NacarCombatRules.AdvanceInitiative(new List<int>{-1,-2},meters,id=>25),"Desempate inimigo estável");
+        Debug.Log("NACAR_COMBAT_CHECKS_PASSED "+checks);
+    }
+    public static void RunFromCommandLine()
+    {
+        try { Run(); EditorApplication.Exit(0); }
+        catch(Exception exception){Debug.LogException(exception);EditorApplication.Exit(1);}
+    }
+}

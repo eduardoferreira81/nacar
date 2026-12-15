@@ -1144,17 +1144,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     // Ciclo próprio de Nácar: Bruma > Nácar > Aurora > Vento > Bruma.
     private static int AffinityRelation(string attacker,string defender)
     {
-        string[] cycle={"Bruma","Nácar","Aurora","Vento"};
-        int a=Array.IndexOf(cycle,attacker), d=Array.IndexOf(cycle,defender);
-        if(a<0 || d<0 || a==d) return 0;
-        int distance=(d-a+cycle.Length)%cycle.Length;
-        return distance==1?1:distance==cycle.Length-1?-1:0;
+        return NacarCombatRules.AffinityRelation(attacker,defender);
     }
 
     private static int AdjustAffinityDamage(int damage,string attacker,string defender)
     {
-        int relation=AffinityRelation(attacker,defender);
-        return relation>0?Mathf.RoundToInt(damage*1.2f):relation<0?Mathf.RoundToInt(damage*.85f):damage;
+        return NacarCombatRules.AdjustAffinityDamage(damage,attacker,defender);
     }
 
     private string AffinityReadout(string attacker,string defender)
@@ -4013,19 +4008,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         roundTurnOrder.Clear();
         var living=crew.Where(id=>heroHp.ContainsKey(id) && heroHp[id]>0).ToList();
         for(int i=0;i<enemyHp.Length;i++) if(enemyHp[i]>0) living.Add(-i-1);
-        if(living.Count==0){activeTurnActor=int.MinValue;enemyPhase=false;return;}
-        foreach(int actor in living) if(!combatTurnMeters.ContainsKey(actor)) combatTurnMeters[actor]=0f;
-        bool ready=living.Any(actor=>combatTurnMeters[actor]>=100f);
-        if(!ready)
-        {
-            float untilNext=living.Min(actor=>Mathf.Max(0f,100f-combatTurnMeters[actor])/CombatActorSpeed(actor));
-            foreach(int actor in living) combatTurnMeters[actor]+=CombatActorSpeed(actor)*untilNext;
-        }
-        activeTurnActor=living.OrderByDescending(actor=>combatTurnMeters[actor])
-            .ThenBy(actor=>actor<0?1:0).ThenBy(actor=>actor).First();
+        activeTurnActor=NacarCombatRules.AdvanceInitiative(living,combatTurnMeters,CombatActorSpeed);
+        if(activeTurnActor==int.MinValue){enemyPhase=false;return;}
         if(activeTurnActor>=0 && tacticalCooldown.ContainsKey(activeTurnActor) && tacticalCooldown[activeTurnActor]>0)
             tacticalCooldown[activeTurnActor]--;
-        combatTurnMeters[activeTurnActor]=Mathf.Max(0f,combatTurnMeters[activeTurnActor]-100f);
         roundTurnOrder.AddRange(living.OrderByDescending(actor=>combatTurnMeters[actor]));
     }
 
@@ -5016,10 +5002,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         int[][] baseHealth={new[]{120,135},new[]{148,162},new[]{192,218}};
         int index=Mathf.Clamp(wave-1,0,baseHealth.Length-1);
-        float chapterScale=1f+Mathf.Max(0,stage-1)*.075f;
         var profile=WaveProfile(wave);
-        return baseHealth[index].Select((h,slot)=>Mathf.RoundToInt(h*chapterScale*CurrentRouteCondition.health*
-            (profile==null?1f:slot==0?profile.firstHealth:profile.secondHealth))).ToArray();
+        return baseHealth[index].Select((h,slot)=>NacarCombatRules.ScaleHealth(h,stage,CurrentRouteCondition.health,
+            profile==null?1f:slot==0?profile.firstHealth:profile.secondHealth)).ToArray();
     }
 
     private IEnumerator CompleteCurrentWave()

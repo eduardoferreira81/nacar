@@ -212,3 +212,7 @@ As trocas usam moedas obtidas no jogo. Compras com dinheiro real permanecem desa
 Veyra e Eloa usam modelos rigados próprios, com animações de repouso e de técnica. As fontes Blender e os FBX estão no projeto. O gerador é `Tools/GenerateVeyraEloaRigged.py`.
 
 Os modelos são estilizados e usam pesos rígidos por peça. O acabamento de rostos, roupas e deformações ainda requer refinamento artístico.
+
+## Verificação das regras de combate
+
+As regras compartilhadas de afinidade, escala de vida e iniciativa ficam em `NacarCombatRules`. Execute **Nácar > Produção > Validar regras de combate** no Editor ou use `NacarCombatChecks.RunFromCommandLine` em lote. Os checks incluem todas as combinações de afinidade, desempates e uma simulação de 1.100 turnos.
