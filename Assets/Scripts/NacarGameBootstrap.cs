@@ -881,6 +881,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int battleSpeed=1;
     private Coroutine autoBattleRoutine;
     private int battleSession;
+    private readonly List<string> combatHistory=new List<string>();
+    private bool combatHistoryOpen;
+    private int combatHistoryPage;
     [Serializable]
     private sealed class BattleCheckpoint
     {
@@ -888,6 +891,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public bool hunt,bossCharged,revivalUsed;
         public int[] crew,heroHealth,wards,wardOwners,skills,tactics,enemies,enemySkills,drag,fracture,actorsDone,chargeNeeded,meterIds,guards;
         public float[] meters;
+        public string[] history;
     }
     private BattleCheckpoint checkpoint;
     private bool revivalUsed;
@@ -935,7 +939,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             skills=ids.Select(id=>skillCooldown[id]).ToArray(),tactics=ids.Select(id=>tacticalCooldown[id]).ToArray(),
             enemies=(int[])enemyHp.Clone(),enemySkills=(int[])enemySkillCooldown.Clone(),drag=(int[])enemyDragTurns.Clone(),
             fracture=(int[])enemyFractureTurns.Clone(),actorsDone=actorsThisRound.ToArray(),chargeNeeded=bossChargeActorsNeeded.ToArray(),
-            meterIds=meters.Select(p=>p.Key).ToArray(),meters=meters.Select(p=>p.Value).ToArray()};
+            meterIds=meters.Select(p=>p.Key).ToArray(),meters=meters.Select(p=>p.Value).ToArray(),history=combatHistory.ToArray()};
         PlayerPrefs.SetString("nacar_battle_checkpoint",NacarCheckpointCodec.Encode(JsonUtility.ToJson(checkpoint)));
         SaveGame();
     }
@@ -950,6 +954,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         var c=checkpoint;
         if(!ValidCheckpoint(c)) { ClearBattleCheckpoint(); return false; }
+        combatHistory.Clear(); combatHistoryOpen=false;
+        if(c.history!=null) foreach(string entry in c.history.Skip(Math.Max(0,c.history.Length-NacarCombatRules.HistoryLimit)))
+            NacarCombatRules.RecordHistory(combatHistory,entry);
         stage=c.stage; campaignDifficulty=c.difficulty; huntActive=c.hunt; huntRegion=c.huntRegion; huntTier=c.huntTier; huntContract=c.huntContract;
         crew.Clear(); crew.AddRange(c.crew);
         campaignWave=c.wave; round=c.round; activeTurnActor=c.active; selectedTarget=c.selected; markedEnemy=c.marked;
@@ -1114,7 +1121,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void HandleBattleTargetInput()
     {
-        if(page!=Page.Expedition || !battleStarted || victoryPending || enemyPhase || playerResolving || targetPickerOpen || supportPickerOpen || gameCamera==null) return;
+        if(page!=Page.Expedition || !battleStarted || victoryPending || enemyPhase || playerResolving || targetPickerOpen || supportPickerOpen || combatHistoryOpen || gameCamera==null) return;
         Vector2 point;
         if(Input.touchCount>0)
         {
@@ -3157,6 +3164,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         targetPickerOpen=false;
         supportPickerOpen=false; supportTarget=-1;
         if(next!=Page.Expedition && next!=Page.Settings) huntActive=false;
+        if(next!=Page.Expedition && next!=Page.Settings) combatHistoryOpen=false;
         if(next!=Page.Expedition && next!=Page.Settings) defeatPending=false;
         if(next!=Page.Summon){pendingSummonAction=-1;summonOddsOpen=false;}
         if(battleStarted && next!=Page.Expedition && next!=Page.Settings)
@@ -5585,6 +5593,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         ClearBattleCheckpoint();
         energy-=ExpeditionEnergyCost;
+        combatHistory.Clear(); combatHistoryOpen=false;
         battleSession++;
         playerResolving=false;
         battleStarted=true;
@@ -6159,6 +6168,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         var guard=MakeButton(content,"RECUAR AO BASTIÃO",new Color(.035f,.10f,.12f,.82f),muted,12,()=>ChangePage(Page.Bastion));
         Position(guard.GetComponent<RectTransform>(),compact?new Vector2(.04f,.50f):new Vector2(.04f,.14f),compact?new Vector2(.24f,.50f):new Vector2(.24f,.14f),new Vector2(0,0),new Vector2(0,compact?0:12),new Vector2(0,compact?40:50));
+        var history=MakeButton(content,"HISTÓRICO",new Color(.035f,.10f,.12f,.9f),gold,12,()=>{combatHistoryPage=0;combatHistoryOpen=true;RenderPage();});
+        history.interactable=!enemyPhase && !playerResolving && !autoBattle;
+        Position(history.GetComponent<RectTransform>(),compact?new Vector2(.04f,.59f):new Vector2(.04f,.22f),
+            compact?new Vector2(.24f,.59f):new Vector2(.24f,.22f),new Vector2(0,0),Vector2.zero,new Vector2(0,36));
         if(targetPickerOpen)
         {
             if(enemyPhase || playerResolving || autoBattle || enemyHp.Count(hp=>hp>0)<2) targetPickerOpen=false;
@@ -6169,6 +6182,32 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(enemyPhase || playerResolving || autoBattle || skillCd>0) supportPickerOpen=false;
             else RenderSupportPicker(active);
         }
+        if(combatHistoryOpen) RenderCombatHistory();
+    }
+
+    private void RenderCombatHistory()
+    {
+        var veil=MakePanel(content,"Combat history veil",new Color(.008f,.025f,.03f,.97f));
+        Stretch(veil.rectTransform,0,0,0,0);
+        var card=MakeFramedPanel(veil.transform,"Combat history");
+        Position(card.rectTransform,new Vector2(.16f,.12f),new Vector2(.84f,.88f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(card.transform,"History title",24,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+        title.text="HISTÓRICO DE COMBATE";
+        Position(title.rectTransform,new Vector2(.05f,.86f),new Vector2(.95f,.96f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var body=MakeText(card.transform,"History entries",16,muted,TextAnchor.UpperLeft,FontStyle.Normal);
+        int pages=Math.Max(1,(combatHistory.Count+7)/8);
+        combatHistoryPage=Mathf.Clamp(combatHistoryPage,0,pages-1);
+        body.text=combatHistory.Count==0?"Nenhuma ação registrada.":string.Join("\n\n",combatHistory.AsEnumerable().Reverse().Skip(combatHistoryPage*8).Take(8).ToArray());
+        body.resizeTextForBestFit=true; body.resizeTextMinSize=11; body.resizeTextMaxSize=16;
+        Position(body.rectTransform,new Vector2(.07f,.23f),new Vector2(.93f,.84f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var previous=MakeButton(card.transform,"‹",new Color(.10f,.21f,.23f),ink,16,()=>{combatHistoryPage--;RenderPage();});
+        previous.interactable=combatHistoryPage>0;
+        Position(previous.GetComponent<RectTransform>(),new Vector2(.07f,.05f),new Vector2(.18f,.17f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var next=MakeButton(card.transform,"›",new Color(.10f,.21f,.23f),ink,16,()=>{combatHistoryPage++;RenderPage();});
+        next.interactable=combatHistoryPage<pages-1;
+        Position(next.GetComponent<RectTransform>(),new Vector2(.82f,.05f),new Vector2(.93f,.17f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var close=MakeButton(card.transform,"FECHAR",new Color(.13f,.29f,.30f),ink,14,()=>{combatHistoryOpen=false;RenderPage();});
+        Position(close.GetComponent<RectTransform>(),new Vector2(.32f,.035f),new Vector2(.68f,.15f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
     }
 
     private bool IsRescueAvailable(int caster)
@@ -7510,6 +7549,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void AdvanceTurn()
     {
+        NacarCombatRules.RecordHistory(combatHistory,"Onda "+campaignWave+" · Rodada "+round+"  |  "+notice);
         if(activeTurnActor<0 && activeTurnActor!=int.MinValue)
         {
             int enemy=-activeTurnActor-1;

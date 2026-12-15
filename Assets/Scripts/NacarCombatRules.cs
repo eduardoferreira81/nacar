@@ -4,6 +4,15 @@ using UnityEngine;
 
 public static class NacarCombatRules
 {
+    public const int HistoryLimit=24;
+
+    public static void RecordHistory(List<string> history,string message)
+    {
+        if(history==null || string.IsNullOrWhiteSpace(message)) return;
+        history.Add(message);
+        if(history.Count>HistoryLimit) history.RemoveRange(0,history.Count-HistoryLimit);
+    }
+
     public static int RevivalHealth(int maximum,int skillRank)
     {
         if(maximum<=0) return 0;

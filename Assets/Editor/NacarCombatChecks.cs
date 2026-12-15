@@ -16,6 +16,14 @@ public static class NacarCombatChecks
     public static void Run()
     {
         checks=0;
+        var history=new List<string>();
+        NacarCombatRules.RecordHistory(history,null);
+        NacarCombatRules.RecordHistory(history,"  ");
+        Equal(0,history.Count,"Histórico vazio");
+        for(int i=0;i<NacarCombatRules.HistoryLimit+5;i++) NacarCombatRules.RecordHistory(history,"Ação "+i);
+        Equal(NacarCombatRules.HistoryLimit,history.Count,"Limite do histórico");
+        Equal("Ação 5",history[0],"Entrada mais antiga descartada");
+        Equal("Ação "+(NacarCombatRules.HistoryLimit+4),history[history.Count-1],"Ação recente preservada");
         Equal(true,NacarCombatRules.IsCritical(0f),"Crítico no limite inferior");
         Equal(true,NacarCombatRules.IsCritical(.0999f),"Crítico abaixo da chance");
         Equal(false,NacarCombatRules.IsCritical(.10f),"Golpe normal no limite");
