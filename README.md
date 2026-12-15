@@ -6,6 +6,10 @@ Protótipo Unity de um RPG de coleção e batalhas por turnos, para PC e celular
 
 ## Estado atual
 
+### Caçadas
+
+O Bastião oferece Caçadas repetíveis em cada região desbloqueada. Cada região tem cinco graus, liberados em sequência por vitória. Graus maiores aumentam vida e dano inimigos e concedem mais Conchas e Núcleos. A campanha mantém sua fase e estrelas ao participar de uma Caçada. Os graus vencidos são salvos localmente. `NacarHuntChecks.RunFromCommandLine` verifica as regras e a integração com a vida dos inimigos.
+
 ### Equipamento
 
 Relíquias ocupam os espaços Lente, Casco e Selo. Selos concedem velocidade conforme a raridade, influenciando a iniciativa. Duas peças da mesma raridade concedem 3% de vida e três concedem também 6% de ataque. O save v4 preserva velocidade e lê equipamentos v3 com velocidade zero. As regras e a migração têm verificação em `NacarEquipmentChecks.RunFromCommandLine`.
