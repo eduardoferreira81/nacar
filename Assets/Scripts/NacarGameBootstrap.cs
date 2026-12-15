@@ -6153,6 +6153,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             Position(forecast.rectTransform,new Vector2(.035f,.675f),new Vector2(.43f,.76f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
             var intentText=MakeText(forecast.transform,"Previsão inimiga",12,new Color(.95f,.72f,.45f),TextAnchor.MiddleLeft,FontStyle.Bold);
             intentText.text="INTENÇÃO ATUAL\n"+string.Join("\n",intents.ToArray());
+            if(bossAttackCharged) intentText.text+="\nQuebre o casco para interromper a descarga.";
             intentText.resizeTextForBestFit=true; intentText.resizeTextMinSize=9; intentText.resizeTextMaxSize=12;
             Stretch(intentText.rectTransform,9,2,9,2);
         }
@@ -6441,6 +6442,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 PlaySfx("combat-fracture-v01");
             }
             result=damage+" de dano e ruptura por 2 ações";
+            if(InterruptBossCharge(target)) result+=" · descarga interrompida";
         }
         else if(hero.role==Role.Vigia)
         {
@@ -6706,6 +6708,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                         SpawnImpactBurst(point,new Color(1f,.55f,.30f),14,.92f);
                     }
                     notice=hero.name+" rompe o casco com "+hero.skill+" · "+total+" de dano; o alvo recebe 25% a mais por 2 ações.";
+                    if(InterruptBossCharge(target)) notice+=" Descarga interrompida!";
                 }
                 else if(hero.skillProfile=="mark-strike" && special) notice=hero.name+" revela a brecha com "+hero.skill+" · "+total+" de dano; o próximo golpe contra o alvo será ampliado.";
                 else if(hero.skillProfile=="resonance-strike" && special)
@@ -7011,6 +7014,18 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         GameObject core=Primitive(PrimitiveType.Sphere,"Boss charge - pearl core",bossChargeVisual.transform,new Vector3(0,0,.07f),Vector3.one*.14f,Color.Lerp(tint,Color.white,.62f),1f);
         AddWorldGlow(core.GetComponent<Renderer>(),tint);
         StartCoroutine(AnimateBossChargeVisual());
+    }
+
+    private bool InterruptBossCharge(int target)
+    {
+        if(target<0 || target>=enemyHp.Length ||
+           !NacarBossBreakRules.Interrupts(bossAttackCharged,EnemyArchetype(target,campaignWave),enemyHp[target]))
+            return false;
+        bossAttackCharged=false;
+        bossChargeActorsNeeded.Clear();
+        ClearBossChargeVisual();
+        combatTurnMeters[-target-1]=0f;
+        return true;
     }
 
     private IEnumerator AnimateBossChargeVisual()

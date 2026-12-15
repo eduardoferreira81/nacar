@@ -391,6 +391,8 @@ Os Rumos preservam o crescimento dos níveis já concluídos. A promoção reini
 
 ## Efeitos de suporte
 
+Chefes que preparam uma descarga podem ser interrompidos por Quebra Casco ou por uma técnica de ruptura. A interrupção remove a carga, limpa o indicador visual e zera o Ritmo do chefe. A previsão de intenção informa essa possibilidade durante a carga.
+
 Os batedores inimigos usam Investida Rápida a partir da segunda onda. A técnica absorve dano pelas barreiras e reduz 18 pontos de Ritmo do alvo. A recarga acompanha as rodadas de combate.
 
 A cura individual prioriza o aliado vivo com menor proporção de vida. Empates favorecem a maior quantidade de vida ausente. A IA usa o perfil da técnica para decidir quando curar ou aplicar Arrasto, permitindo compartilhar o comportamento entre navegantes.
