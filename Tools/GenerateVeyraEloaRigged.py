@@ -64,11 +64,14 @@ def build(name):
         g.sphere("Foot",(side*.15,.08,.105),(.09,.19,.105),"hide","foot."+suffix)
         g.torus("Boot trim",(side*.15,0,.39),.068,.014,"metal","shin."+suffix,"horizontal")
     g.segment("Neck",(0,0,1.60),(0,0,1.78),.077,"skin","neck")
-    g.sphere("Face",(0,.01,1.95),(.16,.145,.21),"skin","head",32,20)
+    g.sculpted_head(name+" | face",(0,.01,1.95),"skin","head")
     g.sphere("Hair crown",(0,-.04,2.07),(.18,.15,.15),"hair","head")
-    g.sphere("Nose",(0,.15,1.95),(.032,.042,.045),"skin","head")
+    g.sphere("Nose bridge",(0,.15,1.975),(.017,.022,.044),"skin","head")
+    g.sphere("Nose tip",(0,.17,1.95),(.023,.023,.022),"skin","head")
+    g.curved_tube("Lips",[(-.030,.14,1.89),(0,.152,1.884),(.030,.14,1.89)],.006,"hide","head",[.1,1,.1])
     for side in (-1,1):
-        g.sphere("Eye",(side*.061,.145,1.99),(.035,.018,.019),"eye","head",18,12)
+        eye_bone="eye."+("L" if side<0 else "R")
+        g.sphere("Eye",(side*.061,.145,1.99),(.030,.016,.017),"eye",eye_bone,18,12)
         g.sphere("Iris",(side*.061,.16,1.99),(.014,.009,.015),"glass","head")
         g.segment("Brow",(side*.10,.15,2.03),(side*.03,.16,2.035),.012,"hair","head")
         g.sphere("Earring",(side*.17,.03,1.87),(.032,.03,.058),"metal","head")
@@ -102,6 +105,12 @@ def build(name):
     for frame,pose in [(1,neutral),(21,{"chest":(.018,0,0),"head":(0,0,.03)}),
                        (41,neutral),(61,{"chest":(-.018,0,0)}),(81,neutral)]:
         g.key_pose(arm,frame,pose)
+    for side in ("L","R"):
+        eye=arm.pose.bones["eye."+side]
+        for frame,opening in ((1,1),(28,1),(30,.07),(32,1),(40,1),(63,1),(65,.07),(67,1),(81,1)):
+            eye.scale=(1,opening,1)
+            eye.keyframe_insert(data_path="scale",frame=frame,group=eye.name)
+        eye.scale=(1,1,1)
     action=bpy.data.actions.new(name+("_Cast" if v else "_Attack"))
     action.use_fake_user=True; arm.animation_data.action=action
     hand="R" if v else "L"
@@ -109,6 +118,12 @@ def build(name):
         (18,{"upper_arm."+hand:(0,.95,-.15),"forearm."+hand:(0,-.4,0),"chest":(.1,0,.12)}),
         (28,{"upper_arm."+hand:(0,.35,0)}),(40,neutral)]:
         g.key_pose(arm,frame,pose)
+    for side in ("L","R"):
+        eye=arm.pose.bones["eye."+side]
+        for frame,opening in ((1,1),(19,1),(21,.07),(23,1),(40,1)):
+            eye.scale=(1,opening,1)
+            eye.keyframe_insert(data_path="scale",frame=frame,group=eye.name)
+        eye.scale=(1,1,1)
     arm.animation_data.action=idle
     bpy.context.scene.frame_start=1; bpy.context.scene.frame_end=81; bpy.context.scene.frame_set(1)
     stem=name.lower()+"-rigged-v01"

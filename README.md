@@ -295,6 +295,8 @@ A iluminação de combate usa luz solar e névoa de distância configuradas por 
 
 ## Códice e Kallun
 
+Veyra e Eloa possuem faces esculpidas e piscadas em repouso e na técnica. `NacarBlinkChecks.ImportVeyraEloaAndCheckFromCommandLine` reconstrói os prefabs e verifica as curvas oculares no Unity.
+
 Orun possui face esculpida e piscadas nos clips Idle e Guard. `NacarBlinkChecks.ImportOrunAndCheckFromCommandLine` reconstrói o prefab e verifica as curvas oculares.
 
 Tavi possui face esculpida e pálpebras ligadas aos ossos oculares. As animações Idle e Attack incluem piscadas. O gerador está em `Tools/GenerateTaviRigged.py` e `NacarBlinkChecks.RunFromCommandLine` verifica as curvas importadas.
