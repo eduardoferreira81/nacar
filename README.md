@@ -200,3 +200,9 @@ O Bastião, as expedições e a convocação têm músicas próprias com transi�
 Cada região define três encontros em `regions.json`. Os registros especificam os arquétipos de cada posição, os multiplicadores de vida e o nome da onda. Guardiões regionais usam técnicas próprias, batedores têm maior iniciativa e chefes anunciam ataques em área. O Atlas mantém sete fases por região com condições de dificuldade.
 
 O Editor valida as composições e pode renderizar as doze combinações com `NacarRegionalArenaPreview.RenderWaveProfilesFromCommandLine`.
+
+## Transparência da convocação
+
+As opções de convocação e relíquias exibem custo e saldo antes da confirmação. A tela de chances mostra a distribuição normal ou garantida e a chance individual conforme a coleção atual. A prioridade de inéditos pode reduzir a zero a chance de navegantes já descobertos naquela raridade.
+
+As trocas usam moedas obtidas no jogo. Compras com dinheiro real permanecem desativadas.

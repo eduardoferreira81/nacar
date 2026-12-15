@@ -12,6 +12,14 @@ public static class NacarSummonAltarPreview
         EditorApplication.delayCall += Render;
     }
 
+    public static void RenderOddsFromCommandLine()
+    {
+        previewOdds=true;
+        EditorApplication.delayCall+=Render;
+    }
+
+    private static bool previewOdds;
+
     private static void Render()
     {
         GameObject cameraObject = null;
@@ -35,6 +43,8 @@ public static class NacarSummonAltarPreview
             var pageField = typeof(NacarGameBootstrap).GetField("page", BindingFlags.Instance | BindingFlags.NonPublic);
             pageField.SetValue(bootstrap, Enum.Parse(pageField.FieldType, "Summon"));
             SetField(bootstrap, "gameCamera", camera);
+            SetField(bootstrap, "armoryPreviewMode", true);
+            Invoke(bootstrap, "LoadGame");
             Invoke(bootstrap, "CreateWorld");
 
             // Mirror the real Convocation mode and collect its world objects
@@ -62,6 +72,12 @@ public static class NacarSummonAltarPreview
 
             Invoke(bootstrap, "RenderMenuBackdrop");
             Invoke(bootstrap, "RenderSummon");
+            if(previewOdds)
+            {
+                SetField(bootstrap,"summonOddsOpen",true);
+                SetField(bootstrap,"summonOddsGuaranteed",true);
+                Invoke(bootstrap,"RenderSummonOdds");
+            }
 
             target = new RenderTexture(1440, 810, 24, RenderTextureFormat.ARGB32);
             camera.targetTexture = target;
@@ -75,7 +91,8 @@ public static class NacarSummonAltarPreview
             RenderTexture.active = oldTarget;
 
             var projectRoot = Directory.GetParent(Application.dataPath).FullName;
-            var output = Path.GetFullPath(Path.Combine(projectRoot, "..", "..", "work", "ArtProof", "UI", "nacar-summon-fullscreen-preview.png"));
+            var output = Path.GetFullPath(Path.Combine(projectRoot, "..", "..", "work", "ArtProof", "UI",
+                previewOdds?"nacar-summon-odds-preview.png":"nacar-summon-fullscreen-preview.png"));
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             File.WriteAllBytes(output, pixels.EncodeToPNG());
             Debug.Log("Off-screen full summon screen preview written to " + output);
