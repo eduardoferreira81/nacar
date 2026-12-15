@@ -35,6 +35,23 @@ public static class NacarCampaignRewards
         return Math.Max(0,Math.Min(3,stars)-Math.Max(0,Math.Min(3,best)))*PearlsPerStar;
     }
 
+    public static int SurvivorsForStars(int crew,int stars)
+    {
+        if(crew<=0 || stars<1 || stars>3) return -1;
+        if(stars==3) return crew;
+        if(stars==2) return (crew*2+2)/3;
+        return 1;
+    }
+
+    public static string NextStarObjective(int crew,int best)
+    {
+        if(crew<=0 || best>=3) return "";
+        int next=Math.Max(0,best)+1;
+        int survivors=SurvivorsForStars(crew,next);
+        int earned=Stars(survivors,crew);
+        return "Próxima estrela · termine com "+survivors+"/"+crew+" navegantes vivos · +"+NewStarPearls(earned,best)+" Pérolas";
+    }
+
     public static int UnlockNext(int highest,int stage,int total)
     {
         return Math.Min(total,Math.Max(highest,Math.Min(total,stage+1)));

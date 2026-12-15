@@ -39,6 +39,18 @@ public static class NacarCampaignRewardChecks
                 !NacarCampaignRewards.CanCompleteBatch(1,3,4,28,3,99,0),"Validação do lote");
             Check(NacarCampaignRewards.Stars(3,3)==3 && NacarCampaignRewards.Stars(2,3)==2 &&
                 NacarCampaignRewards.Stars(1,3)==1 && NacarCampaignRewards.Stars(0,0)==0,"Estrelas");
+            for(int crew=1;crew<=3;crew++)
+            for(int stars=1;stars<=3;stars++)
+            {
+                int required=NacarCampaignRewards.SurvivorsForStars(crew,stars);
+                Check(required>0 && NacarCampaignRewards.Stars(required,crew)>=stars &&
+                    (required==1 || NacarCampaignRewards.Stars(required-1,crew)<stars),"Objetivo mínimo de sobreviventes");
+            }
+            Check(NacarCampaignRewards.SurvivorsForStars(0,3)==-1 &&
+                NacarCampaignRewards.NextStarObjective(3,3)=="" &&
+                NacarCampaignRewards.NextStarObjective(2,1).Contains("+6 Pérolas") &&
+                NacarCampaignRewards.NextStarObjective(1,0).Contains("+9 Pérolas") &&
+                NacarCampaignRewards.NextStarObjective(3,1).Contains("2/3"),"Próxima estrela");
             int best=0,pearls=0;
             foreach(int stars in new[]{1,1,2,1,3,3})
             {

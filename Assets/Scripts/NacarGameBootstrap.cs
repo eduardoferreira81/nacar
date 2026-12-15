@@ -3684,6 +3684,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         detail.text="FASE "+previewRoute.ToString("00")+"  ·  "+condition.name+"\n"+condition.description+
             (previewDifficulty>0?"  Dificuldade "+NacarCampaignDifficulty.Names[previewDifficulty]+".":"")+
             (previewRegion!=null && previewRegion.arenaAdvancesBetweenWaves?"  Percurso contínuo.":"  Arena fixa.");
+        int previewBest=Mathf.Clamp(PlayerPrefs.GetInt(NacarCampaignDifficulty.StarsKey(previewRoute,previewDifficulty),0),0,3);
+        string nextStar=NacarCampaignRewards.NextStarObjective(crew.Count,previewBest);
+        if(!string.IsNullOrEmpty(nextStar)) detail.text+="\n"+nextStar;
+        else if(previewBest==3) detail.text+="\nTodas as estrelas conquistadas.";
+        detail.resizeTextForBestFit=true; detail.resizeTextMinSize=9; detail.resizeTextMaxSize=15;
         Position(detail.rectTransform,new Vector2(.32f,.045f),new Vector2(.75f,.13f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var enter=MakeButton(content,"INICIAR  ·  "+ExpeditionEnergyCost+" ⚡",new Color(.66f,.42f,.25f),ink,13,()=>SelectCampaignStage(previewRoute));
         Position(enter.GetComponent<RectTransform>(),new Vector2(.76f,.10f),new Vector2(.95f,.15f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
