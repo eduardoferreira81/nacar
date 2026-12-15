@@ -16,6 +16,13 @@ public static class NacarCombatChecks
     public static void Run()
     {
         checks=0;
+        Equal(true,NacarCombatRules.IsCritical(0f),"Crítico no limite inferior");
+        Equal(true,NacarCombatRules.IsCritical(.0999f),"Crítico abaixo da chance");
+        Equal(false,NacarCombatRules.IsCritical(.10f),"Golpe normal no limite");
+        Equal(false,NacarCombatRules.IsCritical(-1f),"Sorteio inválido");
+        Equal(false,NacarCombatRules.IsCritical(float.NaN),"Sorteio indefinido");
+        Equal(150,NacarCombatRules.CriticalDamage(100),"Multiplicador crítico");
+        Equal(0,NacarCombatRules.CriticalDamage(-10),"Dano crítico mínimo");
         Equal(0,NacarCombatRules.TickCooldown(0),"Recarga pronta");
         Equal(0,NacarCombatRules.TickCooldown(-1),"Recarga inválida");
         Equal(1,NacarCombatRules.TickCooldown(2),"Primeiro turno do dono");

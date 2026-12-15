@@ -4,6 +4,16 @@ using UnityEngine;
 
 public static class NacarCombatRules
 {
+    public const float CriticalChance=.10f;
+    public static bool IsCritical(float roll)
+    {
+        return roll>=0f && roll<CriticalChance;
+    }
+
+    public static int CriticalDamage(int damage)
+    {
+        return Mathf.Max(0,Mathf.RoundToInt(damage*1.5f));
+    }
     // Cooldowns advance on the owner's next turn, including extra turns from initiative.
     public static int TickCooldown(int remaining)
     {

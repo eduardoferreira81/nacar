@@ -5353,7 +5353,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         string basicDamage="";
         bool validTarget=!enemyPhase && !playerResolving && selectedTarget>=0 && selectedTarget<enemyHp.Length && enemyHp[selectedTarget]>0;
         if(validTarget)
-            basicDamage="\n"+PreviewHitDamage(active,selectedTarget,Mathf.Max(8,HeroAttack(active)))+" DE DANO";
+            basicDamage="\n"+PreviewHitRange(active,selectedTarget,Mathf.Max(8,HeroAttack(active)))+" DANO";
         var basic=MakeButton(action.transform,"GOLPE"+basicDamage,new Color(.20f,.36f,.35f),Color.white,12,()=>PlayerAction(false));
         Position(basic.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(.31f,0),new Vector2(0,0),new Vector2(12,15),new Vector2(-3,68));
         string skillDetail=string.Empty;
@@ -6401,7 +6401,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         cameraShakeRoutine=null;
     }
 
-    private void SpawnCombatNumber(Vector3 position,int amount,Color tint,bool healing=false)
+    private void SpawnCombatNumber(Vector3 position,int amount,Color tint,bool healing=false,bool critical=false)
     {
         if(canvas==null || gameCamera==null) return;
         Vector3 screen=gameCamera.WorldToScreenPoint(position+Vector3.up*.32f);
@@ -6409,9 +6409,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Vector2 localPoint;
         RectTransform canvasRect=canvas.transform as RectTransform;
         if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect,new Vector2(screen.x,screen.y),null,out localPoint)) return;
-        var text=MakeText(canvas.transform,healing?"Floating healing number":"Floating damage number",38,tint,TextAnchor.MiddleCenter,FontStyle.Bold);
+        var text=MakeText(canvas.transform,healing?"Floating healing number":"Floating damage number",critical?46:38,tint,TextAnchor.MiddleCenter,FontStyle.Bold);
         if(healing) localPoint.x+=20f;
-        text.text=healing?"+"+amount:"−"+amount;
+        text.text=healing?"+"+amount:critical?"CRÍT. " +amount:"−"+amount;
         text.rectTransform.sizeDelta=new Vector2(180,72);
         text.rectTransform.anchoredPosition=localPoint;
         var outline=text.gameObject.AddComponent<Outline>();
@@ -6443,13 +6443,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(target<0 || target>=enemyHp.Length || enemyHp[target]<=0) return 0;
         int attacker=CurrentHero();
         damage=PreviewHitDamage(attacker,target,damage);
+        bool critical=NacarCombatRules.IsCritical(UnityEngine.Random.value);
+        if(critical) damage=NacarCombatRules.CriticalDamage(damage);
         if(markedEnemy==target) markedEnemy=-1;
         int applied=Mathf.Min(enemyHp[target],damage);
         enemyHp[target]=Mathf.Max(0,enemyHp[target]-damage);
         VisualActor hitActor=actors.FirstOrDefault(x=>x.id==target && x.enemy);
         if(hitActor!=null && hitActor.root!=null)
         {
-            StartCoroutine(ResolveEnemyImpact(hitActor,target,attacker,applied,damage>=35,enemyHp[target]<=0,battleSession));
+            StartCoroutine(ResolveEnemyImpact(hitActor,target,attacker,applied,damage>=35,critical,enemyHp[target]<=0,battleSession));
         }
         if(enemyHp[target]<=0)
         {
@@ -6462,11 +6464,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         return applied;
     }
 
-    private IEnumerator ResolveEnemyImpact(VisualActor actor,int target,int attacker,int damage,bool heavy,bool fatal,int session)
+    private IEnumerator ResolveEnemyImpact(VisualActor actor,int target,int attacker,int damage,bool heavy,bool critical,bool fatal,int session)
     {
         yield return new WaitForSeconds(NacarStrikeMotion.ImpactDelay);
         if(!IsBattleSession(session) || actor==null || actor.root==null || !actors.Contains(actor)) yield break;
-        SpawnCombatNumber(actor.root.position+Vector3.up*(actor.billboard?1.65f:1.9f),damage,new Color(1f,.83f,.48f));
+        SpawnCombatNumber(actor.root.position+Vector3.up*(actor.billboard?1.65f:1.9f),damage,
+            critical?new Color(1f,.43f,.19f):new Color(1f,.83f,.48f),false,critical);
         if(fatal) BeginFall(actor,attacker);
         else if(target>=0 && target<enemyHp.Length && enemyHp[target]>0)
             StartCoroutine(ReactToHit(actor,heavy,attacker));
@@ -6477,6 +6480,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(attacker<0 || attacker>=Roster.Length || target<0 || target>=enemyHp.Length) return 0;
         return NacarCombatRules.HitDamage(damage,Roster[attacker].affinity,EnemyAffinity(target),
             enemyFractureTurns[target]>0,markedEnemy==target);
+    }
+
+    private string PreviewHitRange(int attacker,int target,int damage)
+    {
+        int normal=PreviewHitDamage(attacker,target,damage);
+        return normal+"–"+NacarCombatRules.CriticalDamage(normal);
     }
 
     private string SkillDamageReadout(int heroId,int target)
@@ -6500,10 +6509,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             bool marked=markedEnemy==next && next!=target;
             int second=NacarCombatRules.HitDamage(raw,hero.affinity,EnemyAffinity(next),
                 enemyFractureTurns[next]>0,marked);
-            return "\n"+first+" + "+second+" DANO";
+            return "\n"+first+"–"+NacarCombatRules.CriticalDamage(first)+" + "+second+"–"+NacarCombatRules.CriticalDamage(second);
         }
-        if(hero.skillProfile=="sweep") return "\n"+first+" DANO NO ALVO";
-        return "\n"+first+" DE DANO";
+        if(hero.skillProfile=="sweep") return "\n"+first+"–"+NacarCombatRules.CriticalDamage(first)+" / ALVO";
+        return "\n"+first+"–"+NacarCombatRules.CriticalDamage(first)+" DANO";
     }
 
     private Vector3 ActorStrikeDirection(VisualActor actor,int targetId=-1)
