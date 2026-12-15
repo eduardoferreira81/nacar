@@ -33,6 +33,22 @@ public static class NacarCombatRules
         for(int i=0;i<health.Length;i++) if(i!=first && health[i]>0) return i;
         return health[first]>0?first:-1;
     }
+
+    // Prioritize the most endangered living ally. Stable ties favor more missing health.
+    public static int HealingTarget(IEnumerable<int> allies,Func<int,int> health,Func<int,int> maxHealth)
+    {
+        int best=-1, bestHp=0, bestMax=1;
+        foreach(int id in allies)
+        {
+            int hp=health(id), maximum=Math.Max(1,maxHealth(id));
+            if(hp<=0 || hp>=maximum) continue;
+            long ratio=(long)hp*bestMax-(long)bestHp*maximum;
+            if(best<0 || ratio<0 || (ratio==0 && (maximum-hp>bestMax-bestHp ||
+                (maximum-hp==bestMax-bestHp && id<best))))
+            { best=id; bestHp=hp; bestMax=maximum; }
+        }
+        return best;
+    }
     public static int ScaleHealth(int health,int stage,float routeScale,float waveScale)
     {
         float chapter=1f+Mathf.Max(0,stage-1)*.075f;

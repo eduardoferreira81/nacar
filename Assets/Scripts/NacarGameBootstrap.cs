@@ -5369,10 +5369,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             PlaySfx(SkillAudioKey(hero.skillProfile));
             PlayTeamSupportEffect(heroId,new Color(.45f,.91f,.86f),false);
             PlayNemiChartEffect(heroId);
-            int lowest=crew.Where(id=>heroHp[id]>0).OrderBy(id=>heroHp[id]).FirstOrDefault();
+            int lowest=HealingTarget();
             int healed=38+(skillRanks[heroId]-1)*5;
-            RestoreHeroHealth(lowest,healed);
-            notice=hero.name+" entoa "+hero.skill+" e envia uma corrente de cura pela tripulação.";
+            int recovered=lowest>=0?RestoreHeroHealth(lowest,healed):0;
+            notice=hero.name+" entoa "+hero.skill+(recovered>0?" · "+Roster[lowest].name+" recupera "+recovered+" de vida.":" · nenhum aliado precisa de cura.");
             skillCooldown[heroId]=2;
         }
         else if(special && hero.skillProfile=="heal-team")
@@ -5411,8 +5411,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             PlaySfx(SkillAudioKey(hero.skillProfile));
             PlayTeamSupportEffect(heroId,new Color(.55f,.94f,.78f),false);
-            int lowest=crew.Where(id=>heroHp[id]>0).OrderBy(id=>heroHp[id]).FirstOrDefault();
-            RestoreHeroHealth(lowest,38+(skillRanks[heroId]-1)*5);
+            int lowest=HealingTarget();
+            if(lowest>=0) RestoreHeroHealth(lowest,38+(skillRanks[heroId]-1)*5);
             notice=hero.name+" usa "+hero.skill+" e restaura a tripulação.";
             skillCooldown[heroId]=2;
         }
@@ -5478,7 +5478,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 }
                 else
                 {
-                    int ally=crew.Where(id=>heroHp[id]>0).OrderBy(id=>heroHp[id]/(float)HeroMaxHp(id)).First();
+                    int ally=NacarCombatRules.HealingTarget(crew,id=>heroHp[id],HeroMaxHp);
+                    if(ally<0) ally=crew.Where(id=>heroHp[id]>0).OrderBy(id=>heroHp[id]/(float)HeroMaxHp(id)).ThenBy(id=>id).First();
                     int ward=16+(skillRanks[heroId]-1)*4;
                     wardPoints[ally]+=ward; wardSources[ally]=heroId; SyncWardVisual(ally);
                     notice=hero.name+" usa "+hero.skill+" · "+dealt+" de dano e protege "+Roster[ally].name+" com "+ward+" de barreira.";
@@ -5566,6 +5567,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(animator!=null && animator.runtimeAnimatorController!=null) animator.SetTrigger("Attack");
     }
 
+    private int HealingTarget()
+    {
+        return NacarCombatRules.HealingTarget(crew,id=>heroHp[id],HeroMaxHp);
+    }
+
     private void ToggleAutoBattle()
     {
         autoBattle=!autoBattle;
@@ -5635,12 +5641,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             special=crew.Any(id=>heroHp[id]>0 && (!wardPoints.ContainsKey(id) || wardPoints[id]<8));
         else if(special && hero.role==Role.Tecela)
         {
-            if(hero.id==8)
-                special=crew.Where(id=>heroHp[id]>0).Sum(id=>HeroMaxHp(id)-heroHp[id])>=52;
-            else
-                special=crew.Any(id=>heroHp[id]>0 && heroHp[id]<=HeroMaxHp(id)*.68f);
+            if(hero.skillProfile=="heal-team")
+                special=crew.Where(id=>heroHp[id]>0).Sum(id=>HeroMaxHp(id)-heroHp[id])>=26+(skillRanks[heroId]-1)*5;
+            else if(hero.skillProfile=="relay-heal")
+                special=crew.Any(id=>heroHp[id]>0 && heroHp[id]<=HeroMaxHp(id)*.78f) ||
+                    crew.Any(id=>id!=heroId && heroHp[id]>0 && (!combatTurnMeters.ContainsKey(id) || combatTurnMeters[id]<65f));
+            else special=HealingTarget()>=0 && crew.Any(id=>heroHp[id]>0 && heroHp[id]<=HeroMaxHp(id)*.68f);
         }
-        else if(special && hero.id==3)
+        else if(special && hero.skillProfile=="drag-strike")
             special=enemyDragTurns[selectedTarget]<=0;
         if(!special && tacticalCooldown.ContainsKey(heroId) && tacticalCooldown[heroId]==0)
         {

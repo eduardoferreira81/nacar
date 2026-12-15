@@ -37,6 +37,12 @@ public static class NacarCombatChecks
         Equal(1,NacarCombatRules.SecondStrikeTarget(0,new[]{0,12}),"Primeiro derrotado");
         Equal(-1,NacarCombatRules.SecondStrikeTarget(0,new[]{0,0}),"Linha derrotada");
         Equal(-1,NacarCombatRules.SecondStrikeTarget(-1,new[]{10,20}),"Alvo inválido");
+        int[] hp={40,90,0,100,80}, maximum={50,200,100,100,200};
+        Equal(1,NacarCombatRules.HealingTarget(new[]{0,1,2,3},id=>hp[id],id=>maximum[id]),"Cura por proporção");
+        Equal(4,NacarCombatRules.HealingTarget(new[]{1,4},id=>hp[id],id=>maximum[id]),"Aliado mais ferido");
+        Equal(-1,NacarCombatRules.HealingTarget(new[]{2,3},id=>hp[id],id=>maximum[id]),"Sem alvo de cura");
+        hp[1]=100; hp[4]=100;
+        Equal(1,NacarCombatRules.HealingTarget(new[]{4,1},id=>hp[id],id=>maximum[id]),"Desempate estável");
         Equal(120,NacarCombatRules.ScaleHealth(120,1,1f,1f),"Vida inicial");
         Equal(172,NacarCombatRules.ScaleHealth(120,5,1.15f,.96f),"Vida composta");
         Equal(1,NacarCombatRules.ScaleHealth(0,1,1f,1f),"Vida mínima");
