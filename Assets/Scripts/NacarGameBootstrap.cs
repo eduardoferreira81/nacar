@@ -587,6 +587,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private readonly List<VisualActor> actors = new List<VisualActor>();
     private readonly List<VisualActor> hubActors = new List<VisualActor>();
     private readonly List<int> owned = new List<int>();
+    private readonly List<int>[] formationPresets={new List<int>(),new List<int>(),new List<int>()};
+    private bool formationPresetsOpen;
     private readonly List<int> crew = new List<int>();
     private readonly List<Relic> relics = new List<Relic>();
     private readonly Dictionary<int,int> equipmentResonanceCache=new Dictionary<int,int>();
@@ -1248,6 +1250,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         crew.RemoveAll(id=>!owned.Contains(id));
         if(crew.Count>3) crew.RemoveRange(3,crew.Count-3);
         if (crew.Count == 0) crew.AddRange(owned.Take(3));
+        for(int i=0;i<formationPresets.Length;i++)
+            formationPresets[i]=NacarFormationPresets.Decode(PlayerPrefs.GetString("nacar_formation_"+i,""),owned);
         energy=PlayerPrefs.GetInt("nacar_energy",18);
         journeyContractClaimedDay=PlayerPrefs.GetInt("nacar_journey_contract_day",0);
         dailyTaskDayStamp=PlayerPrefs.GetInt("nacar_daily_task_day",CurrentLocalDayStamp());
@@ -1443,6 +1447,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             foreach(string prefix in new[]{"nacar_level_","nacar_xp_","nacar_rank_","nacar_ascension_","nacar_skill_"}) integerKeys.Add(prefix+h.id);
         for(int i=1;i<=CampaignRegions.Length*StagesPerRegion;i++) integerKeys.Add("nacar_stage_stars_"+i.ToString("D4"));
         stringKeys.AddRange(new[]{"nacar_energy_tick","nacar_owned","nacar_crew","nacar_relic_attack","nacar_relics_v2","nacar_relics_v3","nacar_relics_v4","nacar_relics_v5"});
+        for(int i=0;i<NacarFormationPresets.Count;i++) stringKeys.Add("nacar_formation_"+i);
     }
 
     private void WriteProgressSnapshot()
@@ -1497,6 +1502,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PlayerPrefs.SetInt("nacar_auto_target_policy",(int)automaticTargetPolicy);
         PlayerPrefs.SetString("nacar_owned", string.Join(",", owned.Select(x => x.ToString()).ToArray()));
         PlayerPrefs.SetString("nacar_crew", string.Join(",", crew.Select(x => x.ToString()).ToArray()));
+        for(int i=0;i<formationPresets.Length;i++) PlayerPrefs.SetString("nacar_formation_"+i,NacarFormationPresets.Encode(formationPresets[i]));
         PlayerPrefs.SetString("nacar_relic_attack", string.Join(",", relics.Select(x => x.attack.ToString()).ToArray()));
         PlayerPrefs.SetString("nacar_relics_v2", string.Join("|", relics.Select(x => x.name + ":" + x.rarity + ":" + x.attack + ":" + x.health).ToArray()));
         PlayerPrefs.SetString("nacar_relics_v3", string.Join("|", relics.Select(x => x.id + ":" + x.name + ":" + x.rarity + ":" + x.attack + ":" + x.health + ":" + (x.slot ?? "Legado") + ":" + x.equippedHero).ToArray()));
@@ -2880,6 +2886,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(battleStarted && next!=Page.Expedition && next!=Page.Settings)
             EndBattleSession();
         if(next!=Page.Crew) { pendingSkillUpgrade=-1; pendingPromotion=-1; }
+        if(next!=Page.Crew) formationPresetsOpen=false;
         if(next!=Page.Armory) pendingRelic=-1;
         if(next!=Page.Armory) pendingRelicUpgrade=-1;
         if(next!=Page.Armory) pendingRelicSalvage=-1;
@@ -3458,6 +3465,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var left=MakeFramedPanel(content,"Roster panel");
         Position(left.rectTransform,new Vector2(.035f,.13f),new Vector2(.30f,.88f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var title=MakeText(left.transform,"Roster title",17,gold,TextAnchor.MiddleLeft,FontStyle.Bold); title.text="COLEÇÃO  /  "+owned.Count.ToString("00");
+        var presets=MakeButton(left.transform,"FORMAÇÕES SALVAS",new Color(.13f,.29f,.28f),gold,13,()=>{formationPresetsOpen=true;RenderPage();});
+        Position(presets.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(64,14),new Vector2(-72,54));
         Position(title.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(72,-86),new Vector2(-72,-54));
         var filter=MakeButton(left.transform,crewRoleFilter<0?"FUNÇÃO  ·  TODAS":"FUNÇÃO  ·  "+((Role)crewRoleFilter).ToString().ToUpper(),new Color(.09f,.23f,.24f),gold,12,()=>
         {
@@ -3563,6 +3572,41 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(mlabel.rectTransform,new Vector2(.34f,.13f),new Vector2(.95f,.18f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         if(pendingSkillUpgrade==selected.id) RenderSkillUpgrade(selected.id);
         else if(pendingPromotion==selected.id) RenderPromotion(selected.id);
+        else if(formationPresetsOpen) RenderFormationPresets();
+    }
+
+    private void RenderFormationPresets()
+    {
+        var veil=MakePanel(uiSafeRoot,"Formation presets",new Color(.008f,.025f,.03f,.96f));
+        Stretch(veil.rectTransform,0,0,0,0);
+        var card=MakeFramedPanel(veil.transform,"Saved formations");
+        Position(card.rectTransform,new Vector2(.19f,.14f),new Vector2(.81f,.86f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(card.transform,"Formation title",28,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+        title.text="Formações salvas";
+        Position(title.rectTransform,new Vector2(.06f,.85f),new Vector2(.94f,.97f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        for(int i=0;i<formationPresets.Length;i++)
+        {
+            int slot=i;
+            float top=.82f-i*.22f;
+            var row=MakePanel(card.transform,"Formation slot",new Color(.055f,.16f,.17f,.96f));
+            Position(row.rectTransform,new Vector2(.06f,top-.19f),new Vector2(.94f,top),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            var label=MakeText(row.transform,"Formation members",16,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+            label.text="FORMAÇÃO "+(i+1)+"\n"+(formationPresets[i].Count==0?"Vazia":string.Join(" · ",formationPresets[i].Select(id=>Roster[id].name).ToArray()));
+            Position(label.rectTransform,new Vector2(.03f,.05f),new Vector2(.58f,.95f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            var save=MakeButton(row.transform,"SALVAR",new Color(.17f,.34f,.32f),ink,13,()=>{
+                formationPresets[slot]=NacarFormationPresets.Validate(crew,owned);
+                SaveGame(); notice="Formação "+(slot+1)+" salva."; RenderPage(); });
+            Position(save.GetComponent<RectTransform>(),new Vector2(.59f,.20f),new Vector2(.78f,.80f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            var load=MakeButton(row.transform,"USAR",new Color(.55f,.36f,.22f),ink,13,()=>{
+                var valid=NacarFormationPresets.Validate(formationPresets[slot],owned);
+                if(valid.Count==0) return;
+                crew.Clear(); crew.AddRange(valid); CreateHubCrewDisplay();
+                SaveGame(); notice="Formação "+(slot+1)+" equipada."; formationPresetsOpen=false; RenderPage(); });
+            load.interactable=formationPresets[i].Count>0;
+            Position(load.GetComponent<RectTransform>(),new Vector2(.80f,.20f),new Vector2(.98f,.80f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
+        var close=MakeButton(card.transform,"FECHAR",new Color(.10f,.21f,.23f),ink,15,()=>{formationPresetsOpen=false;RenderPage();});
+        Position(close.GetComponent<RectTransform>(),new Vector2(.34f,.05f),new Vector2(.66f,.15f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
     }
 
     private void RenderPromotion(int id)

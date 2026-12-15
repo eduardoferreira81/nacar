@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -23,6 +24,12 @@ public static class NacarCollectionChecks
                !Sort(1).SequenceEqual(new[]{2,0,1}) ||
                !Sort(2).SequenceEqual(new[]{1,0,2}))
                 throw new Exception("Ordenação de coleção inválida.");
+            var owned=new List<int>{0,2,4,6};
+            var formation=NacarFormationPresets.Decode("2,2,99,0,-1,4,6",owned);
+            if(!formation.SequenceEqual(new[]{2,0,4}) || NacarFormationPresets.Encode(formation)!="2,0,4" ||
+               NacarFormationPresets.Decode("",owned).Count!=0 ||
+               !NacarFormationPresets.Decode("6,4",owned).SequenceEqual(new[]{6,4}))
+                throw new Exception("Formação salva inválida.");
             Debug.Log("NACAR_COLLECTION_CHECKS_PASSED");
             EditorApplication.Exit(0);
         }
