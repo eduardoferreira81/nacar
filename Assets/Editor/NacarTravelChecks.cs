@@ -33,12 +33,28 @@ public static class NacarTravelChecks
                 var lateral=(float[])regionRecordType.GetField("encounterLateralOffsets").GetValue(region);
                 var bends=(float[])regionRecordType.GetField("travelBends").GetValue(region);
                 bool advances=(bool)regionRecordType.GetField("arenaAdvancesBetweenWaves").GetValue(region);
+                var modules=(Array)regionRecordType.GetField("sceneryModules").GetValue(region);
+                if(modules!=null) foreach(object module in modules)
+                {
+                    var mt=module.GetType();
+                    int count=(int)mt.GetField("repeatCount").GetValue(module);
+                    Vector3 step=(Vector3)mt.GetField("repeatOffset").GetValue(module);
+                    Vector3 origin=(Vector3)mt.GetField("position").GetValue(module);
+                    if(!NacarSceneryPlacement.IsValid(count,step) ||
+                       Vector3.Distance(NacarSceneryPlacement.Position(origin,step,count-1),origin+step*(count-1))>.001f)
+                        throw new Exception("Repetição de cenário inválida no catálogo.");
+                }
                 if(lateral==null || lateral.Length!=3 || lateral[0]!=0 || bends==null || bends.Length!=2 ||
                    Array.Exists(lateral,v=>float.IsNaN(v) || float.IsInfinity(v) || Mathf.Abs(v)>2f) ||
                    Array.Exists(bends,v=>float.IsNaN(v) || float.IsInfinity(v) || Mathf.Abs(v)>1f) ||
                    (!advances && (Array.Exists(lateral,v=>v!=0) || Array.Exists(bends,v=>v!=0))))
                     throw new Exception("Percurso lateral inválido no catálogo.");
             }
+            if(NacarSceneryPlacement.IsValid(0,Vector3.forward) ||
+               NacarSceneryPlacement.IsValid(33,Vector3.forward) ||
+               NacarSceneryPlacement.IsValid(2,Vector3.zero) ||
+               NacarSceneryPlacement.IsValid(1,new Vector3(float.NaN,0,0)))
+                throw new Exception("Repetição inválida aceita.");
             foreach(string path in new[]{"Campaign/Scenery/BalizaVigilia","Campaign/Scenery/CondutorTormentas"})
                 if(Resources.Load<GameObject>(path)==null) throw new Exception("Marco de percurso ausente: "+path);
             var flags=BindingFlags.NonPublic|BindingFlags.Static;
