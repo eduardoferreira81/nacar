@@ -696,7 +696,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         GUI.DrawTexture(new Rect(0,Screen.height-height,Screen.width,height),Texture2D.whiteTexture);
         GUI.color=previous;
     }
-    private Vector3 cameraShakeAnchor;
+    private Vector3 cameraImpactOffset;
+    private Vector3 appliedCameraImpact;
+    private bool reducedCameraMotion;
     private AudioSource musicSource;
     private AudioSource fadingMusicSource;
     private AudioSource musicCueSource;
@@ -1107,6 +1109,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void Update()
     {
+        RemoveCameraImpact();
         RefreshSafeArea();
         HandleKeyboardNavigation();
         bool compact=CompactBattleLayout();
@@ -1377,11 +1380,23 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     // Apply after Animator evaluation so the walk blends with the authored idle.
     private void LateUpdate()
     {
+        if(gameCamera!=null && cameraImpactOffset!=Vector3.zero)
+        {
+            appliedCameraImpact=gameCamera.transform.rotation*cameraImpactOffset;
+            gameCamera.transform.position+=appliedCameraImpact;
+        }
         ApplyTravelLegs(actors);
         ApplyTravelLegs(hubActors);
         ApplyAttackPose(actors);
         ApplyImpactPose(actors);
         ApplyImpactPose(hubActors);
+    }
+
+    private void RemoveCameraImpact()
+    {
+        if(gameCamera!=null && appliedCameraImpact!=Vector3.zero)
+            gameCamera.transform.position-=appliedCameraImpact;
+        appliedCameraImpact=Vector3.zero;
     }
 
     private static void ApplyAttackPose(List<VisualActor> collection)
@@ -2924,6 +2939,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void SetWorldMode(bool battle,bool harborVisible=true)
     {
+        RemoveCameraImpact();
         CampaignRegionRecord activeRegion=CurrentBattleRegion();
         NacarRegionalLighting.Apply(sun,battle && page!=Page.Summon,activeRegion==null?null:activeRegion.key);
         NacarRegionalLighting.ApplyActorLight(actorRimLight,battle && page!=Page.Summon,activeRegion==null?null:activeRegion.key);
@@ -3308,7 +3324,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(cameraShakeRoutine!=null)
         {
             StopCoroutine(cameraShakeRoutine); cameraShakeRoutine=null;
-            if(gameCamera!=null) gameCamera.transform.position=cameraShakeAnchor;
+            cameraImpactOffset=Vector3.zero;
         }
         ClearBossChargeVisual();
         bossAttackCharged=false; bossChargeActorsNeeded.Clear();
@@ -3322,7 +3338,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(cameraShakeRoutine!=null)
         {
             StopCoroutine(cameraShakeRoutine); cameraShakeRoutine=null;
-            if(gameCamera!=null) gameCamera.transform.position=cameraShakeAnchor;
+            cameraImpactOffset=Vector3.zero;
         }
         ChangePage(Page.Settings);
     }
@@ -3515,6 +3531,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             new Color(.055f,.17f,.18f,.96f),gold,13,ToggleRenderBudget);
         Position(budget.GetComponent<RectTransform>(),new Vector2(.37f,.15f),new Vector2(.65f,.23f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         budget.gameObject.SetActive(Application.isMobilePlatform);
+        var motion=MakeButton(content,reducedCameraMotion?"MOVIMENTO DE CÂMERA  ·  REDUZIDO":"MOVIMENTO DE CÂMERA  ·  NORMAL",
+            new Color(.055f,.17f,.18f,.96f),gold,13,ToggleCameraMotion);
+        Position(motion.GetComponent<RectTransform>(),new Vector2(.045f,.065f),new Vector2(.34f,.14f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         if(CanChangeDesktopDisplay())
         {
             bool fullscreen=PlayerPrefs.GetInt("nacar_fullscreen",Screen.fullScreen?1:0)!=0;
@@ -3553,6 +3572,20 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PlayerPrefs.SetInt("nacar_battery_rendering",batteryRendering?1:0);
         PlayerPrefs.Save();
         NacarRenderBudget.Apply(Application.isMobilePlatform,batteryRendering);
+        RenderPage();
+    }
+
+    private void ToggleCameraMotion()
+    {
+        reducedCameraMotion=!reducedCameraMotion;
+        if(reducedCameraMotion)
+        {
+            if(cameraShakeRoutine!=null) { StopCoroutine(cameraShakeRoutine); cameraShakeRoutine=null; }
+            cameraImpactOffset=Vector3.zero;
+            RemoveCameraImpact();
+        }
+        PlayerPrefs.SetInt("nacar_reduced_camera_motion",reducedCameraMotion?1:0);
+        PlayerPrefs.Save();
         RenderPage();
     }
 
@@ -7817,28 +7850,25 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void TriggerCameraShake(float strength)
     {
-        if(gameCamera==null || page!=Page.Expedition) return;
+        if(gameCamera==null || page!=Page.Expedition || reducedCameraMotion) return;
         if(cameraShakeRoutine!=null)
         {
             StopCoroutine(cameraShakeRoutine);
-            gameCamera.transform.position=cameraShakeAnchor;
+            cameraImpactOffset=Vector3.zero;
         }
-        cameraShakeAnchor=gameCamera.transform.position;
         cameraShakeRoutine=StartCoroutine(AnimateCameraShake(strength));
     }
 
     private IEnumerator AnimateCameraShake(float strength)
     {
-        const float duration=.22f;
         float elapsed=0f;
-        while(elapsed<duration && gameCamera!=null)
+        while(elapsed<NacarCameraImpact.Duration && gameCamera!=null && !reducedCameraMotion)
         {
             elapsed+=Time.deltaTime;
-            float envelope=1f-Mathf.Clamp01(elapsed/duration);
-            gameCamera.transform.position=cameraShakeAnchor+UnityEngine.Random.insideUnitSphere*(strength*envelope);
+            cameraImpactOffset=NacarCameraImpact.Offset(strength,elapsed);
             yield return null;
         }
-        if(gameCamera!=null) gameCamera.transform.position=cameraShakeAnchor;
+        cameraImpactOffset=Vector3.zero;
         cameraShakeRoutine=null;
     }
 
@@ -8120,7 +8150,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             StopCoroutine(cameraShakeRoutine);
             cameraShakeRoutine=null;
-            if(gameCamera!=null) gameCamera.transform.position=cameraShakeAnchor;
+            cameraImpactOffset=Vector3.zero;
         }
         CampaignRegionRecord region=CurrentBattleRegion();
         float travel=0f;
@@ -8156,8 +8186,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             elapsed+=Time.deltaTime;
             if(gameCamera!=null)
             {
-                gameCamera.transform.position=NacarTravelCamera.Position(cameraStart,cameraRight,displacement,bend,elapsed/travelDuration);
-                gameCamera.transform.rotation=NacarTravelCamera.Rotation(cameraRotation,displacement,bend,elapsed/travelDuration);
+                gameCamera.transform.position=reducedCameraMotion
+                    ?NacarTravelCamera.ReducedPosition(cameraStart,displacement,bend,elapsed/travelDuration)
+                    :NacarTravelCamera.Position(cameraStart,cameraRight,displacement,bend,elapsed/travelDuration);
+                gameCamera.transform.rotation=reducedCameraMotion?cameraRotation:
+                    NacarTravelCamera.Rotation(cameraRotation,displacement,bend,elapsed/travelDuration);
             }
             for(int i=0;i<actorStarts.Count;i++)
             {
@@ -8233,7 +8266,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private IEnumerator PresentBoss(int session)
     {
-        if(gameCamera==null) yield break;
+        if(gameCamera==null || reducedCameraMotion) yield break;
         var boss=actors.FirstOrDefault(a=>a.enemy && a.id>=0 && a.id<enemyHp.Length &&
             enemyHp[a.id]>0 && EnemyArchetype(a.id,campaignWave)==2 && a.root!=null);
         if(boss==null) yield break;
@@ -8252,6 +8285,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         while(elapsed<NacarBossPresentation.Duration && IsBattleSession(session))
         {
             if(page==Page.Settings) { yield return null; continue; }
+            if(reducedCameraMotion) break;
             elapsed+=Time.deltaTime;
             float t=Mathf.Clamp01(elapsed/NacarBossPresentation.Duration);
             float blend=t<.38f?NacarBossPresentation.Smooth(t/.38f):
@@ -8833,6 +8867,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(gameCamera==null) return;
         musicMix=Mathf.Clamp01(PlayerPrefs.GetFloat("nacar_music_mix",1f));
         battleColorEnabled=PlayerPrefs.GetInt("nacar_battle_color",1)!=0;
+        reducedCameraMotion=PlayerPrefs.GetInt("nacar_reduced_camera_motion",0)!=0;
         sfxMix=Mathf.Clamp01(PlayerPrefs.GetFloat("nacar_sfx_mix",1f));
         if(gameCamera.GetComponent<AudioListener>()==null && FindObjectOfType<AudioListener>()==null)
             gameCamera.gameObject.AddComponent<AudioListener>();

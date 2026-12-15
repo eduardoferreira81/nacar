@@ -1,5 +1,9 @@
 # Nácar: Ecos da Corrente
 
+## Movimento da câmera
+
+Em Preferências, Movimento de câmera reduzido desativa tremores de impacto e closes de chefes. A câmera ainda acompanha o percurso, com orientação fixa e sem a elevação adicional. A preferência é local. O impacto normal usa um deslocamento temporário sobre a câmera de combate. `NacarCameraImpactChecks.RunFromCommandLine` verifica os limites do efeito e os extremos do percurso.
+
 ## Fragmentos de rota
 
 No Códice, selecione um navegante ainda não recrutado e escolha Rastrear fragmentos. Vitórias de campanha concedem um fragmento por conclusão e Caçadas concedem dois. Conclusões instantâneas contam individualmente. A troca de alvo preserva os fragmentos anteriores. São necessários 10, 15, 20 ou 30 fragmentos conforme a raridade. O recrutamento por fragmentos preserva o contador de convocação. Ao obter o navegante por outro caminho, seus fragmentos são encerrados. As quantidades são valores iniciais de balanceamento. `NacarFragmentHuntChecks.RunFromCommandLine` verifica as regras.

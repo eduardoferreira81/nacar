@@ -55,6 +55,11 @@ public static class NacarTravelCamera
                (Vector3.up * .45f - right * .20f - Vector3.forward * .35f) * (arc * strength);
     }
 
+    public static Vector3 ReducedPosition(Vector3 start,Vector3 displacement,float bend,float progress)
+    {
+        return start+RouteOffset(displacement,bend,progress);
+    }
+
     // A small look-ahead reveals the route while preserving the encounter framing.
     public static Quaternion Rotation(Quaternion encounterRotation, Vector3 displacement, float bend, float progress)
     {
