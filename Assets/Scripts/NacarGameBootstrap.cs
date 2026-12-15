@@ -590,6 +590,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private readonly Dictionary<int,int> ascensions = new Dictionary<int,int>();
     private readonly Dictionary<int,int> skillRanks = new Dictionary<int,int>();
     private int pendingSkillUpgrade=-1;
+    private int pendingPromotion=-1;
     private readonly Dictionary<int,int> heroHp = new Dictionary<int,int>();
     private readonly Dictionary<int,int> skillCooldown = new Dictionary<int,int>();
     private readonly Dictionary<int,int> tacticalCooldown = new Dictionary<int,int>();
@@ -1480,7 +1481,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PlayerPrefs.Save();
     }
 
-    private int LevelCap(int id) { return ranks[id] * 10; }
+    private int LevelCap(int id) { return NacarHeroProgression.LevelCap(ranks[id]); }
     private int CurrentLocalDayStamp()
     {
         DateTime today=DateTime.Now;
@@ -1577,8 +1578,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         return new NacarEquipmentRules.Piece{slot=relic.slot,rarity=relic.rarity,attack=relic.attack,health=relic.health,speed=relic.speed};
     }
-    private int HeroMaxHp(int id) { Hero h=Roster[id]; int baseValue=h.hp+(levels[id]-1)*8+(ranks[id]-1)*14+ascensions[id]*4+RelicHealthBonus()+HeroRelicHealthBonus(id); return NacarEquipmentRules.WithBonus(baseValue,FactionResonancePercent(id),NacarEquipmentRules.VitalityResonance(EquipmentResonanceCount(id))); }
-    private int HeroAttack(int id) { Hero h=Roster[id]; int baseValue=h.attack+(levels[id]-1)*2+(ranks[id]-1)*3+ascensions[id]+RelicAttackBonus()+HeroRelicAttackBonus(id); return NacarEquipmentRules.WithBonus(baseValue,FactionResonancePercent(id),NacarEquipmentRules.AttackResonance(EquipmentResonanceCount(id))); }
+    private int HeroMaxHp(int id) { Hero h=Roster[id]; int baseValue=h.hp+NacarHeroProgression.HealthGrowth(levels[id],ranks[id],ascensions[id])+RelicHealthBonus()+HeroRelicHealthBonus(id); return NacarEquipmentRules.WithBonus(baseValue,FactionResonancePercent(id),NacarEquipmentRules.VitalityResonance(EquipmentResonanceCount(id))); }
+    private int HeroAttack(int id) { Hero h=Roster[id]; int baseValue=h.attack+NacarHeroProgression.AttackGrowth(levels[id],ranks[id],ascensions[id])+RelicAttackBonus()+HeroRelicAttackBonus(id); return NacarEquipmentRules.WithBonus(baseValue,FactionResonancePercent(id),NacarEquipmentRules.AttackResonance(EquipmentResonanceCount(id))); }
     private int BattleRegionIndex() { return CampaignRegions.Length==0?0:Mathf.Clamp((CombatStage-1)/StagesPerRegion,0,CampaignRegions.Length-1); }
     private string BattleRegionName() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null?"Corrente desconhecida":region.name; }
     private string BattleRegionShortName() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null?BattleRegionName():region.shortName; }
@@ -2841,7 +2842,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(next!=Page.Summon){pendingSummonAction=-1;summonOddsOpen=false;}
         if(battleStarted && next!=Page.Expedition && next!=Page.Settings)
             EndBattleSession();
-        if(next!=Page.Crew) pendingSkillUpgrade=-1;
+        if(next!=Page.Crew) { pendingSkillUpgrade=-1; pendingPromotion=-1; }
         if(next!=Page.Armory) pendingRelic=-1;
         if(next!=Page.Armory) pendingRelicUpgrade=-1;
         if(next!=Page.Codex) codexSelected=-1;
@@ -3421,7 +3422,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             crewSearch=value;crewScrollPosition=1;
             var matches=SortCollection(owned.Where(id=>(crewRoleFilter<0 || (int)Roster[id].role==crewRoleFilter) &&
                 HeroMatches(Roster[id],value)),crewSort).ToList();
-            if(matches.Count>0 && !matches.Contains(selectedHero)) { selectedHero=matches[0];pendingSkillUpgrade=-1; }
+            if(matches.Count>0 && !matches.Contains(selectedHero)) { selectedHero=matches[0];pendingSkillUpgrade=-1;pendingPromotion=-1; }
             RenderPage();
         });
         Position(search.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(64,-177),new Vector2(-72,-137));
@@ -3446,7 +3447,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         for(int i=0;i<visibleOwned.Count;i++)
         {
             int id=visibleOwned[i]; Hero h=Roster[id];
-            var card=MakeButton(listRect,"",selectedHero==id?new Color(.16f,.30f,.29f,.98f):new Color(.06f,.16f,.17f,.95f),ink,13,()=>{pendingSkillUpgrade=-1; selectedHero=id;RenderPage();});
+            var card=MakeButton(listRect,"",selectedHero==id?new Color(.16f,.30f,.29f,.98f):new Color(.06f,.16f,.17f,.95f),ink,13,()=>{pendingSkillUpgrade=-1;pendingPromotion=-1; selectedHero=id;RenderPage();});
             float rowTop=-i*rowHeight;
             Position(card.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,rowTop-rowHeight+3),new Vector2(0,rowTop));
             var portrait=card.GetComponentInChildren<Text>();
@@ -3493,7 +3494,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(stats.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-840),new Vector2(-10,-700));
         var train=MakeButton(info.transform,"TREINAR\n80 CONCHAS",new Color(.13f,.38f,.36f),Color.white,13,()=>TrainHero(selected.id));
         Position(train.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(.5f,0),new Vector2(0,0),new Vector2(20,117),new Vector2(-4,165));
-        var promote=MakeButton(info.transform,"PROMOVER\n"+(ranks[selected.id]<6? (ranks[selected.id]*2)+" NÚCLEOS · "+(ranks[selected.id]*60)+" C":"MÁXIMO"),new Color(.36f,.29f,.18f),Color.white,12,()=>PromoteHero(selected.id));
+        var promote=MakeButton(info.transform,"PROMOVER\n"+(ranks[selected.id]<6? (ranks[selected.id]*2)+" NÚCLEOS · "+(ranks[selected.id]*60)+" C":"MÁXIMO"),new Color(.36f,.29f,.18f),Color.white,12,()=>{pendingPromotion=selected.id; RenderPage();});
+        promote.interactable=ranks[selected.id]<NacarHeroProgression.MaxRank;
         Position(promote.GetComponent<RectTransform>(),new Vector2(.5f,0),new Vector2(1,0),new Vector2(0,0),new Vector2(4,117),new Vector2(-20,165));
         int nextAscension=ascensions[selected.id]+1;
         var ascend=MakeButton(info.transform,"ASCENDER\n"+nextAscension+" BRUMA · "+(nextAscension*70)+" C",new Color(.20f,.31f,.42f),Color.white,12,()=>AscendHero(selected.id));
@@ -3507,6 +3509,31 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var mlabel=MakeText(content,"Collection note",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal); mlabel.text="RESSONÂNCIA  /  "+selected.faction.ToUpper()+"   ·   "+factionCount+" NA TRIPULAÇÃO   ·   "+(resonance>0?"+"+resonance+"% VIDA E ATAQUE":"ADICIONE 2 PARA +4%, 3 PARA +8%");
         Position(mlabel.rectTransform,new Vector2(.34f,.13f),new Vector2(.95f,.18f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         if(pendingSkillUpgrade==selected.id) RenderSkillUpgrade(selected.id);
+        else if(pendingPromotion==selected.id) RenderPromotion(selected.id);
+    }
+
+    private void RenderPromotion(int id)
+    {
+        int rank=ranks[id], cap=LevelCap(id);
+        var veil=MakePanel(content,"Promotion confirmation",new Color(.01f,.025f,.03f,.98f));
+        Stretch(veil.rectTransform,0,0,0,0);
+        var title=MakeText(veil.transform,"Promotion title",30,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+        title.text=Roster[id].name+"  ·  Rumo "+rank+" → "+(rank+1);
+        Position(title.rectTransform,new Vector2(.1f,.76f),new Vector2(.9f,.88f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var detail=MakeText(veil.transform,"Promotion details",20,gold,TextAnchor.MiddleCenter,FontStyle.Normal);
+        int hpGain=NacarHeroProgression.HealthGrowth(1,rank+1,ascensions[id])-NacarHeroProgression.HealthGrowth(cap,rank,ascensions[id]);
+        int attackGain=NacarHeroProgression.AttackGrowth(1,rank+1,ascensions[id])-NacarHeroProgression.AttackGrowth(cap,rank,ascensions[id]);
+        detail.text="NÍVEL  "+levels[id]+" / "+cap+" → 1 / "+NacarHeroProgression.LevelCap(rank+1)+
+            "\n\nATRIBUTOS-BASE  ·  VIDA +"+hpGain+"  ·  ATAQUE +"+attackGain+
+            "\n\nCUSTO  ·  "+(rank*2)+" Núcleos e "+(rank*60)+" Conchas"+
+            "\nSALDO  ·  "+echoCores+" Núcleos e "+shells+" Conchas"+
+            (levels[id]<cap?"\n\nAlcance o nível máximo do Rumo para promover.":"");
+        Position(detail.rectTransform,new Vector2(.12f,.29f),new Vector2(.88f,.75f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var confirm=MakeButton(veil.transform,"PROMOVER",new Color(.36f,.29f,.18f),ink,16,()=>{pendingPromotion=-1; PromoteHero(id);});
+        Position(confirm.GetComponent<RectTransform>(),new Vector2(.2f,.10f),new Vector2(.48f,.21f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        confirm.interactable=rank<NacarHeroProgression.MaxRank && levels[id]>=cap && echoCores>=rank*2 && shells>=rank*60;
+        var cancel=MakeButton(veil.transform,"CANCELAR",new Color(.10f,.18f,.20f),ink,16,()=>{pendingPromotion=-1; RenderPage();});
+        Position(cancel.GetComponent<RectTransform>(),new Vector2(.52f,.10f),new Vector2(.8f,.21f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
     }
 
     private void RenderSkillUpgrade(int id)
@@ -4442,8 +4469,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int oldCount=NacarEquipmentRules.MatchingPieces(current.Select(EquipmentPiece));
         int newCount=NacarEquipmentRules.MatchingPieces(after);
         int faction=FactionResonancePercent(heroId);
-        int baseAttack=Roster[heroId].attack+(levels[heroId]-1)*2+(ranks[heroId]-1)*3+ascensions[heroId]+RelicAttackBonus();
-        int baseHealth=Roster[heroId].hp+(levels[heroId]-1)*8+(ranks[heroId]-1)*14+ascensions[heroId]*4+RelicHealthBonus();
+        int baseAttack=Roster[heroId].attack+NacarHeroProgression.AttackGrowth(levels[heroId],ranks[heroId],ascensions[heroId])+RelicAttackBonus();
+        int baseHealth=Roster[heroId].hp+NacarHeroProgression.HealthGrowth(levels[heroId],ranks[heroId],ascensions[heroId])+RelicHealthBonus();
         int attack=NacarEquipmentRules.WithBonus(baseAttack+after.Sum(x=>x.attack),faction,NacarEquipmentRules.AttackResonance(newCount))-
             NacarEquipmentRules.WithBonus(baseAttack+current.Sum(x=>x.attack),faction,NacarEquipmentRules.AttackResonance(oldCount));
         int health=NacarEquipmentRules.WithBonus(baseHealth+after.Sum(x=>x.health),faction,NacarEquipmentRules.VitalityResonance(newCount))-
@@ -6813,9 +6840,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         if(shells<80){notice="Faltam Conchas para treinar.";RenderPage();return;}
         if(levels[id]>=LevelCap(id)){notice="Nível máximo do Rumo atual. Promova o navegante para avançar.";RenderPage();return;}
-        shells-=80; xp[id]+=45;
-        if(xp[id]>=100){xp[id]-=100;levels[id]=Math.Min(LevelCap(id),levels[id]+1);}
-        if(levels[id]>=LevelCap(id)) xp[id]=0;
+        shells-=80;
+        int level=levels[id], experience=xp[id];
+        NacarCampaignRewards.AddExperience(ref level,ref experience,LevelCap(id),45);
+        levels[id]=level; xp[id]=experience;
         RecordDailyImprovement();
         SaveGame(); notice=Roster[id].name+" recebeu treino de rota."; RenderPage();
     }
