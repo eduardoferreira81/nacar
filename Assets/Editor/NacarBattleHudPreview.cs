@@ -21,8 +21,14 @@ public static class NacarBattleHudPreview
         statusPreview=true;
         EditorApplication.delayCall+=Render;
     }
+    public static void RenderTargetPickerFromCommandLine()
+    {
+        compactPreview=true; pickerPreview=true;
+        EditorApplication.delayCall+=Render;
+    }
     static bool statusPreview;
     static bool compactPreview;
+    static bool pickerPreview;
     static void Render()
     {
         GameObject host=null,camObject=null,canvasObject=null;
@@ -51,7 +57,9 @@ public static class NacarBattleHudPreview
             canvas.renderMode=RenderMode.ScreenSpaceCamera; canvas.worldCamera=camera; canvas.planeDistance=1f;
             var page=typeof(NacarGameBootstrap).GetField("page",Flags);
             page.SetValue(bootstrap,Enum.Parse(page.FieldType,"Expedition"));
-            Invoke("StartBattle"); Invoke("SetWorldMode",true,true); Invoke("RenderPage");
+            Invoke("StartBattle"); Invoke("SetWorldMode",true,true);
+            if(pickerPreview) { Set("enemyPhase",false); Set("targetPickerOpen",true); }
+            Invoke("RenderPage");
             if(statusPreview)
             {
                 Set("markedEnemy",0); Set("enemyFractureTurns",new[]{2,0}); Set("enemyDragTurns",new[]{1,2});
@@ -65,7 +73,7 @@ public static class NacarBattleHudPreview
             string root=Directory.GetParent(Application.dataPath).FullName;
             string output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","UI"));
             Directory.CreateDirectory(output);
-            File.WriteAllBytes(Path.Combine(output,statusPreview?"nacar-battle-statuses.png":compactPreview?"nacar-battle-hud-compact.png":"nacar-battle-hud.png"),pixels.EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(output,pickerPreview?"nacar-target-picker.png":statusPreview?"nacar-battle-statuses.png":compactPreview?"nacar-battle-hud-compact.png":"nacar-battle-hud.png"),pixels.EncodeToPNG());
             Debug.Log("NACAR_BATTLE_HUD_PREVIEW_READY");
         }
         catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }

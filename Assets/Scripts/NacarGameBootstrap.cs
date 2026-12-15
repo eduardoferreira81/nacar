@@ -125,6 +125,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public Vector3 position;
         public Vector3 rotation;
         public float scale = 1f;
+        // Zero uses arena coordinates. Values 1–3 use the encounter's local origin.
+        public int encounter;
         public int repeatCount = 1;
         public Vector3 repeatOffset;
         public int variationSeed;
@@ -498,7 +500,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(!string.IsNullOrWhiteSpace(region.arenaPrefabResource) && Resources.Load<GameObject>(region.arenaPrefabResource)==null) errors.Add(region.name + ": prefab 3D de arena não encontrado em Resources/"+region.arenaPrefabResource+".");
             if(region.sceneryModules!=null)
                 foreach(var module in region.sceneryModules)
-                    if(module==null || string.IsNullOrWhiteSpace(module.resource) || Resources.Load<GameObject>(module.resource)==null || module.scale<=0f ||
+                    if(module==null || string.IsNullOrWhiteSpace(module.resource) || Resources.Load<GameObject>(module.resource)==null || module.scale<=0f || module.encounter<0 || module.encounter>3 ||
                        !NacarSceneryPlacement.IsValid(module.repeatCount,module.repeatOffset) ||
                        !NacarSceneryPlacement.ValidVariation(module.yawVariation,module.scaleVariation))
                         errors.Add(region.name+": módulo de cenário inválido.");
@@ -705,6 +707,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private float codexScrollPosition=1f;
     private int selectedTarget;
     private GameObject targetMarker;
+    private bool targetPickerOpen;
     private AutomaticTargetPolicy automaticTargetPolicy;
     private readonly List<int> roundTurnOrder = new List<int>();
     private readonly Dictionary<int,BattleNameplate> battleNameplates=new Dictionary<int,BattleNameplate>();
@@ -1065,7 +1068,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void HandleBattleTargetInput()
     {
-        if(page!=Page.Expedition || !battleStarted || victoryPending || enemyPhase || playerResolving || gameCamera==null) return;
+        if(page!=Page.Expedition || !battleStarted || victoryPending || enemyPhase || playerResolving || targetPickerOpen || gameCamera==null) return;
         Vector2 point;
         if(Input.touchCount>0)
         {
@@ -1081,15 +1084,17 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             point=Input.mousePosition;
         }
         int target=-1;
-        float nearest=Mathf.Max(32f,Screen.height*.065f);
+        float nearest=float.PositiveInfinity;
+        float minimum=NacarTargetPicking.MinimumSize(Screen.height,Application.isMobilePlatform?Screen.dpi:0f);
         foreach(var actor in actors)
         {
             if(!actor.enemy || actor.root==null || !actor.root.gameObject.activeInHierarchy ||
                 actor.id<0 || actor.id>=enemyHp.Length || enemyHp[actor.id]<=0) continue;
-            Vector3 screen=gameCamera.WorldToScreenPoint(actor.root.position+Vector3.up*1.05f);
-            if(screen.z<=0f) continue;
-            float distance=Vector2.Distance(point,new Vector2(screen.x,screen.y));
-            if(distance<nearest) { nearest=distance; target=actor.id; }
+            var skin=actor.root.GetComponentInChildren<SkinnedMeshRenderer>();
+            Bounds bounds=skin!=null?skin.bounds:new Bounds(actor.root.position+Vector3.up*1.05f,new Vector3(1.1f,2.1f,1.1f));
+            if(!NacarTargetPicking.Project(gameCamera,bounds,out Rect body)) continue;
+            float score=NacarTargetPicking.Score(point,body,minimum);
+            if(score<nearest) { nearest=score; target=actor.id; }
         }
         if(target>=0 && target!=selectedTarget)
         {
@@ -1124,7 +1129,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void UpdateBattleNameplates()
     {
         if(canvas==null || gameCamera==null) return;
-        bool visible=page==Page.Expedition && battleStarted && !victoryPending;
+        bool visible=page==Page.Expedition && battleStarted && !victoryPending && !targetPickerOpen;
         if(!visible)
         {
             foreach(var plate in battleNameplates.Values)
@@ -2504,7 +2509,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 for(int i=0;i<module.repeatCount;i++)
                 {
                     var piece=Instantiate(source,instance.transform,false);
-                    piece.transform.localPosition=NacarSceneryPlacement.Position(module.position,module.repeatOffset,i);
+                    Vector3 origin=NacarSceneryPlacement.EncounterOrigin(module.position,module.encounter,region.encounterOffsets,region.encounterLateralOffsets);
+                    piece.transform.localPosition=NacarSceneryPlacement.Position(origin,module.repeatOffset,i);
                     piece.transform.localRotation=NacarSceneryPlacement.Rotation(module.rotation,module.variationSeed,i,module.yawVariation);
                     piece.transform.localScale=Vector3.one*NacarSceneryPlacement.Scale(module.scale>0f?module.scale:1f,module.variationSeed,i,module.scaleVariation);
                 }
@@ -3049,6 +3055,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void ChangePage(Page next)
     {
+        targetPickerOpen=false;
         if(next!=Page.Expedition && next!=Page.Settings) huntActive=false;
         if(next!=Page.Summon){pendingSummonAction=-1;summonOddsOpen=false;}
         if(battleStarted && next!=Page.Expedition && next!=Page.Settings)
@@ -5735,13 +5742,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var defend=MakeButton(action.transform,guarding.Contains(active)?"EM GUARDA":"DEFENDER",new Color(.16f,.30f,.36f),ink,11,UseGuard);
         Position(defend.GetComponent<RectTransform>(),new Vector2(.79f,0),new Vector2(1,0),new Vector2(1,0),new Vector2(3,15),new Vector2(-12,68));
         defend.interactable=!enemyPhase && !playerResolving && NacarGuardRules.CanGuard(heroHp[active]>0,guarding.Contains(active));
-        var targetButtons=MakeButton(content,"TROCAR ALVO   ↻",new Color(.035f,.10f,.12f,.9f),gold,13,()=>
-        {
-            int other=1-selectedTarget;
-            if(other>=0 && other<enemyHp.Length && enemyHp[other]>0) selectedTarget=other;
-            RenderPage();
-        });
-        targetButtons.interactable=!enemyPhase && !playerResolving && enemyHp.Count(hp=>hp>0)>1;
+        var targetButtons=MakeButton(content,"ESCOLHER ALVO",new Color(.035f,.10f,.12f,.9f),gold,13,()=>
+        { targetPickerOpen=true; RenderPage(); });
+        targetButtons.interactable=!enemyPhase && !playerResolving && !autoBattle && enemyHp.Count(hp=>hp>0)>1;
         Position(targetButtons.GetComponent<RectTransform>(),compact?new Vector2(.73f,.50f):new Vector2(.76f,.48f),new Vector2(.96f,compact?.50f:.48f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,compact?40:42));
         var auto=MakeButton(content,autoBattle?"AUTO   /   LIGADO":"AUTO   /   DESLIGADO",autoBattle?new Color(.20f,.36f,.30f,.96f):new Color(.035f,.10f,.12f,.9f),autoBattle?new Color(.72f,.92f,.68f):gold,12,ToggleAutoBattle);
         Position(auto.GetComponent<RectTransform>(),compact?new Vector2(.25f,.50f):new Vector2(.55f,.48f),compact?new Vector2(.48f,.50f):new Vector2(.74f,.48f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,compact?40:42));
@@ -5755,6 +5758,36 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         var guard=MakeButton(content,"RECUAR AO BASTIÃO",new Color(.035f,.10f,.12f,.82f),muted,12,()=>ChangePage(Page.Bastion));
         Position(guard.GetComponent<RectTransform>(),compact?new Vector2(.04f,.50f):new Vector2(.04f,.14f),compact?new Vector2(.24f,.50f):new Vector2(.24f,.14f),new Vector2(0,0),new Vector2(0,compact?0:12),new Vector2(0,compact?40:50));
+        if(targetPickerOpen)
+        {
+            if(enemyPhase || playerResolving || autoBattle || enemyHp.Count(hp=>hp>0)<2) targetPickerOpen=false;
+            else RenderTargetPicker();
+        }
+    }
+
+    private void RenderTargetPicker()
+    {
+        var veil=MakePanel(content,"Seleção de alvo",new Color(.008f,.025f,.03f,.94f));
+        Stretch(veil.rectTransform,0,0,0,0);
+        var card=MakeFramedPanel(veil.transform,"Alvos disponíveis");
+        Position(card.rectTransform,new Vector2(.20f,.22f),new Vector2(.80f,.76f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(card.transform,"Target picker title",24,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+        title.text="ESCOLHER ALVO";
+        Position(title.rectTransform,new Vector2(.05f,.77f),new Vector2(.95f,.96f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        for(int i=0;i<enemyHp.Length;i++)
+        {
+            int slot=i;
+            if(enemyHp[slot]<=0) continue;
+            string label=(slot==selectedTarget?"●  ":"")+EnemyName(slot)+"\n"+EnemyAffinity(slot)+"  ·  "+enemyHp[slot]+" / "+GetWaveEnemyHealth(campaignWave)[slot]+" PV";
+            var button=MakeButton(card.transform,label,slot==selectedTarget?new Color(.20f,.35f,.30f):new Color(.09f,.22f,.24f),ink,16,()=>
+            {
+                if(!enemyPhase && !playerResolving && slot<enemyHp.Length && enemyHp[slot]>0) selectedTarget=slot;
+                targetPickerOpen=false; PlaySfx("ui-shell-click-v01"); RenderPage();
+            });
+            Position(button.GetComponent<RectTransform>(),new Vector2(.07f+i*.47f,.30f),new Vector2(.48f+i*.47f,.72f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
+        var cancel=MakeButton(card.transform,"CANCELAR",new Color(.10f,.21f,.23f),ink,14,()=>{targetPickerOpen=false;RenderPage();});
+        Position(cancel.GetComponent<RectTransform>(),new Vector2(.30f,.06f),new Vector2(.70f,.24f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
     }
 
     private bool CompactBattleLayout()

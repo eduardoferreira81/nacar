@@ -16,6 +16,15 @@ public static class NacarSceneryPlacement
         return origin+step*index;
     }
 
+    public static Vector3 EncounterOrigin(Vector3 origin,int encounter,float[] longitudinal,float[] lateral)
+    {
+        if(encounter<1 || encounter>3) return origin;
+        int index=encounter-1;
+        if(longitudinal!=null && longitudinal.Length==3) origin.z+=longitudinal[index];
+        if(lateral!=null && lateral.Length==3) origin.x+=lateral[index];
+        return origin;
+    }
+
     public static bool ValidVariation(float yaw,float scale)
     {
         return Finite(yaw) && Finite(scale) && yaw>=0f && yaw<=180f && scale>=0f && scale<=.5f;
