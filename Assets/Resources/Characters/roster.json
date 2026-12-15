@@ -54,6 +54,9 @@
       "speed": 19,
       "portraitResource": "Portraits/orun-shell-guardian-v01",
       "battleArtResource": "Characters/Battle/orun-fullbody-v01",
+      "riggedModelResource": "Characters/Models/OrunRigged",
+      "skillAnimationTrigger": "Guard",
+      "riggedModelScale": 1.5,
       "skillProfile": "barrier",
       "barrierBonus": 0
     },
@@ -78,6 +81,9 @@
       "speed": 31,
       "portraitResource": "Portraits/tavi-windspear-v01",
       "battleArtResource": "Characters/Battle/tavi-fullbody-v01",
+      "riggedModelResource": "Characters/Models/TaviRigged",
+      "skillAnimationTrigger": "Attack",
+      "riggedModelScale": 1.5,
       "skillProfile": "strike",
       "barrierBonus": 0
     },
@@ -386,6 +392,9 @@
       "hp": 116, "attack": 25, "speed": 35,
       "portraitResource": "Portraits/liora-stormglass-v01",
       "battleArtResource": "Characters/Battle/liora-fullbody-v01",
+      "riggedModelResource": "Characters/Models/LioraRigged",
+      "skillAnimationTrigger": "Cast",
+      "riggedModelScale": 1.5,
       "skillProfile": "tempo-strike", "barrierBonus": 0
     },
     {

@@ -12,6 +12,52 @@ public static class NacarRegionalArenaPreview
         Render(true);
     }
 
+    public static void RenderOrunAndLioraFromCommandLine()
+    {
+        RenderTexture target=null;
+        Texture2D pixels=null;
+        try
+        {
+            var root=Directory.GetParent(Application.dataPath).FullName;
+            var output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","RegionalArenas"));
+            Directory.CreateDirectory(output);
+            target=new RenderTexture(1440,810,24,RenderTextureFormat.ARGB32);
+            pixels=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
+            RenderRegion(1,"orun-and-liora-rigged",new[]{1,15,0},target,pixels,output);
+            Debug.Log("NACAR_ORUN_LIORA_PREVIEW_READY");
+        }
+        catch(Exception exception){Debug.LogException(exception);EditorApplication.Exit(1);return;}
+        finally
+        {
+            if(pixels!=null) UnityEngine.Object.DestroyImmediate(pixels);
+            if(target!=null) target.Release();
+        }
+        EditorApplication.Exit(0);
+    }
+
+    public static void RenderStarterCrewFromCommandLine()
+    {
+        RenderTexture target=null;
+        Texture2D pixels=null;
+        try
+        {
+            var root=Directory.GetParent(Application.dataPath).FullName;
+            var output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","RegionalArenas"));
+            Directory.CreateDirectory(output);
+            target=new RenderTexture(1440,810,24,RenderTextureFormat.ARGB32);
+            pixels=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
+            RenderRegion(1,"starter-crew-3d",new[]{0,1,2},target,pixels,output,0,1);
+            Debug.Log("NACAR_STARTER_CREW_PREVIEW_READY");
+        }
+        catch(Exception exception){Debug.LogException(exception);EditorApplication.Exit(1);return;}
+        finally
+        {
+            if(pixels!=null) UnityEngine.Object.DestroyImmediate(pixels);
+            if(target!=null) target.Release();
+        }
+        EditorApplication.Exit(0);
+    }
+
     public static void RenderForPipeline()
     {
         Render(false);

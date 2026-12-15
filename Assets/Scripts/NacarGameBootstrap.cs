@@ -292,6 +292,18 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                         var controller=animator.runtimeAnimatorController as UnityEditor.Animations.AnimatorController;
                         if(controller==null || string.IsNullOrWhiteSpace(hero.skillAnimationTrigger) || !controller.parameters.Any(p=>p.name==hero.skillAnimationTrigger && p.type==AnimatorControllerParameterType.Trigger))
                             errors.Add(hero.name+": gatilho de animação não encontrado no modelo 3D.");
+                        else
+                        {
+                            var states=controller.layers.SelectMany(layer=>layer.stateMachine.states).Select(state=>state.state).ToArray();
+                            var idle=states.FirstOrDefault(state=>state.name=="Idle");
+                            var action=states.FirstOrDefault(state=>state.name==hero.skillAnimationTrigger);
+                            if(idle==null || !(idle.motion is AnimationClip) || idle.motion.averageDuration<=0f ||
+                               action==null || !(action.motion is AnimationClip) || action.motion.averageDuration<=0f)
+                                errors.Add(hero.name+": clips Idle e de ação precisam conter animação.");
+                        }
+                        var skin=model.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                        if(skin!=null && (skin.sharedMesh==null || skin.bones.Length==0 || skin.sharedMesh.boneWeights.Length==0))
+                            errors.Add(hero.name+": malha sem pesos ou ossos de deformação.");
                     }
                 }
             }

@@ -182,3 +182,9 @@ Cada região em `Assets/Resources/Campaign/regions.json` referencia um prefab 3D
 Terraços da Vigília, Agulhas e Tormentas avançam entre as três ondas. O Observatório Espiral mantém a posição. A distância entre encontros e o avanço são configurados por região. Para incluir outra região, crie o prefab e o céu em Resources, adicione o registro com uma chave única e escolha um estilo de horizonte existente. Um estilo inédito pode ser acrescentado em `NacarRegionalHorizon` e no validador. O Atlas acompanha a quantidade de regiões e permite rolagem.
 
 Os céus regionais são gerados por `Tools/GenerateRegionalSkies.py`. As fontes editáveis das arenas ficam em `Assets/Art/Environments`.
+
+## Tripulação inicial em 3D
+
+Nemi, Orun e Tavi agora usam modelos com esqueleto no combate. Orun tem uma animação de guarda e Tavi uma de ataque. Liora também usa seu modelo rigado por meio do catálogo. As fontes de Orun e Tavi são geradas por `Tools/GenerateOrunRigged.py` e `Tools/GenerateTaviRigged.py`. As artes 2,5D permanecem disponíveis como reserva para os demais personagens.
+
+Os modelos são estilizados e ainda precisam de refinamento artístico e de pesos de deformação. A validação do Editor confere os clips de animação e a presença de ossos e pesos.

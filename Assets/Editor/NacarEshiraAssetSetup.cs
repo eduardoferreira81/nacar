@@ -23,6 +23,16 @@ public static class NacarEshiraAssetSetup
         PrepareCharacterFromCommandLine("Liora","liora","Cast");
     }
 
+    public static void PrepareOrunFromCommandLine()
+    {
+        PrepareCharacterFromCommandLine("Orun","orun","Guard");
+    }
+
+    public static void PrepareTaviFromCommandLine()
+    {
+        PrepareCharacterFromCommandLine("Tavi","tavi","Attack");
+    }
+
     private static void PrepareCharacterFromCommandLine(string name,string fileName,string action)
     {
         const string folder="Assets/Resources/Characters/Models/";

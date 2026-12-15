@@ -1,0 +1,102 @@
+"""Generate Orun's original shell guardian, with a skinned rig and animations."""
+import os
+import sys
+import math
+import bpy
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import GenerateEshiraRigged as g
+
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+source = os.path.join(root, "Assets", "Art", "Characters", "Orun")
+models = os.path.join(root, "Assets", "Resources", "Characters", "Models")
+os.makedirs(source, exist_ok=True)
+os.makedirs(models, exist_ok=True)
+g.reset_scene()
+bpy.context.preferences.filepaths.save_version = 0
+for key, color, metal, rough in [
+    ("shell", (.56,.36,.23), .32,.35), ("edge", (.82,.62,.37), .64,.26),
+    ("dark", (.105,.15,.16), .32,.48), ("cloth", (.22,.30,.27), .05,.66),
+    ("leather", (.28,.15,.085), .08,.56), ("skin", (.47,.27,.18), 0,.48),
+    ("hair", (.19,.15,.13), .02,.62), ("pearl", (.30,.76,.68), .25,.22),
+    ("eye", (.82,.76,.60), 0,.35)]:
+    g.MATS[key] = g.make_material("Orun / " + key, color, metal, rough,
+                                  (.06,.26,.21) if key == "pearl" else None)
+
+arm = g.build_armature()
+arm.name = "Orun_Rig"
+g.tapered_form("Layered shell cuirass", [(.99,.27,.18,0),(1.20,.37,.22,0),
+    (1.48,.39,.22,0),(1.63,.26,.16,0)], "shell", "chest", 32)
+g.tapered_form("Woven undercoat", [(.43,.34,.23,-.02),(.66,.32,.21,0),
+    (.94,.26,.18,0),(1.11,.26,.18,0)], "cloth", "pelvis", 32)
+g.tapered_form("Leather belt", [(.93,.28,.19,0),(1.06,.28,.19,0)], "leather", "pelvis")
+g.torus("Belt trim",(0,0,1.05),.25,.018,"edge","pelvis","horizontal")
+g.sphere("Belt pearl",(0,.20,1.0),(.065,.025,.06),"pearl","pelvis")
+for side, suffix in ((-1,"L"),(1,"R")):
+    shoulder=(side*.27,0,1.59); elbow=(side*.45,0,1.38); wrist=(side*.56,.10,1.13)
+    g.segment("Sleeve",shoulder,elbow,.12,"cloth","upper_arm."+suffix,.095)
+    g.sphere("Shell pauldron",(side*.32,0,1.59),(.19,.23,.15),"shell","chest",24,16)
+    for z in (1.51,1.56,1.61):
+        g.curved_tube("Pauldron ridge",[(side*.20,.15,z),(side*.33,.22,z+.035),
+                      (side*.46,.14,z)],.014,"edge","chest")
+    g.segment("Arm guard",elbow,wrist,.105,"shell","forearm."+suffix,.07)
+    g.torus("Bracer trim",wrist,.072,.014,"edge","forearm."+suffix,"horizontal",24,8)
+    g.sphere("Glove",(side*.58,.12,1.07),(.078,.10,.11),"leather","hand."+suffix)
+    for finger in range(4):
+        x=side*(.53+finger*.032)
+        g.segment("Glove finger",(x,.18,1.07),(x,.19,.99),.019,"leather","hand."+suffix)
+    g.segment("Leg",(side*.14,0,.78),(side*.16,0,.44),.105,"dark","thigh."+suffix,.075)
+    g.sphere("Knee shell",(side*.16,.07,.44),(.115,.10,.10),"shell","shin."+suffix)
+    g.segment("Greave",(side*.16,0,.43),(side*.16,0,.14),.085,"shell","shin."+suffix,.06)
+    g.sphere("Boot",(side*.16,.075,.105),(.10,.20,.105),"leather","foot."+suffix)
+    for z in (1.24,1.34,1.44):
+        g.sphere("Cuirass rivet",(side*.24,.205,z),(.022,.016,.022),"edge","chest",12,8)
+    g.curved_tube("Cuirass rib",[(side*.035,.23,1.17),(side*.13,.24,1.31),
+                  (side*.23,.20,1.49)],.017,"edge","chest")
+g.segment("Neck",(0,0,1.60),(0,0,1.78),.085,"skin","neck")
+g.sphere("Face",(0,.01,1.95),(.17,.15,.22),"skin","head",32,20)
+g.sphere("Hair crown",(0,-.045,2.08),(.19,.16,.15),"hair","head")
+g.sphere("Nose",(0,.155,1.95),(.034,.042,.047),"skin","head")
+g.sphere("Beard",(0,.10,1.81),(.12,.075,.13),"hair","head")
+for side in (-1,1):
+    g.sphere("Eye",(side*.064,.145,1.99),(.036,.018,.019),"eye","head",18,12)
+    g.sphere("Iris",(side*.064,.160,1.99),(.015,.009,.016),"dark","head",16,10)
+    g.segment("Brow",(side*.10,.15,2.035),(side*.027,.16,2.04),.012,"hair","head")
+    g.curved_tube("Beard strand",[(side*.055,.16,1.85),(side*.05,.17,1.78),
+                  (side*.025,.13,1.71)],.014,"hair","head",[1,1,.1])
+# A convex shell shield follows the left hand during the defensive animation.
+bone="hand.L"
+center=(-.64,.23,1.31)
+g.sphere("Convex shell shield",center,(.39,.11,.55),"shell",bone,40,26)
+for i in range(9):
+    angle=math.pi*(i/8)
+    x=-.64+math.cos(angle)*.35
+    z=1.31+math.sin(angle)*.49
+    g.curved_tube("Shield radial rib",[(-.64,.35,1.28),
+        ((x-.64)/2,.35,(z+1.28)/2),(x,.27,z)],.016,"edge",bone,[.6,1,.45])
+g.torus("Shield boss rim",(-.64,.35,1.29),.105,.023,"edge",bone,"front",32,8)
+g.sphere("Shield pearl",(-.64,.36,1.29),(.08,.035,.08),"pearl",bone)
+parts=[obj for obj in bpy.context.scene.objects if obj.type=="MESH"]
+g.attach_rig(arm,parts)
+g.join_skin_meshes(parts).name="Orun_SkinnedMesh"
+arm.animation_data_create()
+names=("chest","head","upper_arm.L","forearm.L","upper_arm.R","forearm.R")
+neutral={name:(0,0,0) for name in names}
+idle=bpy.data.actions.new("Orun_Idle"); idle.use_fake_user=True; arm.animation_data.action=idle
+for frame,pose in [(1,neutral),(21,{"chest":(.018,0,0),"head":(0,0,.035)}),
+                   (41,neutral),(61,{"chest":(-.018,0,0)}),(81,neutral)]:
+    g.key_pose(arm,frame,pose)
+guard=bpy.data.actions.new("Orun_Guard"); guard.use_fake_user=True; arm.animation_data.action=guard
+for frame,pose in [(1,neutral),(10,{"upper_arm.L":(0,.55,-.28),"forearm.L":(0,.42,0),
+                                     "chest":(0,0,-.12)}),
+                   (19,{"upper_arm.L":(0,.72,-.25),"forearm.L":(0,.38,0),"chest":(.08,0,-.15)}),
+                   (29,{"upper_arm.L":(0,.28,-.12)}),(40,neutral)]:
+    g.key_pose(arm,frame,pose)
+arm.animation_data.action=idle
+bpy.context.scene.frame_start=1; bpy.context.scene.frame_end=81; bpy.context.scene.frame_set(1)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(source,"orun-rigged-source-v01.blend"))
+bpy.ops.export_scene.fbx(filepath=os.path.join(models,"orun-rigged-v01.fbx"),
+    object_types={'ARMATURE','MESH'},axis_forward='-Z',axis_up='Y',add_leaf_bones=False,
+    use_armature_deform_only=True,bake_anim=True,bake_anim_use_all_actions=True,
+    bake_anim_use_nla_strips=False,bake_anim_force_startend_keying=True)
+print("ORUN_FBX_READY")
