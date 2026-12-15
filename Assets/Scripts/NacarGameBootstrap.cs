@@ -1126,14 +1126,29 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void HandleKeyboardNavigation()
     {
         var input=EventSystem.current==null?null:EventSystem.current.currentSelectedGameObject;
-        if(!Input.GetKeyDown(KeyCode.Escape)) return;
-        if(input!=null && input.GetComponent<InputField>()!=null)
-        { EventSystem.current.SetSelectedGameObject(null); return; }
+        bool editing=input!=null && input.GetComponent<InputField>()!=null;
         bool modal=revealRelicId>=0 || revealHeroId>=0 || summonOddsOpen || pendingSummonAction>=0 ||
             pendingShopOffer>=0 || pendingRecruit>=0 || pendingRelic>=0 || pendingRelicUpgrade>=0 ||
             pendingRelicSalvage>=0 || bulkSalvageOpen || sweepConfirmation || formationPresetsOpen ||
             pendingTraining>=0 || pendingPromotion>=0 || pendingSkillUpgrade>=0 || comparisonCandidate>=0 ||
             targetPickerOpen || supportPickerOpen || combatHistoryOpen || codexSelected>=0;
+        if(!Input.GetKeyDown(KeyCode.Escape))
+        {
+            if(!NacarNavigationRules.CanUseBattleShortcut(page==Page.Expedition && battleStarted,modal,autoBattle,
+                enemyPhase,playerResolving,victoryPending || defeatPending || enemiesAlive<=0,editing)) return;
+            int id=CurrentHero();
+            if(Input.GetKeyDown(KeyCode.Tab))
+            {
+                int next=NacarNavigationRules.NextLivingTarget(selectedTarget,enemyHp);
+                if(next>=0) { selectedTarget=next; PlaySfx("ui-shell-click-v01"); RenderPage(); }
+            }
+            else if(Input.GetKeyDown(KeyCode.Alpha1)) PlayerAction(false);
+            else if(Input.GetKeyDown(KeyCode.Alpha2) && (!skillCooldown.ContainsKey(id) || skillCooldown[id]==0)) RequestManualSpecial();
+            else if(Input.GetKeyDown(KeyCode.Alpha3) && (!tacticalCooldown.ContainsKey(id) || tacticalCooldown[id]==0)) UseTacticalAction();
+            else if(Input.GetKeyDown(KeyCode.Alpha4)) UseGuard();
+            return;
+        }
+        if(editing) { EventSystem.current.SetSelectedGameObject(null); return; }
         switch(NacarNavigationRules.EscapeAction(modal,page==Page.Settings,page==Page.Expedition,page==Page.Bastion))
         {
             case 1:
@@ -6180,6 +6195,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(enemyDragTurns[selectedTarget]>0) states.Add("ARRASTO  "+enemyDragTurns[selectedTarget]);
             if(states.Count>0) target.text+="\n"+string.Join("    /    ",states.ToArray());
         }
+        if(!Application.isMobilePlatform && !compact && enemyHp.Count(hp=>hp>0)>1)
+            target.text+="\nTAB · alternar alvo";
         if(compact)
         {
             target.resizeTextForBestFit=true;
@@ -6193,13 +6210,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         bool validTarget=!enemyPhase && !playerResolving && selectedTarget>=0 && selectedTarget<enemyHp.Length && enemyHp[selectedTarget]>0;
         if(validTarget)
             basicDamage="\n"+PreviewHitRange(active,selectedTarget,Mathf.Max(8,HeroAttack(active)))+" DANO";
-        var basic=MakeButton(action.transform,"GOLPE"+basicDamage,new Color(.20f,.36f,.35f),Color.white,12,()=>PlayerAction(false));
+        string[] keys=Application.isMobilePlatform?new[]{"","","",""}:new[]{"1 · ","2 · ","3 · ","4 · "};
+        var basic=MakeButton(action.transform,keys[0]+"GOLPE"+basicDamage,new Color(.20f,.36f,.35f),Color.white,12,()=>PlayerAction(false));
         Position(basic.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(.23f,0),new Vector2(0,0),new Vector2(12,15),new Vector2(-3,68));
         string skillDetail=string.Empty;
         int skillCd=skillCooldown.ContainsKey(active)?skillCooldown[active]:0;
         if(skillCd>0) skillDetail="\nRECARGA  "+skillCd;
         else if(validTarget) skillDetail=SkillDamageReadout(active,selectedTarget);
-        var special=MakeButton(action.transform,hero.skill.ToUpper()+skillDetail,new Color(.69f,.43f,.24f),Color.white,12,RequestManualSpecial);
+        var special=MakeButton(action.transform,keys[1]+hero.skill.ToUpper()+skillDetail,new Color(.69f,.43f,.24f),Color.white,12,RequestManualSpecial);
         var skillLabel=special.GetComponentInChildren<Text>();
         if(skillLabel!=null)
         {
@@ -6209,11 +6227,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         Position(special.GetComponent<RectTransform>(),new Vector2(.25f,0),new Vector2(.52f,0),new Vector2(0,0),new Vector2(3,15),new Vector2(-3,68));
         int tacticalCd=tacticalCooldown.ContainsKey(active)?tacticalCooldown[active]:0;
-        var tactical=MakeButton(action.transform,TacticalName(hero.role).ToUpper()+(tacticalCd>0?" · "+tacticalCd:""),new Color(.31f,.27f,.46f),Color.white,12,()=>UseTacticalAction());
+        var tactical=MakeButton(action.transform,keys[2]+TacticalName(hero.role).ToUpper()+(tacticalCd>0?" · "+tacticalCd:""),new Color(.31f,.27f,.46f),Color.white,12,()=>UseTacticalAction());
         Position(tactical.GetComponent<RectTransform>(),new Vector2(.54f,0),new Vector2(.77f,0),new Vector2(1,0),new Vector2(3,15),new Vector2(-3,68));
         basic.interactable=!enemyPhase && !playerResolving; special.interactable=!enemyPhase && !playerResolving && (!skillCooldown.ContainsKey(active) || skillCooldown[active]==0);
         tactical.interactable=!enemyPhase && !playerResolving && tacticalCd==0;
-        var defend=MakeButton(action.transform,guarding.Contains(active)?"EM GUARDA":"DEFENDER",new Color(.16f,.30f,.36f),ink,11,UseGuard);
+        var defend=MakeButton(action.transform,keys[3]+(guarding.Contains(active)?"EM GUARDA":"DEFENDER"),new Color(.16f,.30f,.36f),ink,11,UseGuard);
         Position(defend.GetComponent<RectTransform>(),new Vector2(.79f,0),new Vector2(1,0),new Vector2(1,0),new Vector2(3,15),new Vector2(-12,68));
         defend.interactable=!enemyPhase && !playerResolving && NacarGuardRules.CanGuard(heroHp[active]>0,guarding.Contains(active));
         var targetButtons=MakeButton(content,"ESCOLHER ALVO",new Color(.035f,.10f,.12f,.9f),gold,13,()=>

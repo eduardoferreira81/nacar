@@ -13,6 +13,15 @@ public static class NacarNavigationChecks
            NacarNavigationRules.CanChangeDisplay(true,true) ||
            NacarNavigationRules.CanChangeDisplay(false,false))
             throw new Exception("Falha nas regras de navegação.");
+        if(!NacarNavigationRules.CanUseBattleShortcut(true,false,false,false,false,false,false) ||
+           NacarNavigationRules.CanUseBattleShortcut(true,true,false,false,false,false,false) ||
+           NacarNavigationRules.CanUseBattleShortcut(true,false,true,false,false,false,false) ||
+           NacarNavigationRules.CanUseBattleShortcut(true,false,false,false,false,true,false) ||
+           NacarNavigationRules.NextLivingTarget(0,new[]{5,0,8})!=2 ||
+           NacarNavigationRules.NextLivingTarget(2,new[]{5,0,8})!=0 ||
+           NacarNavigationRules.NextLivingTarget(0,new[]{0,0})!=-1 ||
+           NacarNavigationRules.NextLivingTarget(0,null)!=-1)
+            throw new Exception("Falha nos atalhos de combate.");
         UnityEngine.Debug.Log("NACAR_NAVIGATION_CHECKS_OK");
         if(UnityEngine.Application.isBatchMode) UnityEditor.EditorApplication.Exit(0);
     }
