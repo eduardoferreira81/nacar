@@ -728,6 +728,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int pendingRelic=-1;
     private int pendingRelicUpgrade=-1;
     private int pendingRelicSalvage=-1;
+    private bool bulkSalvageOpen;
+    private int bulkSalvageRarity;
     private int relicFilter,relicOrder;
     private float relicScrollPosition=1f;
     private GameObject equipmentDialog;
@@ -3163,7 +3165,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(next!=Page.Crew) pendingTraining=-1;
         if(next!=Page.Armory) pendingRelic=-1;
         if(next!=Page.Armory) pendingRelicUpgrade=-1;
-        if(next!=Page.Armory) pendingRelicSalvage=-1;
+        if(next!=Page.Armory) { pendingRelicSalvage=-1; bulkSalvageOpen=false; }
         if(next!=Page.Codex) { codexSelected=-1; pendingRecruit=-1; }
         if(next==Page.Campaign) { previewDifficulty=campaignDifficulty; previewRoute=stage; }
         if(next!=Page.Campaign) sweepConfirmation=false;
@@ -5161,6 +5163,52 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private static string Signed(int value) { return value>0?"+"+value:value.ToString(); }
 
+    private IEnumerable<NacarRelicInventory.Entry> RelicEntries()
+    {
+        return relics.Select((r,i)=>new NacarRelicInventory.Entry
+        {index=i,owner=r.equippedHero,upgrade=r.upgrade,attack=r.attack,health=r.health,speed=r.speed,slot=r.slot,rarity=r.rarity});
+    }
+
+    private void ConfirmBulkSalvage()
+    {
+        if(!bulkSalvageOpen) return;
+        var indices=NacarRelicInventory.SalvageCandidates(RelicEntries(),bulkSalvageRarity);
+        bulkSalvageOpen=false;
+        if(indices.Count==0) { RenderPage(); return; }
+        int total=indices.Sum(i=>NacarEquipmentRules.SalvageValue(relics[i].rarity,relics[i].upgrade));
+        for(int i=indices.Count-1;i>=0;i--) relics.RemoveAt(indices[i]);
+        for(int i=0;i<relics.Count;i++) relics[i].id=i;
+        shells+=total;
+        relicScrollPosition=1f;
+        SaveGame(); notice=indices.Count+" relíquias desmontadas. +"+total+" Conchas.";
+        RenderPage();
+    }
+
+    private void RenderBulkSalvage()
+    {
+        string[] rarities={"Vela","Cardume","Maré","Aurora"};
+        var indices=NacarRelicInventory.SalvageCandidates(RelicEntries(),bulkSalvageRarity);
+        int total=indices.Sum(i=>NacarEquipmentRules.SalvageValue(relics[i].rarity,relics[i].upgrade));
+        var veil=MakePanel(uiSafeRoot,"Bulk salvage",new Color(.008f,.025f,.03f,.96f));
+        Stretch(veil.rectTransform,0,0,0,0);
+        var card=MakeFramedPanel(veil.transform,"Bulk salvage confirmation");
+        Position(card.rectTransform,new Vector2(.24f,.23f),new Vector2(.76f,.77f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(card.transform,"Bulk salvage title",25,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+        title.text="Desmontagem em lote";
+        Position(title.rectTransform,new Vector2(.06f,.80f),new Vector2(.94f,.96f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var limit=MakeButton(card.transform,"ATÉ "+rarities[bulkSalvageRarity].ToUpper()+"  ·  ALTERAR",new Color(.12f,.27f,.29f),gold,15,
+            ()=>{bulkSalvageRarity=(bulkSalvageRarity+1)%rarities.Length;RenderPage();});
+        Position(limit.GetComponent<RectTransform>(),new Vector2(.18f,.60f),new Vector2(.82f,.77f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var detail=MakeText(card.transform,"Bulk salvage return",17,gold,TextAnchor.MiddleCenter,FontStyle.Normal);
+        detail.text=indices.Count+" peças · +"+total+" Conchas\nPeças equipadas e aprimoradas ficam protegidas.\nA remoção é permanente.";
+        Position(detail.rectTransform,new Vector2(.06f,.27f),new Vector2(.94f,.58f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var cancel=MakeButton(card.transform,"CANCELAR",new Color(.10f,.21f,.23f),ink,14,()=>{bulkSalvageOpen=false;RenderPage();});
+        Position(cancel.GetComponent<RectTransform>(),new Vector2(.08f,.07f),new Vector2(.47f,.24f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var confirm=MakeButton(card.transform,"DESMONTAR",new Color(.58f,.37f,.22f),ink,14,ConfirmBulkSalvage);
+        confirm.interactable=indices.Count>0;
+        Position(confirm.GetComponent<RectTransform>(),new Vector2(.53f,.07f),new Vector2(.92f,.24f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+    }
+
     private void SalvageRelic(int index)
     {
         pendingRelicSalvage=-1;
@@ -5293,8 +5341,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var orderButton=MakeButton(panel.transform,"ORDEM · "+orders[relicOrder],new Color(.10f,.24f,.25f),gold,13,()=>
         { relicOrder=(relicOrder+1)%orders.Length; relicScrollPosition=1f; RenderPage(); });
         Position(orderButton.GetComponent<RectTransform>(),new Vector2(.36f,1),new Vector2(.69f,1),new Vector2(.5f,1),new Vector2(0,-190),new Vector2(0,-151));
-        var view=NacarRelicInventory.View(relics.Select((r,i)=>new NacarRelicInventory.Entry
-        {index=i,owner=r.equippedHero,upgrade=r.upgrade,attack=r.attack,health=r.health,speed=r.speed,slot=r.slot,rarity=r.rarity}),relicFilter,relicOrder,selectedHero);
+        var bulk=MakeButton(panel.transform,"DESMONTAR LOTE",new Color(.40f,.25f,.20f),ink,12,()=>{bulkSalvageRarity=0;bulkSalvageOpen=true;RenderPage();});
+        Position(bulk.GetComponent<RectTransform>(),new Vector2(.72f,1),new Vector2(.96f,1),new Vector2(.5f,1),new Vector2(0,-190),new Vector2(0,-151));
+        var view=NacarRelicInventory.View(RelicEntries(),relicFilter,relicOrder,selectedHero);
         Transform relicList=panel.transform;
         if(view.Count==0)
         {
@@ -5368,7 +5417,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             salvage.interactable=NacarEquipmentRules.CanSalvage(relic.slot,relic.equippedHero) && NacarEquipmentRules.SalvageValue(relic.rarity,relic.upgrade)>0;
             Position(salvage.GetComponent<RectTransform>(),new Vector2(.73f,.02f),new Vector2(.96f,.29f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         }
-        if(pendingRelic>=0) RenderEquipmentConfirmation();
+        if(bulkSalvageOpen) RenderBulkSalvage();
+        else if(pendingRelic>=0) RenderEquipmentConfirmation();
         else if(pendingRelicUpgrade>=0) RenderRelicUpgrade();
         else if(pendingRelicSalvage>=0) RenderRelicSalvage();
     }
