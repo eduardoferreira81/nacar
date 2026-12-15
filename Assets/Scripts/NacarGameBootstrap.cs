@@ -574,6 +574,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int selectedHero;
     private int crewRoleFilter=-1;
     private float crewScrollPosition=1f;
+    private int codexRoleFilter=-1;
+    private int codexOwnershipFilter=0;
+    private int codexSelected=-1;
+    private float codexScrollPosition=1f;
     private int selectedTarget;
     private AutomaticTargetPolicy automaticTargetPolicy;
     private readonly List<int> roundTurnOrder = new List<int>();
@@ -2233,6 +2237,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(battleStarted && next!=Page.Expedition && next!=Page.Settings)
             EndBattleSession();
         if(next!=Page.Crew) pendingSkillUpgrade=-1;
+        if(next!=Page.Codex) codexSelected=-1;
         if(next==Page.Campaign) previewRoute=stage;
         if(next!=Page.Shop) pendingShopOffer=-1;
         Time.timeScale=next==Page.Settings?0f:1f;
@@ -3656,20 +3661,99 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void RenderCodex()
     {
-        var title=MakeText(content,"Codex title",34,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text="Códice de Navegantes";
+        var title=MakeText(content,"Codex title",34,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
+        title.text="Códice de Navegantes";
         Position(title.rectTransform,new Vector2(.06f,.79f),new Vector2(.70f,.86f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-        var subtitle=MakeText(content,"Codex subtitle",16,muted,TextAnchor.MiddleLeft,FontStyle.Normal); subtitle.text="Cada retrato guarda uma rota. Descubra a tripulação completa.";
-        Position(subtitle.rectTransform,new Vector2(.06f,.73f),new Vector2(.75f,.78f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-        for(int i=0;i<Roster.Length;i++)
+        var subtitle=MakeText(content,"Codex subtitle",16,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
+        subtitle.text="Cada retrato guarda uma rota. Descubra a tripulação completa.";
+        Position(subtitle.rectTransform,new Vector2(.06f,.73f),new Vector2(.85f,.78f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        string[] ownershipLabels={"TODOS","RECRUTADOS","NÃO RECRUTADOS"};
+        var roleFilter=MakeButton(content,codexRoleFilter<0?"FUNÇÃO  ·  TODAS":"FUNÇÃO  ·  "+((Role)codexRoleFilter).ToString().ToUpper(),
+            new Color(.09f,.23f,.24f),gold,13,()=>{codexRoleFilter=codexRoleFilter>=3?-1:codexRoleFilter+1;codexScrollPosition=1f;RenderPage();});
+        Position(roleFilter.GetComponent<RectTransform>(),new Vector2(.06f,.64f),new Vector2(.32f,.72f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var ownershipFilter=MakeButton(content,"COLEÇÃO  ·  "+ownershipLabels[codexOwnershipFilter],
+            new Color(.09f,.23f,.24f),gold,13,()=>{codexOwnershipFilter=(codexOwnershipFilter+1)%3;codexScrollPosition=1f;RenderPage();});
+        Position(ownershipFilter.GetComponent<RectTransform>(),new Vector2(.33f,.64f),new Vector2(.63f,.72f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var visible=Roster.Where(h=>(codexRoleFilter<0 || (int)h.role==codexRoleFilter) &&
+            (codexOwnershipFilter==0 || (codexOwnershipFilter==1)==owned.Contains(h.id))).ToList();
+        var count=MakeText(content,"Codex count",14,muted,TextAnchor.MiddleRight,FontStyle.Bold);
+        count.text=visible.Count+" / "+Roster.Length;
+        Position(count.rectTransform,new Vector2(.65f,.64f),new Vector2(.93f,.72f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
+        var viewport=MakePanel(content,"Codex viewport",new Color(.01f,.04f,.045f,.025f));
+        Position(viewport.rectTransform,new Vector2(.06f,.15f),new Vector2(.91f,.62f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        viewport.gameObject.AddComponent<Mask>().showMaskGraphic=false;
+        var scroll=viewport.gameObject.AddComponent<ScrollRect>();
+        scroll.horizontal=false; scroll.vertical=true; scroll.movementType=ScrollRect.MovementType.Clamped;
+        var list=new GameObject("Codex cards",typeof(RectTransform));
+        list.transform.SetParent(viewport.transform,false);
+        var rect=list.GetComponent<RectTransform>();
+        const float rowHeight=146f;
+        const int columns=4;
+        float height=Mathf.Max(rowHeight,Mathf.CeilToInt(visible.Count/(float)columns)*rowHeight);
+        Position(rect,new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,-height),Vector2.zero);
+        scroll.content=rect; scroll.viewport=viewport.rectTransform;
+        for(int i=0;i<visible.Count;i++)
         {
-            Hero h=Roster[i]; int idx=i;
-            var card=MakeButton(content,"",owned.Contains(i)?new Color(.07f,.20f,.20f,.95f):new Color(.06f,.12f,.14f,.83f),owned.Contains(i)?ink:muted,13,()=>{if(owned.Contains(idx)){selectedHero=idx;ChangePage(Page.Crew);}else{notice="Essa rota ainda está por descobrir. Tente a convocação ou eventos.";RenderPage();}});
-            int col=i%5,row=i/5; float x=.035f+col*.19f, y=.72f-row*.20f;
-            Position(card.GetComponent<RectTransform>(),new Vector2(x,y-.17f),new Vector2(x+.17f,y),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-            var label=card.GetComponentInChildren<Text>(); label.text=(owned.Contains(i)?"◆ ":"◇ ")+h.name+"\n"+h.rarity.ToUpper()+" · "+h.role.ToString().ToUpper(); label.alignment=TextAnchor.MiddleLeft; label.fontSize=13;
-            Position(label.rectTransform,new Vector2(.31f,0),new Vector2(1,1),new Vector2(0,.5f),new Vector2(7,2),new Vector2(-4,-2));
-            AddPortrait(card.transform,h,new Vector2(.02f,.06f),new Vector2(.28f,.94f));
+            Hero h=visible[i]; int id=h.id; bool recruited=owned.Contains(id);
+            var card=MakeButton(rect,"",recruited?new Color(.07f,.20f,.20f,.98f):new Color(.06f,.12f,.14f,.95f),ink,13,
+                ()=>{codexSelected=id;RenderPage();});
+            int col=i%columns,row=i/columns;
+            float top=-row*rowHeight;
+            Position(card.GetComponent<RectTransform>(),new Vector2(col/(float)columns,1),new Vector2((col+1)/(float)columns,1),
+                new Vector2(.5f,1),new Vector2(3,top-rowHeight+5),new Vector2(-3,top-3));
+            var label=card.GetComponentInChildren<Text>();
+            label.text=h.name+"\n"+h.rarity+" · "+h.role+"\n"+(recruited?"Recrutado":"Por descobrir");
+            label.alignment=TextAnchor.MiddleLeft; label.fontSize=13;
+            Position(label.rectTransform,new Vector2(.40f,0),Vector2.one,new Vector2(0,.5f),new Vector2(2,2),new Vector2(-3,-2));
+            AddPortrait(card.transform,h,new Vector2(.025f,.09f),new Vector2(.38f,.91f));
+            var mark=MakePanel(card.transform,"Rarity",RarityColor(h.rarity)); mark.raycastTarget=false;
+            Position(mark.rectTransform,new Vector2(.385f,.14f),new Vector2(.394f,.86f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         }
+        if(visible.Count==0)
+        {
+            var empty=MakeText(rect,"Empty collection",18,muted,TextAnchor.MiddleCenter,FontStyle.Normal);
+            empty.text="Nenhum navegante corresponde aos filtros.";
+            Stretch(empty.rectTransform,0,0,0,0);
+        }
+        var track=MakePanel(content,"Codex scroll track",new Color(.015f,.055f,.06f,.90f));
+        Position(track.rectTransform,new Vector2(.92f,.15f),new Vector2(.93f,.62f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var handle=MakePanel(track.transform,"Codex scroll handle",new Color(.72f,.59f,.36f,.92f));
+        Stretch(handle.rectTransform,0,0,0,0);
+        var bar=track.gameObject.AddComponent<Scrollbar>(); bar.direction=Scrollbar.Direction.BottomToTop;
+        bar.handleRect=handle.rectTransform; bar.targetGraphic=handle;
+        scroll.verticalScrollbar=bar; scroll.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.AutoHide;
+        Canvas.ForceUpdateCanvases();
+        scroll.verticalNormalizedPosition=codexScrollPosition;
+        scroll.onValueChanged.AddListener(value=>codexScrollPosition=value.y);
+        if(codexSelected>=0 && codexSelected<Roster.Length) RenderCodexDetail(Roster[codexSelected]);
+    }
+
+    private void RenderCodexDetail(Hero h)
+    {
+        var veil=MakePanel(content,"Codex detail veil",new Color(.01f,.03f,.04f,.86f));
+        Stretch(veil.rectTransform,0,0,0,0);
+        var panel=MakeFramedPanel(veil.transform,"Codex detail");
+        Position(panel.rectTransform,new Vector2(.20f,.17f),new Vector2(.80f,.84f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        AddPortrait(panel.transform,h,new Vector2(.05f,.22f),new Vector2(.36f,.91f));
+        var name=MakeText(panel.transform,"Name",28,ink,TextAnchor.MiddleLeft,FontStyle.Bold); name.text=h.name;
+        Position(name.rectTransform,new Vector2(.40f,.79f),new Vector2(.95f,.92f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var traits=MakeText(panel.transform,"Traits",15,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+        traits.text=h.rarity+" · "+h.role+" · "+h.affinity+"\n"+h.faction;
+        Position(traits.rectTransform,new Vector2(.40f,.64f),new Vector2(.95f,.79f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var bio=MakeText(panel.transform,"Biography",16,ink,TextAnchor.UpperLeft,FontStyle.Normal);
+        bio.text=h.title+"\n"+h.biography;
+        Position(bio.rectTransform,new Vector2(.40f,.32f),new Vector2(.95f,.63f),new Vector2(0,1),Vector2.zero,Vector2.zero);
+        var skill=MakeText(panel.transform,"Skill",15,gold,TextAnchor.MiddleLeft,FontStyle.Bold); skill.text="TÉCNICA  ·  "+h.skill;
+        Position(skill.rectTransform,new Vector2(.40f,.20f),new Vector2(.95f,.32f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var close=MakeButton(panel.transform,"FECHAR",new Color(.09f,.23f,.24f),gold,14,()=>{codexSelected=-1;RenderPage();});
+        Position(close.GetComponent<RectTransform>(),new Vector2(.05f,.05f),new Vector2(.36f,.17f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        bool recruited=owned.Contains(h.id);
+        var action=MakeButton(panel.transform,recruited?"ABRIR TRIPULAÇÃO":"IR À CONVOCAÇÃO",new Color(.55f,.34f,.20f),Color.white,14,()=>{
+            codexSelected=-1;
+            if(recruited){selectedHero=h.id;ChangePage(Page.Crew);}
+            else ChangePage(Page.Summon);
+        });
+        Position(action.GetComponent<RectTransform>(),new Vector2(.40f,.05f),new Vector2(.95f,.17f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
     }
 
     private void RenderExpedition()

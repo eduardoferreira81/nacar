@@ -224,3 +224,9 @@ Cada região referencia um prefab 3D em `Assets/Resources/Campaign/Arenas` pelo 
 Há dois modos de encontro. Com `arenaAdvancesBetweenWaves` ativado, a câmera e a tripulação percorrem a mesma cena entre ondas. `encounterOffsets` define as três posições ao longo do eixo Z em unidades Unity, começando em zero. Os intervalos podem ser diferentes. A geometria deve cobrir o enquadramento completo em todas as posições. Com a opção desativada, as três posições são zero e a câmera permanece na arena. Vigília, Agulhas e Tormentas usam percurso. Espiral usa arena fixa.
 
 Para adicionar um cenário, modele a cena no Blender, exporte o FBX, configure materiais e escala no importador Unity, salve o prefab e registre a região no catálogo. O catálogo também define inimigos, ondas e céu. Valide os recursos e confira cada posição com a câmera de combate. O sistema atual desloca a formação com uma leve oscilação de passos. Animações de caminhada com ciclos de pernas próprios de cada personagem ainda precisam ser produzidas.
+
+## Códice e Kallun
+
+O Códice exibe o elenco em uma grade rolável, com filtros por função e estado de recrutamento. Cada ficha mostra título, afinidade, facção, biografia e técnica, com acesso à tripulação ou convocação. Os filtros reiniciam a rolagem.
+
+Kallun possui uma primeira malha 3D com esqueleto, animações Idle e Cast e farol próprio. A fonte editável está em `Assets/Art/Characters/Kallun` e o gerador em `Tools/GenerateKallunRigged.py`. O modelo ainda é uma primeira passagem estilizada e precisa de acabamento artístico para atingir a qualidade visual final. Para renderizar a interface em lote, use `NacarCodexPreview.RenderFromCommandLine` no Unity.

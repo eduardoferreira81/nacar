@@ -163,7 +163,10 @@
       "portraitResource": "Portraits/kallun-wandering-beacon-v01",
       "battleArtResource": "Characters/Battle/kallun-fullbody-v01",
       "skillProfile": "barrier",
-      "barrierBonus": 0
+      "barrierBonus": 0,
+      "riggedModelResource": "Characters/Models/KallunRigged",
+      "skillAnimationTrigger": "Cast",
+      "riggedModelScale": 1.5
     },
     {
       "id": 6,
