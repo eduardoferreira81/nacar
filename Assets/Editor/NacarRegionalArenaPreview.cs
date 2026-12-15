@@ -58,7 +58,7 @@ public static class NacarRegionalArenaPreview
             target=new RenderTexture(1440,810,24,RenderTextureFormat.ARGB32);
             pixels=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
             for(int wave=1;wave<=3;wave++)
-                RenderRegion(2,"agulhas-wave-"+wave,new[]{14,0,1},target,pixels,output,0,wave);
+                RenderRegion(8,"agulhas-wave-"+wave,new[]{14,0,1},target,pixels,output,0,wave);
             Debug.Log("AGULHAS_BATTLE_PREVIEWS_WRITTEN");
         }
         catch(Exception e){Debug.LogException(e); EditorApplication.Exit(1); return;}
@@ -83,7 +83,7 @@ public static class NacarRegionalArenaPreview
             pixels=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
             for(int stage=3;stage<=4;stage++)
                 for(int wave=1;wave<=3;wave++)
-                    RenderRegion(stage,(stage==3?"tormentas":"espiral")+"-wave-"+wave,new[]{14,0,1},target,pixels,output,0,wave);
+                    RenderRegion(1+(stage-1)*7,(stage==3?"tormentas":"espiral")+"-wave-"+wave,new[]{14,0,1},target,pixels,output,0,wave);
             Debug.Log("NACAR_REMAINING_BATTLE_PREVIEWS_WRITTEN");
         }
         catch(Exception e){Debug.LogException(e); EditorApplication.Exit(1); return;}
@@ -224,6 +224,7 @@ public static class NacarRegionalArenaPreview
             SetField(bootstrap,"page",Enum.Parse(GetFieldInfo("page").FieldType,"Expedition"));
             SetField(bootstrap,"stage",stage);
             Invoke(bootstrap,"LoadGame");
+            SetField(bootstrap,"stage",stage);
             var crew=(System.Collections.Generic.List<int>)GetField(bootstrap,"crew");
             crew.Clear(); crew.AddRange(heroIds);
             var owned=(System.Collections.Generic.List<int>)GetField(bootstrap,"owned");

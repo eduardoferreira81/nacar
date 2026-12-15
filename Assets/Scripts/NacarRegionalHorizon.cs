@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+// Distant scenery is world geometry so it retains parallax during route travel.
+public static class NacarRegionalHorizon
+{
+    private sealed class Geometry
+    {
+        public readonly List<Vector3> vertices=new List<Vector3>();
+        public readonly List<int> triangles=new List<int>();
+        public void Rock(Vector3 center,float radius,float height,float tip,System.Random random)
+        {
+            const int sides=9;
+            int start=vertices.Count;
+            float[] irregular=new float[sides];
+            for(int i=0;i<sides;i++) irregular[i]=.76f+(float)random.NextDouble()*.35f;
+            float[] levels={0f,.36f,.74f,1f};
+            float[] widths={.82f,1f,.50f,tip};
+            for(int row=0;row<4;row++)
+                for(int i=0;i<sides;i++)
+                {
+                    float angle=i*Mathf.PI*2f/sides;
+                    float r=radius*widths[row]*irregular[i];
+                    vertices.Add(center+new Vector3(Mathf.Cos(angle)*r,height*levels[row],Mathf.Sin(angle)*r));
+                }
+            for(int row=0;row<3;row++)
+                for(int i=0;i<sides;i++)
+                {
+                    int a=start+row*sides+i,b=start+row*sides+(i+1)%sides;
+                    triangles.Add(a);triangles.Add(a+sides);triangles.Add(b);
+                    triangles.Add(b);triangles.Add(a+sides);triangles.Add(b+sides);
+                }
+        }
+        public void Ring(Vector3 center,float radius,float thickness)
+        {
+            const int segments=40,sides=5;
+            int start=vertices.Count;
+            for(int i=0;i<segments;i++)
+                for(int j=0;j<sides;j++)
+                {
+                    float a=i*Mathf.PI*2/segments,b=j*Mathf.PI*2/sides;
+                    float r=radius+thickness*Mathf.Cos(b);
+                    vertices.Add(center+new Vector3(r*Mathf.Cos(a),r*Mathf.Sin(a),thickness*Mathf.Sin(b)));
+                }
+            for(int i=0;i<segments;i++)
+                for(int j=0;j<sides;j++)
+                {
+                    int a=start+i*sides+j,b=start+((i+1)%segments)*sides+j;
+                    int c=start+i*sides+(j+1)%sides,d=start+((i+1)%segments)*sides+(j+1)%sides;
+                    triangles.Add(a);triangles.Add(b);triangles.Add(c);
+                    triangles.Add(c);triangles.Add(b);triangles.Add(d);
+                }
+        }
+        public void Attach(Transform parent,string name,Color color,float metallic,bool emission=false,bool faceted=false)
+        {
+            if(vertices.Count==0) return;
+            var go=new GameObject(name);
+            go.transform.SetParent(parent,false);
+            var mesh=new Mesh{name=name};
+            if(faceted)
+            {
+                var flat=new List<Vector3>(triangles.Count);
+                var indices=new List<int>(triangles.Count);
+                foreach(int index in triangles){indices.Add(flat.Count);flat.Add(vertices[index]);}
+                mesh.SetVertices(flat);mesh.SetTriangles(indices,0);
+            }
+            else {mesh.SetVertices(vertices);mesh.SetTriangles(triangles,0);}
+            mesh.RecalculateNormals();mesh.RecalculateBounds();
+            go.AddComponent<MeshFilter>().sharedMesh=mesh;
+            var material=new Material(Resources.Load<Material>("NacarStandard"));
+            material.color=color; material.SetFloat("_Metallic",metallic);
+            if(emission){material.EnableKeyword("_EMISSION");material.SetColor("_EmissionColor",color*.35f);}
+            var renderer=go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial=material;
+            renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+    }
+    public static GameObject Build(string style,Transform parent)
+    {
+        var root=new GameObject("Horizonte 3D - "+style);
+        root.transform.SetParent(parent,false);
+        int seed=style=="vigilia"?481:style=="agulhas"?592:style=="tormentas"?713:824;
+        var random=new System.Random(seed);
+        var stone=new Geometry();var detail=new Geometry();var rings=new Geometry();
+        bool storm=style=="tormentas",spiral=style=="espiral",vigil=style=="vigilia";
+        for(int i=0;i<20;i++)
+        {
+            float x=-54+i*5.7f, z=48+(float)random.NextDouble()*13;
+            float y=-19+(float)random.NextDouble()*3;
+            float h=9+(float)random.NextDouble()*8;
+            stone.Rock(new Vector3(x,y,z),3.5f+(float)random.NextDouble()*2,h,spiral?.28f:.055f,random);
+            if(!vigil)
+                detail.Rock(new Vector3(x,y+h*.73f,z),.65f,h*.40f,.015f,random);
+        }
+        if(spiral || storm)
+        {
+            for(int i=-2;i<=2;i++)
+            {
+                var center=new Vector3(i*12,4+Mathf.Abs(i)*1.2f,52+Mathf.Abs(i)*2);
+                rings.Ring(center,2.8f,.12f);
+                rings.Ring(center,2.2f,.055f);
+            }
+        }
+        Color rock=vigil?new Color(.34f,.45f,.46f):storm?new Color(.25f,.29f,.43f):spiral?new Color(.41f,.46f,.43f):new Color(.29f,.37f,.49f);
+        Color glow=storm?new Color(.32f,.65f,.94f):spiral?new Color(.44f,.85f,.70f):new Color(.39f,.76f,.78f);
+        stone.Attach(root.transform,"Ilhas distantes",rock,.08f,false,true);
+        detail.Attach(root.transform,"Cristais do horizonte",glow,.34f,true);
+        rings.Attach(root.transform,"Instrumentos distantes",new Color(.71f,.53f,.29f),.66f);
+        return root;
+    }
+}

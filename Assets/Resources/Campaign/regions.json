@@ -26,7 +26,9 @@
       "enemy1Scale": 0.95,
       "enemyBossScale": 1.24,
       "enemy0PixelsPerUnit": 320,
-      "enemy1PixelsPerUnit": 320
+      "enemy1PixelsPerUnit": 320,
+      "skyResource": "Environments/Vigilia/vigilia-sky-panorama",
+      "horizonStyle": "vigilia"
     },
     {
       "key": "agulhas",
@@ -54,7 +56,9 @@
       "enemy1Scale": 0.92,
       "enemyBossScale": 1.14,
       "enemy0PixelsPerUnit": 400,
-      "enemy1PixelsPerUnit": 400
+      "enemy1PixelsPerUnit": 400,
+      "skyResource": "Environments/Skies/agulhas",
+      "horizonStyle": "agulhas"
     },
     {
       "key": "tormentas",
@@ -82,7 +86,9 @@
       "enemy1Scale": 0.97,
       "enemyBossScale": 1.2,
       "enemy0PixelsPerUnit": 360,
-      "enemy1PixelsPerUnit": 360
+      "enemy1PixelsPerUnit": 360,
+      "skyResource": "Environments/Skies/tormentas",
+      "horizonStyle": "tormentas"
     },
     {
       "key": "espiral",
@@ -110,7 +116,9 @@
       "enemy1Scale": 0.97,
       "enemyBossScale": 1.22,
       "enemy0PixelsPerUnit": 360,
-      "enemy1PixelsPerUnit": 360
+      "enemy1PixelsPerUnit": 360,
+      "skyResource": "Environments/Skies/espiral",
+      "horizonStyle": "espiral"
     }
   ]
 }

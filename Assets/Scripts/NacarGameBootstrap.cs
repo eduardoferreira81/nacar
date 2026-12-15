@@ -81,6 +81,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public string shortName;
         public string backdropResource;
         public string arenaPrefabResource;
+        public string skyResource;
+        public string horizonStyle;
         public bool arenaAdvancesBetweenWaves;
         public float waveAdvanceDistance;
         public string enemy0Name;
@@ -407,6 +409,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(string.IsNullOrWhiteSpace(region.shortName)) errors.Add(region.name + ": nome curto ausente.");
             if(!string.IsNullOrWhiteSpace(region.arenaPrefabResource) && Resources.Load<GameObject>(region.arenaPrefabResource)==null) errors.Add(region.name + ": prefab 3D de arena não encontrado em Resources/"+region.arenaPrefabResource+".");
             if(region.waveAdvanceDistance<=0f) errors.Add(region.name + ": distância de avanço entre ondas inválida.");
+            if(string.IsNullOrWhiteSpace(region.skyResource) || Resources.Load<Texture2D>(region.skyResource)==null) errors.Add(region.name + ": céu regional ausente.");
+            if(region.horizonStyle!="vigilia" && region.horizonStyle!="agulhas" && region.horizonStyle!="tormentas" && region.horizonStyle!="espiral") errors.Add(region.name + ": estilo de horizonte inválido.");
             if(string.IsNullOrWhiteSpace(region.enemy0Name) || string.IsNullOrWhiteSpace(region.enemy1Name) || string.IsNullOrWhiteSpace(region.enemy1BossName)) errors.Add(region.name + ": nomes de inimigos ou chefe ausentes.");
             if(!ValidAffinities.Contains(region.enemy0Affinity) || !ValidAffinities.Contains(region.enemy1Affinity) || !ValidAffinities.Contains(region.enemyBossAffinity)) errors.Add(region.name + ": afinidade ausente ou fora do catálogo para um inimigo.");
             if(string.IsNullOrWhiteSpace(region.enemy0SkillName) || (region.enemy0SkillType!="pierce" && region.enemy0SkillType!="delay" && region.enemy0SkillType!="sweep") || region.enemy0SkillDamage<=0) errors.Add(region.name + ": técnica do primeiro inimigo inválida.");
@@ -469,6 +473,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private GameObject arenaWorld;
     private readonly Dictionary<string,GameObject> regionalArenaDressing=new Dictionary<string,GameObject>(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,GameObject> regionalArenaModels=new Dictionary<string,GameObject>(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string,GameObject> regionalHorizons=new Dictionary<string,GameObject>(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string,Material> regionalSkies=new Dictionary<string,Material>(StringComparer.OrdinalIgnoreCase);
     private GameObject sharedArenaFallback;
     private GameObject summonAltarRoot;
     private Transform summonAltarSpin;
@@ -532,6 +538,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         new RouteCondition("Travessia extrema","Inimigos têm 25% mais vida e 20% mais dano.",1.25f,1.20f)
     };
     private int previewRoute;
+    private float campaignAtlasScroll=1f;
     private RouteCondition CurrentRouteCondition { get { return RouteConditions[Mathf.Clamp((stage-1)%StagesPerRegion,0,RouteConditions.Length-1)]; } }
     private int RouteEnemyDamage(int damage) { return Mathf.RoundToInt(damage*CurrentRouteCondition.damage); }
     private int highestUnlockedStage=1;
@@ -1646,6 +1653,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             instance.transform.localScale=Vector3.one;
             instance.SetActive(false);
             regionalArenaModels[region.key]=instance;
+            if(!string.IsNullOrWhiteSpace(region.horizonStyle))
+            {
+                GameObject horizon=NacarRegionalHorizon.Build(region.horizonStyle,arenaWorld.transform);
+                horizon.SetActive(false);
+                regionalHorizons[region.key]=horizon;
+            }
         }
     }
 
@@ -1728,6 +1741,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         foreach(var pair in regionalArenaDressing)
             pair.Value.SetActive(battleVisible && !summonSet && !hasDedicatedArena && region!=null && string.Equals(pair.Key,region.key,StringComparison.OrdinalIgnoreCase));
         foreach(var pair in regionalArenaModels)
+            pair.Value.SetActive(battleVisible && !summonSet && region!=null && string.Equals(pair.Key,region.key,StringComparison.OrdinalIgnoreCase));
+        foreach(var pair in regionalHorizons)
             pair.Value.SetActive(battleVisible && !summonSet && region!=null && string.Equals(pair.Key,region.key,StringComparison.OrdinalIgnoreCase));
     }
 
@@ -1841,7 +1856,21 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         CampaignRegionRecord activeRegion=CurrentBattleRegion();
         bool regionalBattleSky=battle && page!=Page.Summon && activeRegion!=null &&
             !string.IsNullOrWhiteSpace(activeRegion.arenaPrefabResource);
-        Material regionalSky=regionalBattleSky?Resources.Load<Material>("Environments/Vigilia/VigiliaSky"):null;
+        Material regionalSky=null;
+        if(regionalBattleSky)
+        {
+            if(!regionalSkies.TryGetValue(activeRegion.key,out regionalSky))
+            {
+                Material template=Resources.Load<Material>("Environments/Vigilia/VigiliaSky");
+                if(template!=null)
+                {
+                    regionalSky=new Material(template);
+                    Texture2D sky=string.IsNullOrWhiteSpace(activeRegion.skyResource)?null:Resources.Load<Texture2D>(activeRegion.skyResource);
+                    if(sky!=null) regionalSky.SetTexture("_MainTex",sky);
+                    regionalSkies[activeRegion.key]=regionalSky;
+                }
+            }
+        }
         RenderSettings.skybox=regionalSky;
         if(gameCamera!=null) gameCamera.clearFlags=regionalSky!=null?CameraClearFlags.Skybox:CameraClearFlags.SolidColor;
         if (hubWorld != null) hubWorld.SetActive(!battle && harborVisible);
@@ -2378,12 +2407,24 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var subtitle=MakeText(content,"Campaign map progress",15,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
         subtitle.text="FASE "+highestUnlockedStage+" / "+CampaignStageCount+" DESBLOQUEADA  ·  Selecione uma rota para iniciar ou repetir.";
         Position(subtitle.rectTransform,new Vector2(.05f,.73f),new Vector2(.92f,.80f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var viewport=MakePanel(content,"Campaign atlas viewport",new Color(.01f,.04f,.045f,.02f));
+        Position(viewport.rectTransform,new Vector2(.05f,.17f),new Vector2(.95f,.72f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var mask=viewport.gameObject.AddComponent<Mask>(); mask.showMaskGraphic=false;
+        var scroll=viewport.gameObject.AddComponent<ScrollRect>();
+        scroll.viewport=viewport.rectTransform; scroll.horizontal=false; scroll.vertical=true;
+        scroll.movementType=ScrollRect.MovementType.Clamped; scroll.scrollSensitivity=48f;
+        var list=new GameObject("Campaign regions",typeof(RectTransform));
+        list.transform.SetParent(viewport.transform,false);
+        var listRect=list.GetComponent<RectTransform>();
+        const float rowHeight=94f;
+        float height=Mathf.Max(4,CampaignRegions.Length)*rowHeight;
+        Position(listRect,new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,-height),Vector2.zero);
+        scroll.content=listRect;
         for(int regionIndex=0;regionIndex<CampaignRegions.Length;regionIndex++)
         {
             CampaignRegionRecord region=CampaignRegions[regionIndex];
-            float y=.57f-regionIndex*.14f;
-            var row=MakePanel(content,"Region atlas - "+region.key,new Color(.035f,.13f,.15f,.95f));
-            Position(row.rectTransform,new Vector2(.05f,y),new Vector2(.95f,y+.125f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            var row=MakePanel(list.transform,"Region atlas - "+region.key,new Color(.035f,.13f,.15f,.95f));
+            Position(row.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,-(regionIndex+1)*rowHeight+5),new Vector2(0,-regionIndex*rowHeight-5));
             var label=MakeText(row.transform,"Region label",16,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
             label.text=(regionIndex+1).ToString("00")+"  "+region.shortName;
             Position(label.rectTransform,new Vector2(.025f,.14f),new Vector2(.30f,.86f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
@@ -2398,11 +2439,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 button.interactable=route<=highestUnlockedStage;
             }
         }
+        scroll.verticalNormalizedPosition=campaignAtlasScroll;
+        scroll.onValueChanged.AddListener(value=>campaignAtlasScroll=value.y);
         var back=MakeButton(content,"VOLTAR AO BASTIÃO",new Color(.055f,.15f,.16f),gold,14,()=>ChangePage(Page.Bastion));
         Position(back.GetComponent<RectTransform>(),new Vector2(.05f,.055f),new Vector2(.30f,.12f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         RouteCondition condition=RouteConditions[(previewRoute-1)%StagesPerRegion];
         var detail=MakeText(content,"Route conditions",15,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
-        detail.text="FASE "+previewRoute.ToString("00")+"  ·  "+condition.name+"\n"+condition.description;
+        CampaignRegionRecord previewRegion=CampaignRegions.Length==0?null:CampaignRegions[Mathf.Clamp((previewRoute-1)/StagesPerRegion,0,CampaignRegions.Length-1)];
+        detail.text="FASE "+previewRoute.ToString("00")+"  ·  "+condition.name+"\n"+condition.description+
+            (previewRegion!=null && previewRegion.arenaAdvancesBetweenWaves?"  Percurso contínuo.":"  Arena fixa.");
         Position(detail.rectTransform,new Vector2(.32f,.045f),new Vector2(.75f,.13f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var enter=MakeButton(content,"INICIAR  ·  "+ExpeditionEnergyCost+" ⚡",new Color(.66f,.42f,.25f),ink,14,()=>SelectCampaignStage(previewRoute));
         Position(enter.GetComponent<RectTransform>(),new Vector2(.76f,.055f),new Vector2(.95f,.12f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);

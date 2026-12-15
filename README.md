@@ -174,3 +174,11 @@ A coleção ganhou filtro por função e preserva a posição da lista ao trocar
 ## Condições das rotas
 
 O Atlas permite selecionar uma fase desbloqueada e consultar suas condições antes de iniciar. As sete condições alteram a vida e o dano dos inimigos em todas as ondas, incluindo técnicas e chefes. O nome da condição aparece no combate.
+
+## Cenários e percursos
+
+Cada região em `Assets/Resources/Campaign/regions.json` referencia um prefab 3D, um céu panorâmico e um estilo de horizonte. O horizonte contém malhas no espaço do mundo e acompanha visualmente o deslocamento da câmera por paralaxe. O céu é uma textura panorâmica distante.
+
+Terraços da Vigília, Agulhas e Tormentas avançam entre as três ondas. O Observatório Espiral mantém a posição. A distância entre encontros e o avanço são configurados por região. Para incluir outra região, crie o prefab e o céu em Resources, adicione o registro com uma chave única e escolha um estilo de horizonte existente. Um estilo inédito pode ser acrescentado em `NacarRegionalHorizon` e no validador. O Atlas acompanha a quantidade de regiões e permite rolagem.
+
+Os céus regionais são gerados por `Tools/GenerateRegionalSkies.py`. As fontes editáveis das arenas ficam em `Assets/Art/Environments`.
