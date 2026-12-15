@@ -642,6 +642,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int codexSelected=-1;
     private float codexScrollPosition=1f;
     private int selectedTarget;
+    private GameObject targetMarker;
     private AutomaticTargetPolicy automaticTargetPolicy;
     private readonly List<int> roundTurnOrder = new List<int>();
     private readonly Dictionary<int,float> combatTurnMeters = new Dictionary<int,float>();
@@ -818,11 +819,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void Update()
     {
         RefreshSafeArea();
+        HandleBattleTargetInput();
         RestoreTravelLegs(actors);
         RestoreTravelLegs(hubActors);
         float t = Time.time;
         AnimateActors(actors,t);
         AnimateActors(hubActors,t);
+        UpdateTargetMarker(t);
         if(summonAltarRoot!=null && summonAltarRoot.activeInHierarchy)
         {
             if(summonAltarSpin!=null) summonAltarSpin.localRotation=Quaternion.Euler(0f,Mathf.Sin(t*.32f)*8f,Mathf.Sin(t*.23f)*3f);
@@ -833,6 +836,64 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 summonAltarCore.localScale=Vector3.one*(.56f*pulse);
             }
         }
+    }
+
+    private void HandleBattleTargetInput()
+    {
+        if(page!=Page.Expedition || !battleStarted || victoryPending || enemyPhase || gameCamera==null) return;
+        Vector2 point;
+        if(Input.touchCount>0)
+        {
+            Touch touch=Input.GetTouch(0);
+            if(touch.phase!=TouchPhase.Began) return;
+            if(EventSystem.current!=null && EventSystem.current.IsPointerOverGameObject(touch.fingerId)) return;
+            point=touch.position;
+        }
+        else
+        {
+            if(!Input.GetMouseButtonDown(0)) return;
+            if(EventSystem.current!=null && EventSystem.current.IsPointerOverGameObject()) return;
+            point=Input.mousePosition;
+        }
+        int target=-1;
+        float nearest=Mathf.Max(32f,Screen.height*.065f);
+        foreach(var actor in actors)
+        {
+            if(!actor.enemy || actor.root==null || !actor.root.gameObject.activeInHierarchy ||
+                actor.id<0 || actor.id>=enemyHp.Length || enemyHp[actor.id]<=0) continue;
+            Vector3 screen=gameCamera.WorldToScreenPoint(actor.root.position+Vector3.up*1.05f);
+            if(screen.z<=0f) continue;
+            float distance=Vector2.Distance(point,new Vector2(screen.x,screen.y));
+            if(distance<nearest) { nearest=distance; target=actor.id; }
+        }
+        if(target>=0 && target!=selectedTarget)
+        {
+            selectedTarget=target;
+            PlaySfx("ui-shell-click-v01");
+            RenderPage();
+        }
+    }
+
+    private void UpdateTargetMarker(float time)
+    {
+        VisualActor target=page==Page.Expedition && battleStarted && !victoryPending
+            ?actors.FirstOrDefault(a=>a.enemy && a.id==selectedTarget && a.root!=null &&
+                a.root.gameObject.activeInHierarchy && a.id<enemyHp.Length && enemyHp[a.id]>0):null;
+        if(target==null)
+        {
+            if(targetMarker!=null) targetMarker.SetActive(false);
+            return;
+        }
+        if(targetMarker==null)
+        {
+            targetMarker=CreateTorus("Alvo selecionado",arenaWorld.transform,Vector3.zero,.72f,.025f,48,
+                new Color(.95f,.53f,.23f),.8f,false);
+            AddWorldGlow(targetMarker.GetComponent<Renderer>(),new Color(.35f,.12f,.025f));
+        }
+        targetMarker.SetActive(true);
+        targetMarker.transform.position=target.root.position+Vector3.up*.065f;
+        float pulse=1f+Mathf.Sin(time*3f)*.035f;
+        targetMarker.transform.localScale=new Vector3(pulse,1f,pulse);
     }
 
     private void AnimateActors(List<VisualActor> collection,float time)
