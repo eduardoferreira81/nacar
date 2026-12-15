@@ -6778,6 +6778,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         float bend=region!=null && region.arenaAdvancesBetweenWaves && region.travelBends!=null && region.travelBends.Length==2
             ?region.travelBends[Mathf.Clamp(campaignWave-1,0,1)]:0f;
         Vector3 cameraStart=gameCamera==null?Vector3.zero:gameCamera.transform.position;
+        Quaternion cameraRotation=gameCamera==null?Quaternion.identity:gameCamera.transform.rotation;
         Vector3 cameraRight=gameCamera==null?Vector3.right:gameCamera.transform.right;
         var actorStarts=actors.Where(actor=>actor.root!=null)
             .Select(actor=>new KeyValuePair<VisualActor,Vector3>(actor,actor.home)).ToList();
@@ -6791,7 +6792,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(!IsBattleSession(session)) yield break;
             if(page==Page.Settings) { yield return null; continue; }
             elapsed+=Time.deltaTime;
-            if(gameCamera!=null) gameCamera.transform.position=NacarTravelCamera.Position(cameraStart,cameraRight,displacement,bend,elapsed/travelDuration);
+            if(gameCamera!=null)
+            {
+                gameCamera.transform.position=NacarTravelCamera.Position(cameraStart,cameraRight,displacement,bend,elapsed/travelDuration);
+                gameCamera.transform.rotation=NacarTravelCamera.Rotation(cameraRotation,displacement,bend,elapsed/travelDuration);
+            }
             for(int i=0;i<actorStarts.Count;i++)
             {
                 var actorStart=actorStarts[i];
@@ -6816,7 +6821,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             actorStart.Key.home=actorStart.Value+displacement;
             actorStart.Key.travelStride=0f;
         }
-        if(gameCamera!=null) gameCamera.transform.position=cameraStart+displacement;
+        if(gameCamera!=null)
+        {
+            gameCamera.transform.position=cameraStart+displacement;
+            gameCamera.transform.rotation=cameraRotation;
+        }
         campaignWave++;
         for(int i=0;i<enemySkillCooldown.Length;i++) enemySkillCooldown[i]=1;
         bossAttackCharged=false;

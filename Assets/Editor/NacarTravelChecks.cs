@@ -32,6 +32,12 @@ public static class NacarTravelChecks
                NacarTravelCamera.Duration(8)<=NacarTravelCamera.Duration(2))
                 throw new Exception("A trajetória da câmera não preservou os pontos de encontro.");
             Vector3 displacement=new Vector3(1.3f,0,4f);
+            Quaternion framing=Quaternion.Euler(24,12,0);
+            if(Quaternion.Angle(framing,NacarTravelCamera.Rotation(framing,displacement,-.4f,0))>.01f ||
+               Quaternion.Angle(framing,NacarTravelCamera.Rotation(framing,displacement,-.4f,1))>.01f ||
+               Quaternion.Angle(framing,NacarTravelCamera.Rotation(framing,Vector3.zero,0,.5f))>.01f ||
+               Quaternion.Angle(framing,NacarTravelCamera.Rotation(framing,displacement,-.4f,.5f))<.1f)
+                throw new Exception("A câmera precisa revelar o percurso e recuperar o enquadramento.");
             if(NacarTravelCamera.RouteOffset(displacement,-.4f,0).sqrMagnitude>.0001f ||
                Vector3.Distance(NacarTravelCamera.RouteOffset(displacement,-.4f,1),displacement)>.001f ||
                Mathf.Abs(NacarTravelCamera.RouteOffset(displacement,-.4f,.5f).x-.25f)>.001f ||
