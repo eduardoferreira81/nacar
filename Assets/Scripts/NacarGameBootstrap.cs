@@ -827,6 +827,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int dailySummonCount;
     private int dailyImprovementCount;
     private int dailyTaskClaimedMask;
+    private int loginCalendarClaims, loginCalendarDay;
+    private bool loginCalendarOpen;
     private int shopDay;
     private int shopPurchases;
     private int pendingShopOffer=-1;
@@ -1137,7 +1139,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         var input=EventSystem.current==null?null:EventSystem.current.currentSelectedGameObject;
         bool editing=input!=null && input.GetComponent<InputField>()!=null;
-        bool modal=revealRelicId>=0 || revealHeroId>=0 || summonOddsOpen || pendingSummonAction>=0 || sweepConfirmation ||
+        bool modal=loginCalendarOpen || revealRelicId>=0 || revealHeroId>=0 || summonOddsOpen || pendingSummonAction>=0 || sweepConfirmation ||
             pendingShopOffer>=0 || pendingRecruit>=0 || pendingRelic>=0 || pendingRelicUpgrade>=0 ||
             pendingRelicSalvage>=0 || bulkSalvageOpen || sweepConfirmation || formationPresetsOpen ||
             pendingTraining>=0 || pendingPromotion>=0 || pendingSkillUpgrade>=0 || comparisonCandidate>=0 || campaignStoryOpen ||
@@ -1162,6 +1164,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         switch(NacarNavigationRules.EscapeAction(modal,page==Page.Settings,page==Page.Expedition,page==Page.Bastion))
         {
             case 1:
+                if(loginCalendarOpen) { loginCalendarOpen=false; RenderPage(); return; }
                 if(revealRelicId>=0) { DismissRelicReveal(false); return; }
                 if(revealHeroId>=0 && revealBatchDetail) { revealBatchDetail=false; RenderPage(); return; }
                 if(revealHeroId>=0) { DismissCrewReveal(); return; }
@@ -1579,10 +1582,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         dailySummonCount=Mathf.Max(0,PlayerPrefs.GetInt("nacar_daily_summons",0));
         dailyImprovementCount=Mathf.Max(0,PlayerPrefs.GetInt("nacar_daily_improvements",0));
         dailyTaskClaimedMask=PlayerPrefs.GetInt("nacar_daily_claimed",0)&6;
+        loginCalendarClaims=Mathf.Max(0,PlayerPrefs.GetInt("nacar_login_claims",0));
+        loginCalendarDay=PlayerPrefs.GetInt("nacar_login_day",0);
         shopDay=PlayerPrefs.GetInt("nacar_shop_day",CurrentLocalDayStamp());
         shopPurchases=PlayerPrefs.GetInt("nacar_shop_purchases",0);
         highestObservedDay=Math.Max(PlayerPrefs.GetInt("nacar_observed_day",0),
-            Math.Max(journeyContractClaimedDay,Math.Max(dailyTaskDayStamp,shopDay)));
+            Math.Max(loginCalendarDay,Math.Max(journeyContractClaimedDay,Math.Max(dailyTaskDayStamp,shopDay))));
         RefreshShopDay();
         relicMilestoneStage=PlayerPrefs.GetInt("nacar_relic_milestone_stage",Mathf.Max(0,((stage-1)/3)*3));
         long.TryParse(PlayerPrefs.GetString("nacar_energy_tick","0"),out energyLastRechargeUnix);
@@ -1770,7 +1775,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private static void ProgressKeys(List<string> integerKeys,List<string> stringKeys)
     {
-        integerKeys.Add("nacar_journey_guide");
+        integerKeys.AddRange(new[]{"nacar_journey_guide","nacar_login_claims","nacar_login_day"});
         integerKeys.AddRange(new[]{"nacar_initialized","nacar_shells","nacar_pearls","nacar_echo_cores","nacar_tide_mist","nacar_skill_seals","nacar_stage","nacar_unlocked_stage","nacar_relic_milestone_stage","nacar_energy","nacar_observed_day","nacar_journey_contract_day","nacar_daily_task_day","nacar_daily_summons","nacar_daily_improvements","nacar_daily_claimed","nacar_shop_day","nacar_shop_purchases","nacar_summons","nacar_auto_target_policy"});
         integerKeys.Add("nacar_campaign_difficulty");
         for(int d=1;d<NacarCampaignDifficulty.Count;d++) integerKeys.Add("nacar_difficulty_"+d+"_progress");
@@ -1836,6 +1841,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PlayerPrefs.SetInt("nacar_daily_summons", dailySummonCount);
         PlayerPrefs.SetInt("nacar_daily_improvements", dailyImprovementCount);
         PlayerPrefs.SetInt("nacar_daily_claimed", dailyTaskClaimedMask);
+        PlayerPrefs.SetInt("nacar_login_claims",loginCalendarClaims);
+        PlayerPrefs.SetInt("nacar_login_day",loginCalendarDay);
         PlayerPrefs.SetInt("nacar_shop_day",shopDay);
         PlayerPrefs.SetInt("nacar_shop_purchases",shopPurchases);
         PlayerPrefs.SetString("nacar_energy_tick", energyLastRechargeUnix.ToString());
@@ -3235,6 +3242,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void ChangePage(Page next)
     {
+        if(next!=Page.Journey) loginCalendarOpen=false;
         if(next==Page.Crew) journeyGuideStep=NacarJourneyGuide.AfterCollection(journeyGuideStep);
         if(next==Page.Campaign) journeyGuideStep=NacarJourneyGuide.AfterAtlas(journeyGuideStep);
         if(!battleStarted && (next==Page.Crew || next==Page.Campaign)) SaveGame();
@@ -3365,6 +3373,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             else if(pendingSummonAction>=0) RenderSummonConfirmation();
         }
         RenderJourneyGuide();
+        if(page==Page.Journey && loginCalendarOpen) RenderLoginCalendar();
     }
 
     private void RenderJourneyGuide()
@@ -3609,6 +3618,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(intro.rectTransform,new Vector2(.045f,.72f),new Vector2(.72f,.78f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var back=MakeButton(content,"VOLTAR AO BASTIÃO",new Color(.055f,.15f,.16f,.96f),gold,13,()=>ChangePage(Page.Bastion));
         Position(back.GetComponent<RectTransform>(),new Vector2(.78f,.82f),new Vector2(.96f,.92f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
+        var calendar=MakeButton(content,"CALENDÁRIO DE LOGIN",new Color(.12f,.27f,.28f),gold,13,()=>{loginCalendarOpen=true;RenderPage();});
+        Position(calendar.GetComponent<RectTransform>(),new Vector2(.78f,.69f),new Vector2(.96f,.79f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
 
         bool expeditionComplete=JourneyContractCompleteToday();
         bool summonComplete=dailySummonCount>=1;
@@ -3638,6 +3649,52 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var footer=MakeText(content,"Journey progress note",12,muted,TextAnchor.MiddleCenter,FontStyle.Normal);
         footer.text="As recompensas de convocação e aperfeiçoamento podem ser resgatadas uma vez por dia.";
         Position(footer.rectTransform,new Vector2(.12f,.16f),new Vector2(.88f,.21f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+    }
+
+    private void ClaimLoginCalendar()
+    {
+        int today=CurrentLocalDayStamp();
+        if(!NacarLoginCalendar.CanClaim(today,loginCalendarDay)) return;
+        int index=NacarLoginCalendar.RewardIndex(loginCalendarClaims);
+        NacarLoginCalendar.Reward(index,out int s,out int p,out int c,out int m,out int t);
+        shells+=s; pearls+=p; echoCores+=c; tideMist+=m; skillSeals+=t;
+        loginCalendarDay=today;
+        loginCalendarClaims=loginCalendarClaims==int.MaxValue?0:loginCalendarClaims+1;
+        SaveGame();
+        notice="Recompensa de login recebida.";
+        PlaySfx("ui-recruit-reveal-v01");
+        RenderPage();
+    }
+
+    private void RenderLoginCalendar()
+    {
+        var veil=MakePanel(uiSafeRoot,"Calendário de login",new Color(.008f,.025f,.03f,.94f));
+        Position(veil.rectTransform,Vector2.zero,Vector2.one,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var panel=MakeFramedPanel(veil.transform,"Recompensas de login");
+        Position(panel.GetComponent<RectTransform>(),new Vector2(.10f,.13f),new Vector2(.90f,.87f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(panel.transform,"Título",28,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
+        title.text="Marés de chegada";
+        Position(title.rectTransform,new Vector2(.04f,.81f),new Vector2(.74f,.95f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var close=MakeButton(panel.transform,"FECHAR",new Color(.10f,.23f,.26f),gold,13,()=>{loginCalendarOpen=false;RenderPage();});
+        Position(close.GetComponent<RectTransform>(),new Vector2(.78f,.83f),new Vector2(.96f,.94f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        int next=NacarLoginCalendar.RewardIndex(loginCalendarClaims);
+        bool available=NacarLoginCalendar.CanClaim(CurrentLocalDayStamp(),loginCalendarDay);
+        string[] units={"Conchas","Núcleos de Eco","Pérolas","Brumas","Conchas","Selos de Corrente","Pérolas"};
+        for(int i=0;i<NacarLoginCalendar.Days;i++)
+        {
+            int row=i/4, col=i%4;
+            float x=.04f+col*.235f, y=.46f-row*.29f;
+            var card=MakePanel(panel.transform,"Dia de login",i==next?new Color(.16f,.30f,.29f):new Color(.055f,.15f,.17f));
+            Position(card.rectTransform,new Vector2(x,y),new Vector2(x+.215f,y+.25f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            NacarLoginCalendar.Reward(i,out int s,out int p,out int c,out int m,out int t);
+            int amount=s+p+c+m+t;
+            var label=MakeText(card.transform,"Recompensa",15,i==next?gold:ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+            label.text="DIA "+(i+1)+"\n"+amount+" "+units[i]+(i==next?"\nATUAL":"");
+            Position(label.rectTransform,new Vector2(.04f,.06f),new Vector2(.96f,.94f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
+        var claim=MakeButton(panel.transform,available?"RESGATAR RECOMPENSA":"VOLTAR AMANHÃ",new Color(.28f,.36f,.25f),gold,15,ClaimLoginCalendar);
+        Position(claim.GetComponent<RectTransform>(),new Vector2(.53f,.035f),new Vector2(.96f,.14f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        claim.interactable=available;
     }
 
     private void RenderCampaign()

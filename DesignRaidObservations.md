@@ -29,3 +29,21 @@ Na ficha de Elhain, selecionar um encaixe abriu o depósito filtrado e mostrou u
 No exemplo observado, o capacete passou de +0 a +4 com custos de 120, 200, 350 e 500 de prata. O atributo principal passou de 60 a 319 de HP e no nível 4 apareceu DEF 2% como subatributo. A tela indicava novos subatributos nos níveis 4, 8, 12 e 16. A chance era indicada como certa nos primeiros passos e alta após +4. Estes valores descrevem apenas a peça observada.
 
 Para Nácar, a ficha pode mostrar o ganho antes de equipar, os conjuntos ativos e os marcos de melhoria em um painel legível. Custos, probabilidades e nomes devem seguir a economia própria do jogo.
+
+## Portal e eventos observados
+
+O portal apresenta a imagem animada do fragmento no centro, tipos à esquerda e acesso a fusão, fragmentos e remanescentes à direita. Há opção de destino para coleção ou reserva. A convocação de mistério mostrava custo de 500 de prata.
+
+| Fragmento | Comum | Incomum | Raro | Épico | Lendário | Mítico |
+|---|---:|---:|---:|---:|---:|---:|
+| Mistério | 74,2% | 24,4% | 1,4% | — | — | — |
+| Antigo | — | — | 91,5% | 8% | 0,5% | — |
+| Vazio | — | — | 91,5% | 8% | 0,5% | — |
+| Primal | — | — | 82,5% | 16% | 1% | 0,5% |
+| Sagrado | — | — | — | 88% | 12% | — |
+
+A aba de garantia indicava contadores independentes por tipo e raridade. Antigo e Vazio aumentam a chance épica em 2 pontos percentuais após 20 tentativas sem épico, e a lendária em 5 pontos após 200 sem lendário. Primal aumenta a lendária em 1 ponto após 75 e a mítica em 10 pontos após 200. Sagrado aumenta a lendária em 2 pontos após 12. A interface informa que os aumentos são aditivos e o contador correspondente reinicia ao obter aquela raridade.
+
+Um evento exibiu recompensas diárias na primeira fase e metas com pontos na segunda. A segunda fase mostrava prazo de 21 dias após desbloqueio. Uma oferta comercial mostrava BRL 54,90 para um pacote específico; nenhum pagamento foi realizado. Valores e ofertas podem variar por conta, região e período.
+
+Na fusão observada, a interface organizava os requisitos em árvore, com retratos, níveis e botões desabilitados enquanto faltavam unidades. Um evento indicava limite de uma fusão. A convocação por fragmentos apresentava personagens em estátuas cinzas e progresso de 0/100. Remanescentes exibiam fontes de obtenção, níveis de desbloqueio e distribuição de raridades. O Nácar já oferece recrutamento direto por Pérolas como alternativa determinística.
