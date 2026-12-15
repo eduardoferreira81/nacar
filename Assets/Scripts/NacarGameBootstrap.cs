@@ -16,7 +16,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 #if UNITY_EDITOR
     private static readonly HashSet<string> ValidSkillProfiles = new HashSet<string>(StringComparer.Ordinal)
     {
-        "strike", "barrier", "heal-single", "heal-team", "relay-heal", "sweep", "double-strike", "drag-strike", "recoil-strike", "fracture-strike", "mark-strike", "heavy-strike", "resonance-strike"
+        "strike", "barrier", "heal-single", "heal-team", "relay-heal", "sweep", "double-strike", "drag-strike", "recoil-strike", "fracture-strike", "mark-strike", "heavy-strike", "resonance-strike", "tempo-strike", "ward-strike"
     };
     private static readonly HashSet<string> ValidAffinities = new HashSet<string>(StringComparer.Ordinal) { "Bruma", "Nácar", "Aurora", "Vento" };
 #endif
@@ -3605,6 +3605,25 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 }
                 else notice=hero.name+" refrata "+hero.skill+" · "+total+" de dano.";
                 skillCooldown[heroId]=2;
+            }
+            else if(special && (hero.skillProfile=="tempo-strike" || hero.skillProfile=="ward-strike"))
+            {
+                QueueStrikeEffect(heroId,target,strikeColor,true);
+                int dealt=DealHeroDamage(target,Mathf.RoundToInt(damage*1.55f));
+                if(hero.skillProfile=="tempo-strike")
+                {
+                    float gain=20f+(skillRanks[heroId]-1)*3f;
+                    combatTurnMeters[heroId]=Mathf.Min(100f,(combatTurnMeters.ContainsKey(heroId)?combatTurnMeters[heroId]:0f)+gain);
+                    notice=hero.name+" usa "+hero.skill+" · "+dealt+" de dano e +"+gain+" de Ritmo próprio.";
+                }
+                else
+                {
+                    int ally=crew.Where(id=>heroHp[id]>0).OrderBy(id=>heroHp[id]/(float)HeroMaxHp(id)).First();
+                    int ward=16+(skillRanks[heroId]-1)*4;
+                    wardPoints[ally]+=ward; wardSources[ally]=heroId; SyncWardVisual(ally);
+                    notice=hero.name+" usa "+hero.skill+" · "+dealt+" de dano e protege "+Roster[ally].name+" com "+ward+" de barreira.";
+                }
+                skillCooldown[heroId]=3;
             }
             else if(special && hero.skillProfile=="recoil-strike")
             {

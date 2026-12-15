@@ -1,5 +1,7 @@
 # Nácar: Ecos da Corrente
 
+O catálogo atual contém 17 navegantes. Liora usa Rumo do Vendaval para ganhar Ritmo após atacar; Brann usa Bigorna de Guarda para proteger o aliado com menor proporção de vida. As artes novas de combate são recortes 2.5D e os retratos são derivados desses recortes. Os modelos rigados continuam sendo produzidos separadamente.
+
 Protótipo Unity de um RPG de coleção e batalhas por turnos, para PC e celular. É um projeto novo, separado do mockup HTML anterior.
 
 ## Estado atual

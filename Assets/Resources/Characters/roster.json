@@ -365,6 +365,38 @@
       "battleArtResource": "Characters/Battle/eshira-fullbody-v01",
       "skillProfile": "relay-heal",
       "barrierBonus": 0
+    },
+    {
+      "id": 15,
+      "name": "Liora",
+      "title": "Cartógrafa do Vidro Tempestário",
+      "rarity": "Maré",
+      "role": "Vigia",
+      "faction": "Vigias das Agulhas",
+      "affinity": "Vento",
+      "color": { "r": 0.30, "g": 0.72, "b": 0.79, "a": 1 },
+      "skill": "Rumo do Vendaval",
+      "biography": "Mapeia os ventos entre as agulhas e usa cada abertura para acelerar a própria rota.",
+      "hp": 116, "attack": 25, "speed": 35,
+      "portraitResource": "Portraits/liora-stormglass-v01",
+      "battleArtResource": "Characters/Battle/liora-fullbody-v01",
+      "skillProfile": "tempo-strike", "barrierBonus": 0
+    },
+    {
+      "id": 16,
+      "name": "Brann",
+      "title": "Ferreiro da Trovoada",
+      "rarity": "Aurora",
+      "role": "Vanguarda",
+      "faction": "Forja Aérea",
+      "affinity": "Aurora",
+      "color": { "r": 0.65, "g": 0.39, "b": 0.79, "a": 1 },
+      "skill": "Bigorna de Guarda",
+      "biography": "Forja escudos de cristal no instante em que seu martelo descarrega a tempestade.",
+      "hp": 152, "attack": 26, "speed": 23,
+      "portraitResource": "Portraits/brann-stormforge-v01",
+      "battleArtResource": "Characters/Battle/brann-fullbody-v01",
+      "skillProfile": "ward-strike", "barrierBonus": 0
     }
   ]
 }
