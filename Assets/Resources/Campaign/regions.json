@@ -216,6 +216,10 @@
     },
     {
       "key": "espiral",
+      "sceneryModules": [
+        {"resource": "Campaign/Scenery/MarcoOrbital", "position": {"x": -8, "y": 0, "z": 4}, "rotation": {"x": 0, "y": 30, "z": 0}, "scale": 0.85},
+        {"resource": "Campaign/Scenery/MarcoOrbital", "position": {"x": 8, "y": 0, "z": 4}, "rotation": {"x": 0, "y": -30, "z": 0}, "scale": 0.85}
+      ],
       "enemy0ModelResource": "Characters/Models/SpiralKeeperRigged",
       "enemy0ModelScale": 1.6,
       "name": "Observatório Espiral",

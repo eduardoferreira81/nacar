@@ -319,6 +319,10 @@ Maela possui modelo 3D com esqueleto, lança de lâmina dupla e animações Idle
 
 Yori possui modelo 3D com esqueleto, três sinos e animações Idle e Cast. A fonte está em `Assets/Art/Characters/Yori` e o gerador em `Tools/GenerateYoriRigged.py`. A prévia pode ser renderizada com `NacarRegionalArenaPreview.RenderYoriFromCommandLine`.
 
+## Cenário do Observatório
+
+O Observatório Espiral tem marcações de piso em geometria 3D e marcos orbitais reutilizáveis nas margens. O prefab `Campaign/Scenery/MarcoOrbital` pode ser distribuído pelo catálogo de regiões. Para reconstruí-lo, execute `NacarOrbitalBeaconSetup.BuildFromCommandLine` no Unity. O teste de percurso verifica suas três malhas e a ausência de colisores.
+
 ## Efeitos de suporte
 
 A cura exibe o valor efetivamente recuperado em verde e uma espiral de pérolas no aliado. A proteção persistente apresenta seis pérolas orbitais. Os efeitos acompanham os pontos de vida e de barreira existentes. A validação de compilação cobre Windows e Android; a aparência dos efeitos durante uma partida ainda requer inspeção visual.

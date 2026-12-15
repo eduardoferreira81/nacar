@@ -55,8 +55,16 @@ public static class NacarTravelChecks
                NacarSceneryPlacement.IsValid(2,Vector3.zero) ||
                NacarSceneryPlacement.IsValid(1,new Vector3(float.NaN,0,0)))
                 throw new Exception("Repetição inválida aceita.");
-            foreach(string path in new[]{"Campaign/Scenery/BalizaVigilia","Campaign/Scenery/CondutorTormentas"})
+            foreach(string path in new[]{"Campaign/Scenery/BalizaVigilia","Campaign/Scenery/CondutorTormentas","Campaign/Scenery/MarcoOrbital"})
                 if(Resources.Load<GameObject>(path)==null) throw new Exception("Marco de percurso ausente: "+path);
+            var orbital=Resources.Load<GameObject>("Campaign/Scenery/MarcoOrbital");
+            var renderers=orbital.GetComponentsInChildren<MeshRenderer>(true);
+            if(renderers.Length!=3 || orbital.GetComponentsInChildren<Collider>(true).Length!=0)
+                throw new Exception("Marco orbital deve usar três malhas sem colisores.");
+            foreach(var renderer in renderers)
+                if(renderer.sharedMaterial==null || renderer.GetComponent<MeshFilter>().sharedMesh==null ||
+                   renderer.GetComponent<MeshFilter>().sharedMesh.vertexCount<4)
+                    throw new Exception("Marco orbital sem geometria ou material.");
             var flags=BindingFlags.NonPublic|BindingFlags.Static;
             var type=typeof(NacarGameBootstrap);
             var blend=type.GetMethod("TravelBlend",flags);

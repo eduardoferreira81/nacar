@@ -1,5 +1,5 @@
 """Original modular arenas: storm crown causeway and stationary spiral observatory."""
-import bpy, math, random, os
+import bpy, math, random, os, sys
 from mathutils import Vector
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 random.seed(813)
@@ -106,6 +106,42 @@ def build(region):
   for i in range(12):
    a=math.tau*i/12
    cone(3.7*math.cos(a),10,6.2+3.7*math.sin(a),.18,.18,.26,'Energy',8)
+  # Individually spaced inlays and graduation marks on the observatory dial.
+  # Keep the central combat area clear and the inlays almost flush with stone.
+  def arc_band(radius0,radius1,a0,a1,z,key,segments=4):
+   verts=[]; faces=[]
+   for j in range(segments+1):
+    a=a0+(a1-a0)*j/segments
+    for r in (radius0,radius1):
+     verts.append((r*math.cos(a),r*math.sin(a),z))
+   for j in range(segments):
+    k=2*j; faces.append((k,k+1,k+3,k+2))
+   mesh=bpy.data.meshes.new('Dial inlay')
+   mesh.from_pydata(verts,[],faces); mesh.update()
+   obj=bpy.data.objects.new('Dial inlay',mesh)
+   bpy.context.collection.objects.link(obj); assign(obj,key)
+  for i in range(48):
+   a=math.tau*i/48
+   arc_band(10.95,11.65,a+.012,a+math.tau/48-.012,.052,
+            'Glass' if i%4==0 else 'Stone',3)
+   arc_band(5.25,5.65 if i%4==0 else 5.43,a-.006,a+.006,.055,'Metal',1)
+  for i in range(12):
+   a=math.tau*i/12
+   arc_band(6.0,10.4,a+.025,a+.037,.052,'Glass',12)
+  # Raised meridian graduations and a second, tilted armillary ring.
+  bpy.ops.mesh.primitive_torus_add(major_segments=80,minor_segments=8,
+   major_radius=2.65,minor_radius=.055,location=(0,10,6.2))
+  tilted=bpy.context.object; tilted.rotation_euler=(math.pi/2,.38,.25)
+  assign(tilted,'Metal')
+  for i in range(36):
+   a=math.tau*i/36
+   r0=3.24; r1=3.54 if i%3==0 else 3.38
+   rod((r0*math.cos(a),9.88,6.2+r0*math.sin(a)),
+       (r1*math.cos(a),9.88,6.2+r1*math.sin(a)),.035,'Metal')
+  for x in (-5,5):
+   for z in (.38,1.05,2.8):
+    ring(x,10,z,.68 if z<1.1 else .49,'Metal')
+   cone(x,10,3.72,.28,.035,.65,'Energy',8)
  for key,mat in mats.items():
   objs=[o for o in bpy.context.scene.objects if o.type=='MESH' and o.data.materials and o.data.materials[0]==mat]
   if not objs: continue
@@ -119,5 +155,9 @@ def build(region):
  bpy.ops.export_scene.fbx(filepath=os.path.join(folder,stem+'.fbx'),use_selection=True,object_types={'MESH'},
                          apply_scale_options='FBX_SCALE_ALL',axis_forward='-Z',axis_up='Y',bake_anim=False)
 
-for region in ('Tormentas','Espiral'): build(region)
+requested=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+regions=requested or ['Tormentas','Espiral']
+if any(region not in ('Tormentas','Espiral') for region in regions):
+ raise ValueError('Região desconhecida')
+for region in regions: build(region)
 print('NACAR_REMAINING_ARENAS_EXPORTED')
