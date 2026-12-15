@@ -6,6 +6,13 @@ using System.Linq;
 
 public static class NacarCollectionRules
 {
+    public static bool ToggleFavorite(IList<int> favorites,int id)
+    {
+        if(favorites.Remove(id)) return false;
+        favorites.Add(id);
+        return true;
+    }
+
     public static string Normalize(string text)
     {
         if(string.IsNullOrWhiteSpace(text)) return "";

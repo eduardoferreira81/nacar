@@ -25,6 +25,10 @@ public static class NacarCollectionChecks
                !Sort(2).SequenceEqual(new[]{1,0,2}))
                 throw new Exception("Ordenação de coleção inválida.");
             var owned=new List<int>{0,2,4,6};
+            var favorites=new List<int>();
+            if(!NacarCollectionRules.ToggleFavorite(favorites,2) || !NacarCollectionRules.ToggleFavorite(favorites,4) ||
+               NacarCollectionRules.ToggleFavorite(favorites,2) || !favorites.SequenceEqual(new[]{4}))
+                throw new Exception("Favoritos inválidos.");
             var formation=NacarFormationPresets.Decode("2,2,99,0,-1,4,6",owned);
             if(!formation.SequenceEqual(new[]{2,0,4}) || NacarFormationPresets.Encode(formation)!="2,0,4" ||
                NacarFormationPresets.Decode("",owned).Count!=0 ||

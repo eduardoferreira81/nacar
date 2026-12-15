@@ -587,6 +587,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private readonly List<VisualActor> actors = new List<VisualActor>();
     private readonly List<VisualActor> hubActors = new List<VisualActor>();
     private readonly List<int> owned = new List<int>();
+    private readonly List<int> favoriteHeroes = new List<int>();
+    private bool favoritesOnly;
     private readonly List<int>[] formationPresets={new List<int>(),new List<int>(),new List<int>()};
     private bool formationPresetsOpen;
     private readonly List<int> crew = new List<int>();
@@ -1247,6 +1249,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             highestUnlockedStage=Mathf.Clamp(PlayerPrefs.GetInt("nacar_unlocked_stage",stage),stage,Mathf.Max(1,CampaignStageCount));
             summons = Mathf.Max(0,PlayerPrefs.GetInt("nacar_summons", 0));
             ParseIds(PlayerPrefs.GetString("nacar_owned", "0,1,2"), owned);
+            ParseIds(PlayerPrefs.GetString("nacar_favorites", ""), favoriteHeroes);
+            favoriteHeroes.RemoveAll(id=>!owned.Contains(id));
             ParseIds(PlayerPrefs.GetString("nacar_crew", "0,1,2"), crew);
         }
         if (owned.Count == 0) owned.AddRange(new[] { 0, 1, 2 });
@@ -1451,6 +1455,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             foreach(string prefix in new[]{"nacar_level_","nacar_xp_","nacar_rank_","nacar_ascension_","nacar_skill_"}) integerKeys.Add(prefix+h.id);
         for(int i=1;i<=CampaignRegions.Length*StagesPerRegion;i++) integerKeys.Add("nacar_stage_stars_"+i.ToString("D4"));
         stringKeys.AddRange(new[]{"nacar_energy_tick","nacar_owned","nacar_crew","nacar_relic_attack","nacar_relics_v2","nacar_relics_v3","nacar_relics_v4","nacar_relics_v5"});
+        stringKeys.Add("nacar_favorites");
         for(int i=0;i<NacarFormationPresets.Count;i++) stringKeys.Add("nacar_formation_"+i);
     }
 
@@ -1506,6 +1511,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PlayerPrefs.SetInt("nacar_auto_target_policy",(int)automaticTargetPolicy);
         PlayerPrefs.SetInt("nacar_battle_speed",battleSpeed);
         PlayerPrefs.SetString("nacar_owned", string.Join(",", owned.Select(x => x.ToString()).ToArray()));
+        PlayerPrefs.SetString("nacar_favorites", string.Join(",", favoriteHeroes.Select(x => x.ToString()).ToArray()));
         PlayerPrefs.SetString("nacar_crew", string.Join(",", crew.Select(x => x.ToString()).ToArray()));
         for(int i=0;i<formationPresets.Length;i++) PlayerPrefs.SetString("nacar_formation_"+i,NacarFormationPresets.Encode(formationPresets[i]));
         PlayerPrefs.SetString("nacar_relic_attack", string.Join(",", relics.Select(x => x.attack.ToString()).ToArray()));
@@ -3516,7 +3522,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             crewRoleFilter=crewRoleFilter>=3?-1:crewRoleFilter+1;
             crewScrollPosition=1f;
-            var matches=SortCollection(owned.Where(id=>(crewRoleFilter<0 || (int)Roster[id].role==crewRoleFilter) &&
+            var matches=SortCollection(owned.Where(id=>(!favoritesOnly || favoriteHeroes.Contains(id)) && (crewRoleFilter<0 || (int)Roster[id].role==crewRoleFilter) &&
                 HeroMatches(Roster[id],crewSearch)),crewSort).ToList();
             if(matches.Count>0 && !matches.Contains(selectedHero)) selectedHero=matches[0];
             RenderPage();
@@ -3526,13 +3532,22 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(sort.GetComponent<RectTransform>(),new Vector2(.62f,1),new Vector2(1,1),new Vector2(0,1),new Vector2(4,-131),new Vector2(-72,-92));
         var search=MakeCollectionSearch(left.transform,crewSearch,value=>{
             crewSearch=value;crewScrollPosition=1;
-            var matches=SortCollection(owned.Where(id=>(crewRoleFilter<0 || (int)Roster[id].role==crewRoleFilter) &&
+            var matches=SortCollection(owned.Where(id=>(!favoritesOnly || favoriteHeroes.Contains(id)) && (crewRoleFilter<0 || (int)Roster[id].role==crewRoleFilter) &&
                 HeroMatches(Roster[id],value)),crewSort).ToList();
             if(matches.Count>0 && !matches.Contains(selectedHero)) { selectedHero=matches[0];pendingSkillUpgrade=-1;pendingPromotion=-1; }
             RenderPage();
         });
-        Position(search.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(64,-177),new Vector2(-72,-137));
-        var visibleOwned=SortCollection(owned.Where(id=>(crewRoleFilter<0 || (int)Roster[id].role==crewRoleFilter) &&
+        Position(search.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(.68f,1),new Vector2(0,1),new Vector2(64,-177),new Vector2(-4,-137));
+        var favorites=MakeButton(left.transform,favoritesOnly?"★ ATIVOS":"☆ TODOS",new Color(.15f,.25f,.25f),gold,11,()=>
+        {
+            favoritesOnly=!favoritesOnly; crewScrollPosition=1;
+            var matches=SortCollection(owned.Where(id=>(!favoritesOnly || favoriteHeroes.Contains(id)) &&
+                (crewRoleFilter<0 || (int)Roster[id].role==crewRoleFilter) && HeroMatches(Roster[id],crewSearch)),crewSort).ToList();
+            if(matches.Count>0 && !matches.Contains(selectedHero)) selectedHero=matches[0];
+            RenderPage();
+        });
+        Position(favorites.GetComponent<RectTransform>(),new Vector2(.68f,1),new Vector2(1,1),new Vector2(0,1),new Vector2(4,-177),new Vector2(-72,-137));
+        var visibleOwned=SortCollection(owned.Where(id=>(!favoritesOnly || favoriteHeroes.Contains(id)) && (crewRoleFilter<0 || (int)Roster[id].role==crewRoleFilter) &&
             HeroMatches(Roster[id],crewSearch)),crewSort).ToList();
         var viewport=MakePanel(left.transform,"Roster viewport",new Color(.01f,.04f,.045f,.015f));
         Position(viewport.rectTransform,new Vector2(0,0),new Vector2(1,1),new Vector2(.5f,.5f),new Vector2(64,64),new Vector2(-72,-185));
@@ -3557,7 +3572,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             float rowTop=-i*rowHeight;
             Position(card.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,rowTop-rowHeight+3),new Vector2(0,rowTop));
             var portrait=card.GetComponentInChildren<Text>();
-            portrait.text=h.name.ToUpper()+"   ·   NV. "+levels[id]+"\n"+h.rarity.ToUpper()+"  /  "+h.role.ToString().ToUpper();
+            portrait.text=(favoriteHeroes.Contains(id)?"★  ":"")+h.name.ToUpper()+"   ·   NV. "+levels[id]+"\n"+h.rarity.ToUpper()+"  /  "+h.role.ToString().ToUpper();
             portrait.fontSize=13; portrait.alignment=TextAnchor.MiddleLeft;
             Position(portrait.rectTransform,new Vector2(.21f,0),new Vector2(.98f,1),new Vector2(0,.5f),new Vector2(2,1),new Vector2(-2,-1));
             AddPortrait(card.transform,h,new Vector2(.025f,.08f),new Vector2(.17f,.92f));
@@ -3568,7 +3583,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(visibleOwned.Count==0)
         {
             var empty=MakeText(listRect,"Empty roster",14,muted,TextAnchor.UpperCenter,FontStyle.Normal);
-            empty.text="Nenhum navegante encontrado.";
+            empty.text=favoritesOnly?"Nenhum favorito neste filtro.":"Nenhum navegante encontrado.";
             Position(empty.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,-70),Vector2.zero);
         }
         Canvas.ForceUpdateCanvases();
@@ -3588,7 +3603,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         detailScroll.content=detailRect; detailScroll.viewport=detailViewport.rectTransform;
         Transform details=detailRect;
         var name=MakeText(details,"Hero name",30,ink,TextAnchor.MiddleLeft,FontStyle.Bold); name.text=selected.name;
-        Position(name.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-45),new Vector2(-10,-3));
+        Position(name.rectTransform,new Vector2(0,1),new Vector2(.52f,1),new Vector2(0,1),new Vector2(10,-45),new Vector2(-4,-3));
+        var favorite=MakeButton(info.transform,favoriteHeroes.Contains(selected.id)?"★ FAVORITO":"☆ FAVORITAR",new Color(.19f,.27f,.25f),gold,11,()=>
+        {
+            NacarCollectionRules.ToggleFavorite(favoriteHeroes,selected.id);
+            SaveGame(); RenderPage();
+        });
+        Position(favorite.GetComponent<RectTransform>(),new Vector2(.52f,1),new Vector2(1,1),new Vector2(1,1),new Vector2(0,-38),new Vector2(-28,-6));
         var heroTitle=MakeText(details,"Hero title",17,gold,TextAnchor.MiddleLeft,FontStyle.Normal); heroTitle.text=selected.title;
         Position(heroTitle.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-78),new Vector2(-10,-46));
         var rarity=MakeText(details,"Hero rarity",13,gold,TextAnchor.MiddleLeft,FontStyle.Bold); rarity.text=selected.rarity.ToUpper()+"  ·  "+selected.role.ToString().ToUpper()+"\n"+selected.affinity.ToUpper()+"  ·  "+selected.faction.ToUpper();
