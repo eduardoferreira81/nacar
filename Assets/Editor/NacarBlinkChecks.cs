@@ -29,14 +29,14 @@ public static class NacarBlinkChecks
     {
         try
         {
-            foreach(string name in new[]{"Eshira","Nemi","Tavi","Orun","Veyra","Eloa"})
+            foreach(string name in new[]{"Eshira","Nemi","Tavi","Orun","Veyra","Eloa","Saira"})
             {
                 var prefab=Resources.Load<GameObject>("Characters/Models/"+name+"Rigged");
                 if(prefab==null) throw new Exception("Prefab ausente: "+name);
                 var animator=prefab.GetComponentInChildren<Animator>(true);
                 if(animator==null || animator.runtimeAnimatorController==null) throw new Exception("Animator ausente: "+name);
                 var clips=animator.runtimeAnimatorController.animationClips;
-                foreach(string state in new[]{"Idle",name=="Tavi" || name=="Eloa"?"Attack":name=="Orun"?"Guard":"Cast"})
+                foreach(string state in new[]{"Idle",name=="Tavi" || name=="Eloa"?"Attack":name=="Orun" || name=="Saira"?"Guard":"Cast"})
                 {
                     var clip=clips.FirstOrDefault(c=>c.name==state);
                     if(clip==null) throw new Exception("Clip ausente: "+name+"/"+state);

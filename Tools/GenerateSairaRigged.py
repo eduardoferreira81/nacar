@@ -45,8 +45,9 @@ g.sphere('Hair crown',(0,-.04,2.06),(.18,.16,.15),'hair','head')
 g.sphere('Nose',(0,.15,1.95),(.024,.034,.037),'skin','head')
 g.curved_tube('Mouth',[(-.042,.136,1.89),(0,.151,1.883),(.042,.136,1.89)],.007,'cloth','head',[.3,1,.3])
 for side in (-1,1):
-    g.sphere('Eye',(side*.061,.145,1.99),(.032,.016,.018),'shell','head',18,12)
-    g.sphere('Iris',(side*.061,.159,1.99),(.014,.009,.016),'pearl','head',16,10)
+    eye_bone='eye.L' if side<0 else 'eye.R'
+    g.sphere('Eye',(side*.061,.145,1.99),(.032,.016,.018),'shell',eye_bone,18,12)
+    g.sphere('Iris',(side*.061,.159,1.99),(.014,.009,.016),'pearl',eye_bone,16,10)
     g.curved_tube('Upper eyelid',[(side*.030,.147,1.994),(side*.060,.158,2.010),(side*.093,.139,1.994)],.009,'hair','head',[.3,1,.3])
     g.curved_tube('Eyebrow',[(side*.028,.147,2.034),(side*.065,.151,2.045),(side*.107,.124,2.028)],.012,'hair','head',[.6,1,.25])
     g.sphere('Ear',(side*.157,0,1.95),(.035,.043,.065),'skin','head')
@@ -77,14 +78,23 @@ g.sphere('Baton pearl',(.55,.09,1.73),(.075,.075,.10),'pearl','hand.R')
 parts=[obj for obj in bpy.context.scene.objects if obj.type=='MESH']
 g.attach_rig(arm,parts); g.join_skin_meshes(parts).name='Saira_SkinnedMesh'
 arm.animation_data_create()
+def blink(frames):
+    for side in ('L','R'):
+        eye=arm.pose.bones['eye.'+side]
+        for frame,opening in frames:
+            eye.scale=(1,opening,1)
+            eye.keyframe_insert(data_path='scale',frame=frame,group=eye.name)
+        eye.scale=(1,1,1)
 neutral={name:(0,0,0) for name in ('chest','head','upper_arm.L','forearm.L','upper_arm.R','forearm.R')}
 idle=bpy.data.actions.new('Saira_Idle'); idle.use_fake_user=True; arm.animation_data.action=idle
 for frame,pose in [(1,neutral),(21,{'chest':(.016,0,0)}),(41,neutral),(61,{'head':(0,0,.04)}),(81,neutral)]:
     g.key_pose(arm,frame,pose)
+blink(((1,1),(28,1),(30,.07),(32,1),(63,1),(65,.07),(67,1),(81,1)))
 guard=bpy.data.actions.new('Saira_Guard'); guard.use_fake_user=True; arm.animation_data.action=guard
 for frame,pose in [(1,neutral),(10,{'upper_arm.L':(0,.55,0),'forearm.L':(0,.35,0)}),
     (18,{'upper_arm.L':(.12,.90,-.18),'forearm.L':(0,.50,0),'chest':(0,0,-.12)}),
     (28,{'upper_arm.L':(0,.48,0)}),(40,neutral)]: g.key_pose(arm,frame,pose)
+blink(((1,1),(19,1),(21,.07),(23,1),(40,1)))
 arm.animation_data.action=idle
 bpy.context.scene.frame_start=1; bpy.context.scene.frame_end=81; bpy.context.scene.frame_set(1)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(source,'saira-rigged-source-v01.blend'))
