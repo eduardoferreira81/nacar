@@ -23,6 +23,15 @@ public static class NacarRouteSegmentChecks
                 throw new Exception("Piso modular não encaixa na repetição de oito unidades.");
             CheckRegionalSegment("TrechoAgulhas","AgulhasRoute3D","Path",3.2f,8.875f);
             CheckRegionalSegment("TrechoTormentas","TormentasRoute3D","Paving",3f,9.25f);
+            var terminus=Resources.Load<GameObject>("Campaign/Scenery/TerminalAgulhas");
+            if(terminus==null || terminus.GetComponentsInChildren<Collider>(true).Length!=0)
+                throw new Exception("Terminal das Agulhas ausente.");
+            var landing=terminus.transform.Find("Pouso de pedra").GetComponent<MeshFilter>().sharedMesh;
+            var graduation=terminus.transform.Find("Graduação do pouso");
+            if(Mathf.Abs(landing.bounds.min.z)>.001f || Mathf.Abs(landing.vertices[0].x+3.2f)>.001f ||
+                Mathf.Abs(landing.bounds.max.y)>.001f || landing.normals[0].y<.99f ||
+                graduation==null || graduation.GetComponent<MeshFilter>().sharedMesh.vertexCount!=80)
+                throw new Exception("O terminal deve encaixar no trecho e manter a altura do piso.");
             var catalog=Resources.Load<TextAsset>("Campaign/regions");
             var catalogType=typeof(NacarGameBootstrap).GetNestedType("CampaignRegionCatalog",BindingFlags.NonPublic);
             var regions=(Array)catalogType.GetField("regions").GetValue(JsonUtility.FromJson(catalog.text,catalogType));
