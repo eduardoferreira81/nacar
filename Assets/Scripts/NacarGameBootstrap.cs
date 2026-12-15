@@ -3929,6 +3929,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         for(int i=0;i<2;i++)
         {
             Vector3 pos=new Vector3(-1.55f+i*3.1f,0f,3.1f+CampaignPathOffset());
+            CampaignRegionRecord region=CurrentBattleRegion();
+            if(region!=null && (region.key=="tormentas" || region.key=="espiral") && EnemyArchetype(i,campaignWave)!=0)
+            {
+                // Wide fins need lateral clearance from the foreground crew.
+                pos.x=i==0?-2.65f:2.65f;
+                pos.z-=.45f;
+            }
             actors.Add(BuildEnemyModel(i,pos));
         }
         foreach(var actor in actors) if(actor.root!=null) actor.root.gameObject.SetActive(true);

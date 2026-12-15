@@ -48,12 +48,14 @@ def build(region):
   o=bpy.data.objects.new('Weathered basalt',mesh); bpy.context.collection.objects.link(o); assign(o,key)
  def gate(y):
   for s in (-1,1):
-   cone(s*5.7,y,2.1,.48,.26,4.2,'Stone',8)
-   ring(s*5.7,y,3.7,.46,'Metal')
-   cone(s*5.7,y,4.6,.29,.02,1.2,'Energy',6)
+   # The arch springs above the combat sightline. Low side beacons remain
+   # visible beside the path without crossing the actors.
+   cone(s*8.4,y,4.0,.48,.26,8.0,'Stone',8)
+   for z in (1.0,4.0,7.6): ring(s*8.4,y,z,.46,'Metal')
+   cone(s*8.4,y,8.6,.29,.02,1.2,'Energy',6)
   for i in range(24):
    a=math.pi*i/24; b=math.pi*(i+1)/24
-   rod((5.7*math.cos(a),y,3.8+2.1*math.sin(a)),(5.7*math.cos(b),y,3.8+2.1*math.sin(b)),.14,'Metal')
+   rod((8.4*math.cos(a),y,7.6+2.1*math.sin(a)),(8.4*math.cos(b),y,7.6+2.1*math.sin(b)),.14,'Metal')
  if region=='Tormentas':
   bpy.ops.mesh.primitive_cube_add(size=1,location=(0,4.5,-.26))
   o=bpy.context.object; o.scale=(12,28,.42)
