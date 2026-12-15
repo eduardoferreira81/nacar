@@ -1603,7 +1603,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             yield return new WaitForSecondsRealtime(5f);
             int before=energy;
             RefreshEnergy();
-            if(before!=energy){SaveGame();UpdateResources();}
+            if(before!=energy)
+            {
+                SaveGame(); UpdateResources();
+                if(page==Page.Expedition && defeatPending) RenderPage();
+            }
         }
     }
 
@@ -3153,6 +3157,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         targetPickerOpen=false;
         supportPickerOpen=false; supportTarget=-1;
         if(next!=Page.Expedition && next!=Page.Settings) huntActive=false;
+        if(next!=Page.Expedition && next!=Page.Settings) defeatPending=false;
         if(next!=Page.Summon){pendingSummonAction=-1;summonOddsOpen=false;}
         if(battleStarted && next!=Page.Expedition && next!=Page.Settings)
         {
@@ -3180,7 +3185,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         page=next;
         UpdateFooterSelection();
         notice="";
-        if(page==Page.Expedition && !battleStarted) StartBattle();
+        if(page==Page.Expedition && !battleStarted && !defeatPending) StartBattle();
         if(page==Page.Bastion) battleStarted=false;
         SetWorldMode(page==Page.Expedition || page==Page.Summon,page==Page.Bastion);
         RenderPage();
@@ -3221,6 +3226,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private bool battleStarted;
     private bool victoryPending;
+    private bool defeatPending;
+    private int defeatRound,defeatWave;
+    private GameObject defeatRoot;
     private GameObject victoryRoot;
     private int victoryStage;
     private int victoryStars;
@@ -3230,6 +3238,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void RenderPage()
     {
+        if(defeatRoot!=null) { Destroy(defeatRoot); defeatRoot=null; }
         if(recruitDialog!=null) { Destroy(recruitDialog);recruitDialog=null; }
         if(equipmentDialog!=null) { Destroy(equipmentDialog);equipmentDialog=null; }
         if(summonDialog!=null){Destroy(summonDialog);summonDialog=null;}
@@ -6042,6 +6051,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         SetWorldMode(true);
         if(victoryPending){RenderVictory();return;}
+        if(defeatPending){RenderDefeat();return;}
         if(!battleStarted)
         {
             StartBattle();
@@ -7514,10 +7524,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(crew.All(id=>!heroHp.ContainsKey(id) || heroHp[id]<=0))
         {
             PlaySfx("combat-defeat-v01");
+            defeatRound=round; defeatWave=campaignWave;
             EndBattleSession();
-            huntActive=false;
-            notice="A tripulação recuou. Recuperação no bastião; tente outra formação.";
-            battleStarted=false; page=Page.Bastion; SetWorldMode(false);
+            defeatPending=true;
+            notice="";
             foreach(int id in crew) heroHp[id]=HeroMaxHp(id)/2;
             RenderPage();
             return;
@@ -8031,6 +8041,43 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         page=Page.Expedition;
         SetWorldMode(!instant,instant);
         RenderPage();
+    }
+
+    private void RenderDefeat()
+    {
+        var veil=MakePanel(uiSafeRoot,"Expedition retreat",new Color(.012f,.022f,.027f,.90f));
+        defeatRoot=veil.gameObject;
+        Stretch(veil.rectTransform,0,0,0,0);
+        var card=MakeFramedPanel(veil.transform,"Retreat report");
+        Position(card.rectTransform,new Vector2(.17f,.14f),new Vector2(.83f,.86f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var eyebrow=MakeText(card.transform,"Retreat region",14,gold,TextAnchor.MiddleCenter,FontStyle.Bold);
+        eyebrow.text=BattleRegionShortName().ToUpper()+"  ·  "+(huntActive?"CAÇADA "+huntTier:"FASE "+stage.ToString("00"));
+        Position(eyebrow.rectTransform,new Vector2(.06f,.84f),new Vector2(.94f,.95f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(card.transform,"Retreat title",32,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+        title.text="TRIPULAÇÃO EM RETIRADA";
+        Position(title.rectTransform,new Vector2(.05f,.68f),new Vector2(.95f,.84f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var report=MakeText(card.transform,"Retreat report details",18,muted,TextAnchor.MiddleCenter,FontStyle.Normal);
+        RefreshEnergy();
+        report.text="Onda alcançada  "+defeatWave+" / 3   ·   Rodada "+defeatRound+
+            "\nA expedição terminou sem recompensas de vitória."+
+            "\nNova tentativa: "+ExpeditionEnergyCost+" de energia  ·  Saldo "+energy+" / "+MaxEnergy;
+        Position(report.rectTransform,new Vector2(.07f,.35f),new Vector2(.93f,.66f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var retry=MakeButton(card.transform,"TENTAR NOVAMENTE",new Color(.66f,.42f,.25f),Color.white,15,RetryDefeatedBattle);
+        retry.interactable=energy>=ExpeditionEnergyCost;
+        Position(retry.GetComponent<RectTransform>(),new Vector2(.06f,.17f),new Vector2(.48f,.32f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var change=MakeButton(card.transform,"TROCAR TRIPULAÇÃO",new Color(.13f,.29f,.30f),ink,15,()=>ChangePage(Page.Crew));
+        Position(change.GetComponent<RectTransform>(),new Vector2(.52f,.17f),new Vector2(.94f,.32f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var back=MakeButton(card.transform,"VOLTAR AO BASTIÃO",new Color(.08f,.17f,.19f),gold,14,()=>ChangePage(Page.Bastion));
+        Position(back.GetComponent<RectTransform>(),new Vector2(.28f,.035f),new Vector2(.72f,.15f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+    }
+
+    private void RetryDefeatedBattle()
+    {
+        if(!defeatPending) return;
+        RefreshEnergy();
+        if(energy<ExpeditionEnergyCost) { RenderPage(); return; }
+        defeatPending=false;
+        ChangePage(Page.Expedition);
     }
 
     private void RenderVictory()

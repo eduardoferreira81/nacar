@@ -38,6 +38,11 @@ public static class NacarBattleHudPreview
     {
         intentPreview=true; compactPreview=true; EditorApplication.delayCall+=Render;
     }
+    public static void RenderRetreatFromCommandLine()
+    {
+        retreatPreview=true; compactPreview=true; EditorApplication.delayCall+=Render;
+    }
+    static bool retreatPreview;
     static bool intentPreview;
     static bool statusPreview;
     static bool compactPreview;
@@ -92,6 +97,11 @@ public static class NacarBattleHudPreview
                 hp[1]=Math.Max(1,hp[1]-35); hp[4]=Math.Max(1,hp[4]-22);
                 Invoke("RequestManualSpecial");
             }
+            if(retreatPreview)
+            {
+                Set("battleStarted",false); Set("defeatPending",true);
+                Set("defeatWave",2); Set("defeatRound",7);
+            }
             Invoke("RenderPage");
             if(statusPreview)
             {
@@ -106,7 +116,7 @@ public static class NacarBattleHudPreview
             string root=Directory.GetParent(Application.dataPath).FullName;
             string output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","UI"));
             Directory.CreateDirectory(output);
-            File.WriteAllBytes(Path.Combine(output,intentPreview?"nacar-enemy-intents.png":huntPreview?"nacar-hunt-contracts.png":supportPreview?"nacar-support-picker.png":pickerPreview?"nacar-target-picker.png":statusPreview?"nacar-battle-statuses.png":compactPreview?"nacar-battle-hud-compact.png":"nacar-battle-hud.png"),pixels.EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(output,retreatPreview?"nacar-retreat.png":intentPreview?"nacar-enemy-intents.png":huntPreview?"nacar-hunt-contracts.png":supportPreview?"nacar-support-picker.png":pickerPreview?"nacar-target-picker.png":statusPreview?"nacar-battle-statuses.png":compactPreview?"nacar-battle-hud-compact.png":"nacar-battle-hud.png"),pixels.EncodeToPNG());
             Debug.Log("NACAR_BATTLE_HUD_PREVIEW_READY");
         }
         catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }
