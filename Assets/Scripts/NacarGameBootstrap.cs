@@ -3716,11 +3716,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(heading.rectTransform,new Vector2(.06f,.82f),new Vector2(.94f,.96f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         for(int i=0;i<3;i++)
         {
+            var wave=ResolveWave(region,previewRoute,i+1);
+            var label=MakeText(card.transform,"Encontro "+i,14,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
+            label.text="ONDA "+(i+1)+(wave==null?"":"  /  "+wave.name.ToUpper());
+            Position(label.rectTransform,new Vector2(.08f,.66f-i*.18f),new Vector2(.92f,.72f-i*.18f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
             var line=MakeText(card.transform,"Relato "+i,17,gold,TextAnchor.MiddleLeft,FontStyle.Normal);
-            line.text="ONDA "+(i+1)+"  ·  "+(region!=null && region.story!=null && i<region.story.Length?region.story[i]:"");
+            line.text=region!=null && region.story!=null && i<region.story.Length?region.story[i]:"";
             line.resizeTextForBestFit=true; line.resizeTextMinSize=11; line.resizeTextMaxSize=17;
-            float y=.59f-i*.18f;
-            Position(line.rectTransform,new Vector2(.08f,y),new Vector2(.92f,y+.17f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            float y=.575f-i*.18f;
+            Position(line.rectTransform,new Vector2(.08f,y),new Vector2(.92f,y+.085f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         }
         var close=MakeButton(card.transform,"FECHAR",new Color(.12f,.26f,.27f),ink,14,()=>{campaignStoryOpen=false;RenderPage();});
         Position(close.GetComponent<RectTransform>(),new Vector2(.32f,.035f),new Vector2(.68f,.14f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
