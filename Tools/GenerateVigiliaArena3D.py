@@ -233,12 +233,15 @@ def make_lantern(x,y,scale=1.0):
 
 def floating_island(x,y,z,rx,ry,height):
     verts=[]; faces=[]; segments=48
-    rings=[(1.0,z),(0.86,z-height*.20),(0.66,z-height*.48),(0.39,z-height*.78),(0.12,z-height)]
+    # Broad weathered shoulders taper into uneven basalt strata.
+    rings=[(1.0,z),(1.02,z-height*.07),(.89,z-height*.20),(.78,z-height*.34),
+           (.66,z-height*.48),(.50,z-height*.63),(.34,z-height*.78),(.12,z-height)]
     for ring_index,(factor,ring_z) in enumerate(rings):
         for i in range(segments):
             a=math.tau*i/segments
-            wobble=1+.08*math.sin(a*5+ring_index*.7)+.035*math.cos(a*9)
-            verts.append((x+math.cos(a)*rx*factor*wobble,y+math.sin(a)*ry*factor*wobble,ring_z))
+            wobble=1+.11*math.sin(a*5+ring_index*.7)+.055*math.cos(a*9+ring_index*.4)
+            dz=height*.045*math.sin(a*7+ring_index*.8) if ring_index else 0
+            verts.append((x+math.cos(a)*rx*factor*wobble,y+math.sin(a)*ry*factor*wobble,ring_z+dz))
     for ring in range(len(rings)-1):
         for i in range(segments):
             a=ring*segments+i; b=ring*segments+(i+1)%segments
@@ -249,9 +252,29 @@ def floating_island(x,y,z,rx,ry,height):
     for i in range(segments): faces.append((last+i,tip,last+(i+1)%segments))
     mesh=bpy.data.meshes.new("Floating basalt island mesh"); mesh.from_pydata(verts,[],faces); mesh.materials.append(MATS["Basalt"]); mesh.update()
     island=bpy.data.objects.new("Distant floating island • basalt root",mesh); bpy.context.collection.objects.link(island)
-    for poly in mesh.polygons: poly.use_smooth=True
-    # A pale, organic cap and saltgrass make the island read as inhabited land.
-    uv_sphere("Distant floating island • grass crown",(x,y,z+.30),(rx*.86,ry*.86,.32),"CoralVine",24,12)
+    for poly in mesh.polygons: poly.use_smooth=False
+    # Connect the crown to the actual rim with a sloping mesh.
+    crown_verts=[]; crown_faces=[]
+    for ring in range(5):
+        t=ring/4
+        for i in range(segments):
+            a=math.tau*i/segments
+            wobble=1+.11*math.sin(a*5)+.055*math.cos(a*9)
+            crown_verts.append((x+math.cos(a)*rx*t*wobble,y+math.sin(a)*ry*t*wobble,
+                                z+.42*(1-t*t)+.10*math.sin(a*5)*t*(1-t)))
+    for ring in range(4):
+        for i in range(segments):
+            a=ring*segments+i; b=ring*segments+(i+1)%segments
+            crown_faces.append((a,a+segments,b+segments,b))
+    crown_mesh=bpy.data.meshes.new("Saltgrass crown")
+    crown_mesh.from_pydata(crown_verts,[],crown_faces); crown_mesh.materials.append(MATS["CoralVine"]); crown_mesh.update()
+    crown=bpy.data.objects.new("Distant floating island • saltgrass crown",crown_mesh)
+    bpy.context.collection.objects.link(crown)
+    for poly in crown_mesh.polygons: poly.use_smooth=True
+    cylinder("Distant floating island • observatory footing",(x,y,z+.50),rx*.22,.24,"PearlStone",16)
+    cylinder("Distant floating island • observatory drum",(x,y,z+1.15),rx*.16,1.1,"PearlStone",16)
+    cylinder("Distant floating island • observatory roof",(x,y,z+1.90),rx*.20,.65,"GlazedNacre",16,.04)
+    torus("Distant floating island • roof rim",(x,y,z+1.62),rx*.18,.065,"AgedBrass",major_segments=32)
     for i in range(5):
         a=math.tau*i/5+random.random()*.3
         px=x+math.cos(a)*rx*.52; py=y+math.sin(a)*ry*.52
