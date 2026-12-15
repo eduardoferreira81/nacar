@@ -84,6 +84,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public string arenaPrefabResource;
         public string skyResource;
         public string horizonStyle;
+        public string horizonPrefabResource;
         public bool arenaAdvancesBetweenWaves;
         public float waveAdvanceDistance;
         public float[] encounterOffsets;
@@ -469,7 +470,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     errors.Add(region.name+": composição inválida na onda "+(i+1)+".");
             }
             if(string.IsNullOrWhiteSpace(region.skyResource) || Resources.Load<Texture2D>(region.skyResource)==null) errors.Add(region.name + ": céu regional ausente.");
-            if(region.horizonStyle!="vigilia" && region.horizonStyle!="agulhas" && region.horizonStyle!="tormentas" && region.horizonStyle!="espiral") errors.Add(region.name + ": estilo de horizonte inválido.");
+            if(!string.IsNullOrWhiteSpace(region.horizonPrefabResource))
+            {
+                if(Resources.Load<GameObject>(region.horizonPrefabResource)==null) errors.Add(region.name+": prefab do horizonte 3D não encontrado em Resources/"+region.horizonPrefabResource+".");
+            }
+            else if(!string.IsNullOrWhiteSpace(region.horizonStyle) && region.horizonStyle!="vigilia" && region.horizonStyle!="agulhas" && region.horizonStyle!="tormentas" && region.horizonStyle!="espiral") errors.Add(region.name + ": estilo de horizonte inválido.");
             if(string.IsNullOrWhiteSpace(region.enemy0Name) || string.IsNullOrWhiteSpace(region.enemy1Name) || string.IsNullOrWhiteSpace(region.enemy1BossName)) errors.Add(region.name + ": nomes de inimigos ou chefe ausentes.");
             if(!ValidAffinities.Contains(region.enemy0Affinity) || !ValidAffinities.Contains(region.enemy1Affinity) || !ValidAffinities.Contains(region.enemyBossAffinity)) errors.Add(region.name + ": afinidade ausente ou fora do catálogo para um inimigo.");
             if(string.IsNullOrWhiteSpace(region.enemy0SkillName) || (region.enemy0SkillType!="pierce" && region.enemy0SkillType!="delay" && region.enemy0SkillType!="sweep") || region.enemy0SkillDamage<=0) errors.Add(region.name + ": técnica do primeiro inimigo inválida.");
@@ -533,6 +538,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private readonly Dictionary<string,GameObject> regionalArenaDressing=new Dictionary<string,GameObject>(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,GameObject> regionalArenaModels=new Dictionary<string,GameObject>(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,GameObject> regionalHorizons=new Dictionary<string,GameObject>(StringComparer.OrdinalIgnoreCase);
+    private string loadedArenaRegionKey;
     private readonly Dictionary<string,Material> regionalSkies=new Dictionary<string,Material>(StringComparer.OrdinalIgnoreCase);
     private GameObject sharedArenaFallback;
     private GameObject summonAltarRoot;
@@ -1575,7 +1581,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
 
         BuildRegionalArenaDressing();
-        LoadRegionalArenaModels();
     }
 
     private void BuildIrregularHallPavers(Transform parent,Material[] stoneMaterials,Material[] seamMaterials,float minX,float maxX,float minZ,float maxZ)
@@ -1720,31 +1725,47 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         return root;
     }
 
-    private void LoadRegionalArenaModels()
+    private void LoadRegionalArenaModels(CampaignRegionRecord region)
     {
+        string key=region==null?string.Empty:region.key;
+        if(loadedArenaRegionKey==key) return;
+        foreach(GameObject old in regionalArenaModels.Values)
+            if(old!=null) { old.SetActive(false); Destroy(old); }
+        foreach(GameObject old in regionalHorizons.Values)
+            if(old!=null) { old.SetActive(false); Destroy(old); }
         regionalArenaModels.Clear();
-        foreach(CampaignRegionRecord region in CampaignRegions)
+        regionalHorizons.Clear();
+        loadedArenaRegionKey=key;
+        if(region==null || string.IsNullOrWhiteSpace(region.arenaPrefabResource)) return;
+        GameObject prefab=Resources.Load<GameObject>(region.arenaPrefabResource);
+        if(prefab==null)
         {
-            if(region==null || string.IsNullOrWhiteSpace(region.arenaPrefabResource)) continue;
-            GameObject prefab=Resources.Load<GameObject>(region.arenaPrefabResource);
-            if(prefab==null)
+            Debug.LogWarning("Arena 3D de "+region.name+" não encontrada em Resources/"+region.arenaPrefabResource+". Usando o blockout compartilhado.");
+            return;
+        }
+        GameObject instance=Instantiate(prefab,arenaWorld.transform,false);
+        instance.name="Ambiente 3D da região - "+region.key;
+        instance.transform.localPosition=Vector3.zero;
+        instance.transform.localRotation=Quaternion.identity;
+        instance.transform.localScale=Vector3.one;
+        instance.SetActive(false);
+        regionalArenaModels[region.key]=instance;
+        if(!string.IsNullOrWhiteSpace(region.horizonPrefabResource))
+        {
+            GameObject horizonPrefab=Resources.Load<GameObject>(region.horizonPrefabResource);
+            if(horizonPrefab!=null)
             {
-                Debug.LogWarning("Arena 3D de "+region.name+" não encontrada em Resources/"+region.arenaPrefabResource+". Usando o blockout compartilhado.");
-                continue;
-            }
-            GameObject instance=Instantiate(prefab,arenaWorld.transform,false);
-            instance.name="Ambiente 3D da região - "+region.key;
-            instance.transform.localPosition=Vector3.zero;
-            instance.transform.localRotation=Quaternion.identity;
-            instance.transform.localScale=Vector3.one;
-            instance.SetActive(false);
-            regionalArenaModels[region.key]=instance;
-            if(!string.IsNullOrWhiteSpace(region.horizonStyle))
-            {
-                GameObject horizon=NacarRegionalHorizon.Build(region.horizonStyle,arenaWorld.transform);
+                GameObject horizon=Instantiate(horizonPrefab,arenaWorld.transform,false);
+                horizon.name="Horizonte 3D da região - "+region.key;
                 horizon.SetActive(false);
                 regionalHorizons[region.key]=horizon;
             }
+        }
+        else if(!string.IsNullOrWhiteSpace(region.horizonStyle))
+        {
+            GameObject horizon=NacarRegionalHorizon.Build(region.horizonStyle,arenaWorld.transform);
+            horizon.SetActive(false);
+            regionalHorizons[region.key]=horizon;
         }
     }
 
@@ -1940,6 +1961,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void SetWorldMode(bool battle,bool harborVisible=true)
     {
         CampaignRegionRecord activeRegion=CurrentBattleRegion();
+        if(battle && page!=Page.Summon) LoadRegionalArenaModels(activeRegion);
         bool regionalBattleSky=battle && page!=Page.Summon && activeRegion!=null &&
             !string.IsNullOrWhiteSpace(activeRegion.arenaPrefabResource);
         Material regionalSky=null;

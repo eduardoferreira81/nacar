@@ -225,6 +225,8 @@ Há dois modos de encontro. Com `arenaAdvancesBetweenWaves` ativado, a câmera e
 
 Para adicionar um cenário, modele a cena no Blender, exporte o FBX, configure materiais e escala no importador Unity, salve o prefab e registre a região no catálogo. O catálogo também define inimigos, ondas e céu. Valide os recursos e confira cada posição com a câmera de combate. O sistema atual desloca a formação com uma leve oscilação de passos. Animações de caminhada com ciclos de pernas próprios de cada personagem ainda precisam ser produzidas.
 
+O jogo instancia a arena da região selecionada ao entrar na batalha e libera a anterior ao trocar de região. Um horizonte próprio pode ser registrado em `horizonPrefabResource` com o caminho do prefab em `Resources`, sem a extensão. O prefab deve usar as mesmas coordenadas da arena. Quando esse campo está vazio, `horizonStyle` pode selecionar um dos horizontes existentes ou ficar vazio se a arena já contém a distância. O céu continua sendo um recurso panorâmico. Para percursos novos, mantenha a origem do encontro em Z zero e confira o enquadramento nos três valores de `encounterOffsets`.
+
 ## Códice e Kallun
 
 O Códice exibe o elenco em uma grade rolável, com filtros por função e estado de recrutamento. Cada ficha mostra título, afinidade, facção, biografia e técnica, com acesso à tripulação ou convocação. Os filtros reiniciam a rolagem.

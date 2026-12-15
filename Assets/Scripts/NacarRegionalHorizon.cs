@@ -69,6 +69,8 @@ public static class NacarRegionalHorizon
             mesh.RecalculateNormals();mesh.RecalculateBounds();
             go.AddComponent<MeshFilter>().sharedMesh=mesh;
             var material=new Material(Resources.Load<Material>("NacarStandard"));
+            var ownership=parent.GetComponent<NacarHorizonResources>();
+            if(ownership!=null) { ownership.owned.Add(mesh); ownership.owned.Add(material); }
             material.color=color; material.SetFloat("_Metallic",metallic);
             if(emission){material.EnableKeyword("_EMISSION");material.SetColor("_EmissionColor",color*.35f);}
             var renderer=go.AddComponent<MeshRenderer>();
@@ -80,6 +82,7 @@ public static class NacarRegionalHorizon
     {
         var root=new GameObject("Horizonte 3D - "+style);
         root.transform.SetParent(parent,false);
+        root.AddComponent<NacarHorizonResources>();
         int seed=style=="vigilia"?481:style=="agulhas"?592:style=="tormentas"?713:824;
         var random=new System.Random(seed);
         var stone=new Geometry();var detail=new Geometry();var rings=new Geometry();
