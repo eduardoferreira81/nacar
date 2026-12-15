@@ -13,6 +13,17 @@ public static class NacarEshiraAssetSetup
         NacarProjectSetup.BuildWindowsDevelopmentWindow();
     }
 
+    public static void PrepareNeedleSentinelFromCommandLine()
+    {
+        try
+        {
+            PrepareCharacterFromCommandLine("NeedleSentinel","needle-sentinel","Attack");
+            Debug.Log("NEEDLE_SENTINEL_PIPELINE_COMPLETE");
+            EditorApplication.Exit(0);
+        }
+        catch(System.Exception e){Debug.LogException(e); EditorApplication.Exit(1);}
+    }
+
     public static void PrepareIonMantaFromCommandLine()
     {
         try

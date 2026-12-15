@@ -102,6 +102,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public int bossDamage;
         public string enemy0ArtResource;
         public string enemy1ArtResource;
+        public string enemy0ModelResource;
+        public string enemy1ModelResource;
+        public string bossModelResource;
+        public float enemy0ModelScale;
+        public float enemy1ModelScale;
+        public float bossModelScale;
         public float enemy0Scale;
         public float enemy1Scale;
         public float enemyBossScale;
@@ -181,8 +187,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private static RarityRecord[] rarityRates;
     private static CampaignRegionRecord[] campaignRegions;
     private static readonly Dictionary<string,GameObject> heroModelCache=new Dictionary<string,GameObject>(StringComparer.Ordinal);
-    private static GameObject salineGuardianPrefab;
-    private static GameObject ionMantaPrefab;
+    private readonly Dictionary<string,GameObject> enemyModelCache=new Dictionary<string,GameObject>();
     private static string GuaranteeRarityLabel
     {
         get { return rarityRates==null?string.Empty:string.Join("+",rarityRates.Where(rate=>rate!=null && rate.guaranteeEligible).Select(rate=>rate.name)); }
@@ -463,6 +468,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(string.IsNullOrWhiteSpace(region.shortName)) errors.Add(region.name + ": nome curto ausente.");
             if(!string.IsNullOrWhiteSpace(region.arenaPrefabResource) && Resources.Load<GameObject>(region.arenaPrefabResource)==null) errors.Add(region.name + ": prefab 3D de arena não encontrado em Resources/"+region.arenaPrefabResource+".");
             if(region.waveAdvanceDistance<=0f) errors.Add(region.name + ": distância de avanço entre ondas inválida.");
+            ValidateEnemyModel(region.name+" / primeiro",region.enemy0ModelResource,region.enemy0ModelScale,errors);
+            ValidateEnemyModel(region.name+" / segundo",region.enemy1ModelResource,region.enemy1ModelScale,errors);
+            ValidateEnemyModel(region.name+" / chefe",region.bossModelResource,region.bossModelScale,errors);
             if(region.encounterOffsets==null || region.encounterOffsets.Length!=3 ||
                region.encounterOffsets.Any(v=>float.IsNaN(v) || float.IsInfinity(v)) ||
                region.encounterOffsets[0]!=0f ||
@@ -494,6 +502,24 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(string.IsNullOrWhiteSpace(region.enemy0ArtResource) || Resources.Load<Texture2D>(region.enemy0ArtResource)==null) errors.Add(region.name + ": arte do primeiro inimigo ausente em Resources.");
             if(string.IsNullOrWhiteSpace(region.enemy1ArtResource) || Resources.Load<Texture2D>(region.enemy1ArtResource)==null) errors.Add(region.name + ": arte do segundo inimigo ausente em Resources.");
         }
+    }
+
+    private static void ValidateEnemyModel(string label,string path,float scale,List<string> errors)
+    {
+        if(string.IsNullOrWhiteSpace(path)) return;
+        if(float.IsNaN(scale) || float.IsInfinity(scale) || scale<=0f)
+            errors.Add(label+": escala do inimigo 3D inválida.");
+        var prefab=Resources.Load<GameObject>(path);
+        if(prefab==null) { errors.Add(label+": modelo de inimigo ausente: "+path+"."); return; }
+        var animator=prefab.GetComponentInChildren<Animator>(true);
+        var controller=animator==null?null:animator.runtimeAnimatorController as UnityEditor.Animations.AnimatorController;
+        if(animator==null || animator.avatar==null || !animator.avatar.isValid ||
+           prefab.GetComponentInChildren<SkinnedMeshRenderer>(true)==null ||
+           controller==null ||
+           !controller.parameters.Any(p=>p.name=="Attack" && p.type==AnimatorControllerParameterType.Trigger) ||
+           !controller.layers.SelectMany(layer=>layer.stateMachine.states)
+               .Any(state=>state.state.name=="Attack" && state.state.motion is AnimationClip && state.state.motion.averageDuration>0f))
+            errors.Add(label+": rig ou animação Attack inválidos: "+path+".");
     }
 
     private static string NormalizeRosterName(string value)
@@ -4159,39 +4185,29 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         CampaignRegionRecord region=CurrentBattleRegion();
         int archetype=EnemyArchetype(id,campaignWave);
         bool boss=archetype==2;
-        if(region!=null && (region.key=="tormentas" || region.key=="espiral") && archetype!=0)
+        string modelPath=region==null?null:archetype==0?region.enemy0ModelResource:
+            boss?region.bossModelResource:region.enemy1ModelResource;
+        if(!string.IsNullOrWhiteSpace(modelPath))
         {
-            if(ionMantaPrefab==null) ionMantaPrefab=Resources.Load<GameObject>("Characters/Models/IonMantaRigged");
-            if(ionMantaPrefab!=null)
+            if(!enemyModelCache.TryGetValue(modelPath,out GameObject prefab))
             {
-                Transform model=Instantiate(ionMantaPrefab,arenaWorld.transform,false).transform;
-                model.name=boss?"Arauto 3D - "+region.name:"Manta de Íon 3D";
+                prefab=Resources.Load<GameObject>(modelPath);
+                enemyModelCache[modelPath]=prefab;
+            }
+            if(prefab!=null)
+            {
+                Transform model=Instantiate(prefab,arenaWorld.transform,false).transform;
+                model.name="Inimigo 3D - "+EnemyName(id);
                 model.localPosition=position;
                 model.localRotation=Quaternion.identity;
-                float mantaScale=(boss?region.enemyBossScale:region.enemy1Scale)*1.55f;
-                model.localScale=Vector3.one*mantaScale;
+                float modelScale=archetype==0?region.enemy0ModelScale:boss?region.bossModelScale:region.enemy1ModelScale;
+                model.localScale=Vector3.one*modelScale;
                 var animator=model.GetComponentInChildren<Animator>(true);
                 if(animator!=null) animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
                 return new VisualActor{root=model,home=position,baseScale=model.localScale,
                     baseRotation=model.rotation,phase=id*1.6f,id=id,enemy=true,billboard=false};
             }
-        }
-        if(archetype==0 && region!=null && region.key=="vigilia")
-        {
-            if(salineGuardianPrefab==null) salineGuardianPrefab=Resources.Load<GameObject>("Characters/Models/SalineGuardianRigged");
-            if(salineGuardianPrefab!=null)
-            {
-                GameObject instance=Instantiate(salineGuardianPrefab,arenaWorld.transform,false);
-                Transform riggedRoot=instance.transform;
-                riggedRoot.name="Enemy 3D rigged - Guardião de Sal";
-                riggedRoot.localPosition=position;
-                riggedRoot.localRotation=Quaternion.identity;
-                riggedRoot.localScale=Vector3.one*1.60f;
-                Animator animator=riggedRoot.GetComponentInChildren<Animator>(true);
-                if(animator!=null) animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
-                return new VisualActor{root=riggedRoot,home=position,baseScale=riggedRoot.localScale,baseRotation=riggedRoot.rotation,phase=id*1.6f,id=id,enemy=true,billboard=false};
-            }
-            Debug.LogWarning("Prefab 3D rigado do Guardião de Sal ausente; usando arte 2.5D de reserva.");
+            Debug.LogWarning("Modelo de inimigo ausente: "+modelPath);
         }
         string artPath=region==null?string.Empty:archetype==0?region.enemy0ArtResource:region.enemy1ArtResource;
         Texture2D fullBody=Resources.Load<Texture2D>(artPath);
