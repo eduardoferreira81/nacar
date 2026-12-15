@@ -1045,7 +1045,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         if(dailyTaskDayStamp==CurrentLocalDayStamp()) return;
         ResetDailyTaskProgress();
-        SaveGame();
     }
     private void RecordDailySummons(int count)
     {
@@ -2454,7 +2453,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void RenderJourney()
     {
-        EnsureDailyTaskProgressIsCurrent();
+        if(dailyTaskDayStamp!=CurrentLocalDayStamp())
+        {
+            EnsureDailyTaskProgressIsCurrent();
+            SaveGame();
+        }
         var eyebrow=MakeText(content,"Journey eyebrow",12,gold,TextAnchor.MiddleLeft,FontStyle.Bold); eyebrow.text="BASTIÃO   /   ROTAS CURTAS";
         Position(eyebrow.rectTransform,new Vector2(.045f,.88f),new Vector2(.68f,.94f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var title=MakeText(content,"Journey title",34,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text="Jornada diária";
@@ -2918,7 +2921,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(purchaseNote.rectTransform,new Vector2(.48f,.13f),new Vector2(.95f,.17f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
         var shop=MakeButton(content,"LOJA DAS CORRENTES  ›",new Color(.20f,.22f,.34f),gold,13,()=>ChangePage(Page.Shop));
         Position(shop.GetComponent<RectTransform>(),new Vector2(.52f,.055f),new Vector2(.95f,.12f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
-        var details=MakeButton(left.transform,"VER CHANCES E ELENCO",new Color(.10f,.23f,.26f),gold,12,()=>{summonOddsOpen=true;summonOddsGuaranteed=false;summonOddsScroll=1f;RenderPage();});
+        var details=MakeButton(left.transform,"VER CHANCES E ELENCO",new Color(.10f,.23f,.26f),gold,12,()=>{summonOddsOpen=true;summonOddsGuaranteed=NacarSummonRules.IsGuaranteed(summons+1);summonOddsScroll=1f;RenderPage();});
         Position(details.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(22,-412),new Vector2(-22,-370));
     }
 
@@ -2979,7 +2982,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var explanation=MakeText(card.transform,"Odds explanation",13,muted,TextAnchor.UpperLeft,FontStyle.Normal);
         explanation.text=summonOddsGuaranteed?
             "Na garantia, apenas raridades elegíveis participam, com pesos proporcionais às chances base.":
-            "A cada 10 chamadas, a raridade é garantida. Dentro de cada raridade, inéditos têm prioridade.";
+            (NacarSummonRules.IsGuaranteed(summons+1)
+                ?"A próxima chamada de Conchas tem garantia. Consulte GARANTIA para as chances desta chamada."
+                :"Chances de uma chamada comum. A cada 10 chamadas de Conchas há garantia. Inéditos têm prioridade.");
         Position(explanation.rectTransform,new Vector2(.06f,.76f),new Vector2(.94f,.85f),new Vector2(0,1),Vector2.zero,Vector2.zero);
         var viewport=MakePanel(card.transform,"Odds viewport",new Color(.015f,.05f,.06f,.90f));
         Position(viewport.rectTransform,new Vector2(.06f,.19f),new Vector2(.94f,.74f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
@@ -2996,11 +3001,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             var pool=Roster.Where(h=>h.rarity==rate.name).ToArray();
             var fresh=pool.Where(h=>!owned.Contains(h.id)).ToArray();
             var eligible=fresh.Length>0?fresh:pool;
-            float chance=total>0f?rate.chance/total:0f;
+            float chance=NacarSummonRules.RarityProbability(rate.chance,total,!summonOddsGuaranteed || rate.guaranteeEligible);
             entries.Add(rate.name.ToUpper()+"  ·  "+chance.ToString("0.##%",CultureInfo.GetCultureInfo("pt-BR")));
             foreach(var hero in pool)
             {
-                float individual=eligible.Any(h=>h.id==hero.id) && eligible.Length>0?chance/eligible.Length:0f;
+                float individual=NacarSummonRules.IndividualProbability(chance,pool.Length,fresh.Length,owned.Contains(hero.id));
                 entries.Add("    "+hero.name+"  ·  "+individual.ToString("0.##%",CultureInfo.GetCultureInfo("pt-BR"))+
                     (individual==0f?"  ·  já descoberto":""));
             }
@@ -3485,7 +3490,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private int PickHero()
     {
-        if(summons%10==0) return PickGuaranteedHighHero();
+        if(NacarSummonRules.IsGuaranteed(summons)) return PickGuaranteedHighHero();
         float roll=UnityEngine.Random.value;
         float cumulative=0f;
         foreach(RarityRecord rarity in rarityRates)

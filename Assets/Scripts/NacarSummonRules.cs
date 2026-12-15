@@ -1,0 +1,23 @@
+using System;
+using System.Collections.Generic;
+
+public static class NacarSummonRules
+{
+    // The pearl exchange is independent of the paid Conchas counter.
+    public static bool IsGuaranteed(int completedCalls)
+    {
+        return completedCalls>0 && completedCalls%10==0;
+    }
+
+    public static float RarityProbability(float weight,float eligibleWeight,bool eligible)
+    {
+        return eligible && weight>0f && eligibleWeight>0f?weight/eligibleWeight:0f;
+    }
+
+    public static float IndividualProbability(float rarityChance,int poolCount,int undiscoveredCount,bool owned)
+    {
+        if(poolCount<=0 || rarityChance<=0f) return 0f;
+        if(undiscoveredCount>0) return owned?0f:rarityChance/Math.Min(poolCount,undiscoveredCount);
+        return rarityChance/poolCount;
+    }
+}
