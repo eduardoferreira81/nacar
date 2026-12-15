@@ -8,7 +8,7 @@ def build(region):
  bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False)
  bpy.context.preferences.filepaths.save_version=0
  folder=os.path.join(ROOT,'Assets','Art','Environments',region); os.makedirs(folder,exist_ok=True)
- colors={'Rock':(.20,.24,.34),'Stone':(.46,.48,.58),'Metal':(.66,.47,.25),
+ colors={'Rock':(.20,.24,.34),'Stone':(.46,.48,.58),'Paving':(.46,.48,.58),'Metal':(.66,.47,.25),
          'Energy':(.30,.68,.90),'Glass':(.48,.69,.65),'Cloth':(.40,.39,.61)}
  if region=='Espiral': colors.update({'Rock':(.25,.29,.31),'Stone':(.67,.63,.53),'Energy':(.37,.84,.73)})
  mats={}
@@ -55,9 +55,16 @@ def build(region):
    a=math.pi*i/24; b=math.pi*(i+1)/24
    rod((5.7*math.cos(a),y,3.8+2.1*math.sin(a)),(5.7*math.cos(b),y,3.8+2.1*math.sin(b)),.14,'Metal')
  if region=='Tormentas':
-  for y in range(-9,19):
-   bpy.ops.mesh.primitive_cube_add(size=1,location=(0,y,-.22)); o=bpy.context.object; o.scale=(12,.99,.42)
-   bpy.ops.object.transform_apply(location=False,rotation=False,scale=True); assign(o,'Stone')
+  bpy.ops.mesh.primitive_cube_add(size=1,location=(0,4.5,-.26))
+  o=bpy.context.object; o.scale=(12,28,.42)
+  bpy.ops.object.transform_apply(location=False,rotation=False,scale=True); assign(o,'Rock')
+  mesh=bpy.data.meshes.new('Continuous storm paving')
+  mesh.from_pydata([(-6,-9.5,0),(6,-9.5,0),(6,18.5,0),(-6,18.5,0)],[],[(0,1,2,3)])
+  mesh.update()
+  uv=mesh.uv_layers.new(name='World paving UV')
+  for loop in mesh.loops:
+   v=mesh.vertices[loop.vertex_index].co; uv.data[loop.index].uv=(v.x*.18,v.y*.18)
+  o=bpy.data.objects.new('Storm paving',mesh); bpy.context.collection.objects.link(o); assign(o,'Paving')
   for s in (-1,1):
    rod((s*5.8,-9,.05),(s*5.8,18,.05),.10,'Metal')
    for y in range(-7,20,4):
@@ -74,7 +81,11 @@ def build(region):
     ring(x,y,4.1,2,'Energy')
  else:
   cone(0,0,-.65,13,13,1.2,'Rock',96)
-  cone(0,0,-.02,12.6,12.6,.12,'Stone',96)
+  floor=cone(0,0,-.02,12.6,12.6,.12,'Paving',96)
+  uv=floor.data.uv_layers.active
+  for loop in floor.data.loops:
+   v=floor.data.vertices[loop.vertex_index].co
+   uv.data[loop.index].uv=(v.x*.18,v.y*.18)
   for r in (4.8,5.1,10.8,12): ring(0,0,.07,r,'Metal')
   for i in range(24):
    a=math.tau*i/24

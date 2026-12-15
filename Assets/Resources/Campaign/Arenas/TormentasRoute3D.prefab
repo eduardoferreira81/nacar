@@ -96,23 +96,27 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -4637212620707022764, guid: f36e1da771fdea34aa6ba2397dd01e7b, type: 3}
       propertyPath: m_Materials.Array.data[0]
-      value: 
+      value:
       objectReference: {fileID: 2100000, guid: 2cc40cd60cfb0924f8e5ac5da0a509f5, type: 2}
     - target: {fileID: -3172563651073065424, guid: f36e1da771fdea34aa6ba2397dd01e7b, type: 3}
       propertyPath: m_Materials.Array.data[0]
-      value: 
+      value:
       objectReference: {fileID: 2100000, guid: 3676a99500f079d4ebbf5cc6cde274ce, type: 2}
+    - target: {fileID: 508443122259543370, guid: f36e1da771fdea34aa6ba2397dd01e7b, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value:
+      objectReference: {fileID: 2100000, guid: 913f6da1345938c428067f7c6e50cefc, type: 2}
     - target: {fileID: 919132149155446097, guid: f36e1da771fdea34aa6ba2397dd01e7b, type: 3}
       propertyPath: m_Name
       value: nacar-tormentas-arena-v01
       objectReference: {fileID: 0}
     - target: {fileID: 5373331325059910369, guid: f36e1da771fdea34aa6ba2397dd01e7b, type: 3}
       propertyPath: m_Materials.Array.data[0]
-      value: 
+      value:
       objectReference: {fileID: 2100000, guid: 337fe66149cd5ed4ba2898a79cd37e90, type: 2}
     - target: {fileID: 8285354524006321504, guid: f36e1da771fdea34aa6ba2397dd01e7b, type: 3}
       propertyPath: m_Materials.Array.data[0]
-      value: 
+      value:
       objectReference: {fileID: 2100000, guid: 6726ca5f4435bb542a61949b305514fd, type: 2}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: f36e1da771fdea34aa6ba2397dd01e7b, type: 3}

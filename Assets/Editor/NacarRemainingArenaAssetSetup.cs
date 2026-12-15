@@ -29,8 +29,8 @@ public static class NacarRemainingArenaAssetSetup
         importer.meshCompression=ModelImporterMeshCompression.Medium; importer.SaveAndReimport();
         string materialFolder=folder+"/Materials";
         if(!AssetDatabase.IsValidFolder(materialFolder)) AssetDatabase.CreateFolder(folder,"Materials");
-        string[] keys={"Rock","Stone","Metal","Energy","Glass","Cloth"};
-        Color[] colors={new Color(.20f,.24f,.34f),new Color(.46f,.48f,.58f),new Color(.66f,.47f,.25f),new Color(.30f,.68f,.90f),new Color(.48f,.69f,.65f),new Color(.40f,.39f,.61f)};
+        string[] keys={"Rock","Stone","Metal","Energy","Glass","Cloth","Paving"};
+        Color[] colors={new Color(.20f,.24f,.34f),new Color(.46f,.48f,.58f),new Color(.66f,.47f,.25f),new Color(.30f,.68f,.90f),new Color(.48f,.69f,.65f),new Color(.40f,.39f,.61f),Color.white};
         if(region=="Espiral"){colors[0]=new Color(.25f,.29f,.31f); colors[1]=new Color(.67f,.63f,.53f); colors[3]=new Color(.37f,.84f,.73f);}
         var materials=keys.Select((key,i)=>{
             string path=materialFolder+"/"+region.ToLowerInvariant()+"-"+key.ToLowerInvariant()+".mat";
@@ -38,6 +38,8 @@ public static class NacarRemainingArenaAssetSetup
             if(m==null){m=new Material(Shader.Find("Standard")); AssetDatabase.CreateAsset(m,path);}
             m.color=colors[i]; m.SetFloat("_Metallic",key=="Metal"?.72f:.12f);
             m.SetFloat("_Glossiness",key=="Energy"?.75f:.36f);
+            if(key=="Paving")
+                NacarPavingMaterials.Configure(m,region.ToLowerInvariant());
             if(key=="Energy"){m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor",colors[i]*.3f);}
             EditorUtility.SetDirty(m); return m;
         }).ToArray();

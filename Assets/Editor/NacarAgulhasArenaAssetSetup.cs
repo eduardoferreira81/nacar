@@ -32,8 +32,7 @@ public static class NacarAgulhasArenaAssetSetup
                 if(key=="Crystal"){mat.EnableKeyword("_EMISSION"); mat.SetColor("_EmissionColor",new Color(.05f,.28f,.31f));}
                 if(key=="Path")
                 {
-                    var slate=Resources.Load<Texture2D>("Environments/Vigilia/nacar-slate-color");
-                    if(slate!=null){mat.color=Color.white; mat.SetTexture("_MainTex",slate);}
+                    NacarPavingMaterials.Configure(mat,"agulhas");
                 }
                 EditorUtility.SetDirty(mat); return mat;
             }).ToArray();
