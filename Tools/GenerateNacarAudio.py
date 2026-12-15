@@ -1,0 +1,82 @@
+"""Synthesize original Nácar music and effects. Requires numpy; no external samples."""
+from pathlib import Path
+import wave
+import numpy as np
+
+OUT = Path(__file__).resolve().parents[1] / "Assets/Resources/Audio"
+OUT.mkdir(parents=True, exist_ok=True)
+SR = 44100
+RNG = np.random.default_rng(821)
+SCALE = [0, 2, 3, 7, 9, 12, 14]
+
+def note(midi):
+    return 440 * 2 ** ((midi-69)/12)
+
+def tone(midi, duration, voice):
+    t = np.arange(int(duration*SR))/SR
+    f = note(midi)
+    if voice == "bell":
+        y = (np.sin(2*np.pi*f*t) + .38*np.sin(2*np.pi*f*2.01*t)
+             + .19*np.sin(2*np.pi*f*3.97*t)) * np.exp(-t*3.6)
+        env = np.minimum(t*180, 1) * np.minimum((duration-t)*12, 1)
+    elif voice == "pad":
+        y = sum(np.sin(2*np.pi*f*r*t+p) for r,p in [(1,0),(.998,.5),(1.002,1), (2,.2)]) / 4
+        env = np.minimum(t*2.8,1) * np.minimum((duration-t)*2.8,1)
+    else:
+        y = np.sin(2*np.pi*f*t) + .3*np.sin(4*np.pi*f*t) + .12*np.sin(6*np.pi*f*t)
+        env = np.minimum(t*60,1) * np.exp(-t*2) * np.minimum((duration-t)*15,1)
+    return y*env
+
+def add(buf, signal, at, gain=1, pan=0):
+    start = int(at*SR)
+    idx = (np.arange(len(signal))+start) % len(buf)
+    buf[idx,0] += signal*gain*np.sqrt((1-pan)/2)
+    buf[idx,1] += signal*gain*np.sqrt((1+pan)/2)
+
+def save(name, buf, peak=.80):
+    buf = buf.copy()
+    # Circular delay keeps the loop boundary continuous.
+    for delay, gain in [(.083,.13),(.167,.10),(.293,.07)]:
+        buf += np.roll(buf[:,::-1], int(delay*SR), axis=0)*gain
+    buf *= peak/max(1e-9, np.max(np.abs(buf)))
+    with wave.open(str(OUT/(name+".wav")), "wb") as f:
+        f.setnchannels(2); f.setsampwidth(2); f.setframerate(SR)
+        f.writeframes((np.clip(buf,-1,1)*32767).astype("<i2").tobytes())
+
+def music(name, bpm, root, battle):
+    beat = 60/bpm
+    buf = np.zeros((int(round(32*beat*SR)),2))
+    chords = [0, 5, 3, 4, 0, 2, 5, 4]
+    melody = [0,3,4,2,1,4,5,3, 4,2,0,1,3,5,4,1]
+    for bar, degree in enumerate(chords):
+        base = root + SCALE[degree]
+        for n, interval in enumerate([0, 3 if degree in (0,2,5) else 4, 7]):
+            add(buf, tone(base+interval,4*beat,"pad"),bar*4*beat,.11, (n-1)*.55)
+        for step in range(4 if battle else 2):
+            t = bar*4*beat + step*(beat if battle else 2*beat)
+            add(buf,tone(base-12, min(beat*.85,1.0),"pluck"),t,.17,-.15)
+        for step in range(2):
+            degree2 = melody[bar*2+step]
+            t = bar*4*beat + (1+step*2)*beat
+            add(buf,tone(root+12+SCALE[degree2],1.3*beat,"bell"),t,.20,(-1)**step*.46)
+        if battle:
+            for step in range(4):
+                t = np.arange(int(.18*SR))/SR
+                drum = np.sin(2*np.pi*(72*t+42*(1-np.exp(-t*24))/24))*np.exp(-t*24)
+                add(buf,drum,(bar*4+step)*beat,.20 if step%2==0 else .10)
+    save(name,buf)
+
+music("music-bastion-tides-v02",96,50,False)
+music("music-expedition-current-v01",112,45,True)
+music("music-summon-aurora-v01",88,53,False)
+
+def cue(name, notes, spacing, duration, voice="bell"):
+    buf=np.zeros((int((len(notes)*spacing+duration+1)*SR),2))
+    for i, midi in enumerate(notes):
+        add(buf,tone(midi,duration,voice),i*spacing,.7,(i%3-1)*.42)
+    save(name,buf)
+
+cue("combat-wave-arrival-v01",[50,57,62,69],.13,.85)
+cue("combat-defeat-v01",[57,53,50,45],.20,1.1,"pad")
+cue("combat-fracture-v01",[62,61,57],.065,.55,"pluck")
+cue("combat-initiative-v01",[67,74,79],.08,.55)

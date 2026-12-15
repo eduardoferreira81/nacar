@@ -325,6 +325,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         foreach(RarityRecord rarity in rarityRates)
             if(rarity!=null && rarity.guaranteeEligible && !presentRarities.Contains(rarity.name)) errors.Add("A raridade garantida " + rarity.name + " não tem navegantes cadastrados.");
         ValidateCampaignRegions(errors);
+        ValidateAudioResources(errors);
         ValidateRiggedNemiAsset(errors);
         ValidateRiggedEshiraAsset(errors);
         ValidateRiggedSalineGuardianAsset(errors);
@@ -336,6 +337,23 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
 
         Debug.Log("Conteúdo validado: " + Roster.Length + " navegantes e " + CampaignRegions.Length + " regiões de campanha com cenários e inimigos encontrados.");
+    }
+
+    private static void ValidateAudioResources(List<string> errors)
+    {
+        string[] keys={
+            "music-bastion-tides-v02","music-expedition-current-v01","music-summon-aurora-v01",
+            "music-victory-sail-v01","ui-shell-click-v01","ui-recruit-reveal-v01",
+            "combat-shell-impact-v01","combat-wake-sweep-v01","skill-current-burst-v01",
+            "skill-nacre-heal-v01","skill-shell-ward-v01","combat-wave-arrival-v01",
+            "combat-defeat-v01","combat-fracture-v01","combat-initiative-v01"
+        };
+        foreach(string key in keys)
+        {
+            AudioClip clip=Resources.Load<AudioClip>("Audio/"+key);
+            if(clip==null || clip.length<=.05f || clip.channels<1 || clip.frequency<22050)
+                errors.Add("Áudio ausente ou inválido: "+key+".");
+        }
     }
 
     private static void ValidateRiggedBrannAsset(List<string> errors)
@@ -504,7 +522,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private Coroutine cameraShakeRoutine;
     private Vector3 cameraShakeAnchor;
     private AudioSource musicSource;
+    private AudioSource fadingMusicSource;
+    private AudioSource musicCueSource;
     private AudioSource sfxSource;
+    private string activeMusicKey;
+    private Coroutine musicFade;
     private float musicMix=1f;
     private float sfxMix=1f;
     private Page pageBeforeSettings=Page.Bastion;
@@ -2219,6 +2241,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void RenderPage()
     {
+        RefreshMusicForPage();
         foreach(Transform child in content) Destroy(child.gameObject);
         UpdateResources();
         // Keep a visual environment behind every collection/menu page. The
@@ -2357,6 +2380,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         musicMix=Mathf.Clamp01(value);
         if(musicSource!=null) musicSource.volume=.17f*musicMix;
+        if(musicCueSource!=null) musicCueSource.volume=.36f*musicMix;
         PlayerPrefs.SetFloat("nacar_music_mix",musicMix); PlayerPrefs.Save();
     }
 
@@ -3977,7 +4001,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int target=Mathf.Clamp(selectedTarget,0,enemyHp.Length-1);
             QueueStrikeEffect(id,target,hero.color,true);
             int damage=DealHeroDamage(target,Mathf.RoundToInt(HeroAttack(id)*1.35f));
-            if(enemyHp[target]>0) enemyFractureTurns[target]=Mathf.Max(enemyFractureTurns[target],2);
+            if(enemyHp[target]>0)
+            {
+                enemyFractureTurns[target]=Mathf.Max(enemyFractureTurns[target],2);
+                PlaySfx("combat-fracture-v01");
+            }
             result=damage+" de dano e ruptura por 2 ações";
         }
         else if(hero.role==Role.Vigia)
@@ -3987,6 +4015,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int damage=DealHeroDamage(target,Mathf.RoundToInt(HeroAttack(id)*1.15f));
             int key=-target-1;
             if(enemyHp[target]>0) combatTurnMeters[key]=Mathf.Max(0f,(combatTurnMeters.ContainsKey(key)?combatTurnMeters[key]:0f)-22f);
+            PlaySfx("combat-initiative-v01");
             result=damage+" de dano e atraso de 22 no Ritmo";
         }
         else if(hero.role==Role.Tecela)
@@ -4131,6 +4160,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 int dealt=DealHeroDamage(target,Mathf.RoundToInt(damage*SkillDamageMultiplier(hero)));
                 if(hero.skillProfile=="tempo-strike")
                 {
+                    PlaySfx("combat-initiative-v01");
                     float gain=20f+(skillRanks[heroId]-1)*3f;
                     combatTurnMeters[heroId]=Mathf.Min(100f,(combatTurnMeters.ContainsKey(heroId)?combatTurnMeters[heroId]:0f)+gain);
                     notice=hero.name+" usa "+hero.skill+" · "+dealt+" de dano e +"+gain+" de Ritmo próprio.";
@@ -4170,6 +4200,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 if(special){skillCooldown[heroId]=2; if(hero.skillProfile=="mark-strike" && enemyHp[target]>0) markedEnemy=target;}
                 if(hero.skillProfile=="fracture-strike" && special && enemyHp[target]>0)
                 {
+                    PlaySfx("combat-fracture-v01");
                     enemyFractureTurns[target]=Mathf.Max(enemyFractureTurns[target],2);
                     VisualActor targetActor=actors.FirstOrDefault(x=>x.id==target && x.enemy);
                     if(targetActor!=null && targetActor.root!=null)
@@ -4796,6 +4827,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(enemiesAlive<=0){StartCoroutine(CompleteCurrentWave());return;}
         if(crew.All(id=>!heroHp.ContainsKey(id) || heroHp[id]<=0))
         {
+            PlaySfx("combat-defeat-v01");
             EndBattleSession();
             notice="A tripulação recuou. Recuperação no bastião; tente outra formação.";
             battleStarted=false; page=Page.Bastion; SetWorldMode(false);
@@ -4841,6 +4873,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int session=battleSession;
         enemyPhase=false;
         if(campaignWave>=3){WinBattle();yield break;}
+        PlaySfx("combat-wave-arrival-v01");
 
         // RAID advances the battle camera as the next enemy round is revealed.
         // Keep the team moving through one continuous environment instead of
@@ -5081,6 +5114,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void WinBattle()
     {
+        RefreshMusicForPage();
         PlayMusicCue("music-victory-sail-v01");
         highestUnlockedStage=Mathf.Max(highestUnlockedStage,Mathf.Min(CampaignStageCount,stage+1));
         victoryStage=stage;
@@ -5287,10 +5321,52 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             gameCamera.gameObject.AddComponent<AudioListener>();
         musicSource=gameCamera.gameObject.AddComponent<AudioSource>();
         musicSource.playOnAwake=false; musicSource.loop=true; musicSource.spatialBlend=0f; musicSource.volume=.17f*musicMix;
+        fadingMusicSource=gameCamera.gameObject.AddComponent<AudioSource>();
+        fadingMusicSource.playOnAwake=false; fadingMusicSource.loop=true; fadingMusicSource.spatialBlend=0f; fadingMusicSource.volume=0f;
+        musicCueSource=gameCamera.gameObject.AddComponent<AudioSource>();
+        musicCueSource.playOnAwake=false; musicCueSource.loop=false; musicCueSource.spatialBlend=0f; musicCueSource.volume=.36f*musicMix;
         sfxSource=gameCamera.gameObject.AddComponent<AudioSource>();
         sfxSource.playOnAwake=false; sfxSource.loop=false; sfxSource.spatialBlend=0f; sfxSource.volume=.48f*sfxMix;
-        AudioClip ambience=LoadAudio("music-nacar-sky-current-loop-v01");
-        if(ambience!=null){musicSource.clip=ambience;musicSource.Play();}
+        RefreshMusicForPage();
+    }
+
+    private void RefreshMusicForPage()
+    {
+        if(musicSource==null) return;
+        string key=page==Page.Expedition?"music-expedition-current-v01":
+            page==Page.Summon?"music-summon-aurora-v01":"music-bastion-tides-v02";
+        if(key==activeMusicKey) return;
+        AudioClip clip=LoadAudio(key);
+        if(clip==null) return;
+        activeMusicKey=key;
+        if(musicFade!=null) StopCoroutine(musicFade);
+        AudioSource previous=musicSource;
+        musicSource=fadingMusicSource;
+        fadingMusicSource=previous;
+        musicSource.Stop(); musicSource.clip=clip; musicSource.volume=0f; musicSource.Play();
+        if(!fadingMusicSource.isPlaying)
+        {
+            musicSource.volume=.17f*musicMix;
+            musicFade=null;
+        }
+        else musicFade=StartCoroutine(CrossfadeMusic());
+    }
+
+    private IEnumerator CrossfadeMusic()
+    {
+        float elapsed=0f;
+        float oldVolume=fadingMusicSource.volume;
+        while(elapsed<.65f)
+        {
+            elapsed+=Time.unscaledDeltaTime;
+            float blend=Mathf.SmoothStep(0f,1f,Mathf.Clamp01(elapsed/.65f));
+            musicSource.volume=.17f*musicMix*blend;
+            fadingMusicSource.volume=oldVolume*(1f-blend);
+            yield return null;
+        }
+        fadingMusicSource.Stop();
+        musicSource.volume=.17f*musicMix;
+        musicFade=null;
     }
 
     private AudioClip LoadAudio(string key)
@@ -5311,9 +5387,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void PlayMusicCue(string key)
     {
-        if(musicSource==null) return;
+        if(musicCueSource==null) return;
         AudioClip clip=LoadAudio(key);
-        if(clip!=null) musicSource.PlayOneShot(clip);
+        if(clip!=null) musicCueSource.PlayOneShot(clip);
     }
 
     private Button MakeButton(Transform parent,string text,Color bg,Color fg,int size,Action action)

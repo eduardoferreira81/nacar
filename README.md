@@ -188,3 +188,9 @@ Os céus regionais são gerados por `Tools/GenerateRegionalSkies.py`. As fontes 
 Nemi, Orun e Tavi agora usam modelos com esqueleto no combate. Orun tem uma animação de guarda e Tavi uma de ataque. Liora também usa seu modelo rigado por meio do catálogo. As fontes de Orun e Tavi são geradas por `Tools/GenerateOrunRigged.py` e `Tools/GenerateTaviRigged.py`. As artes 2,5D permanecem disponíveis como reserva para os demais personagens.
 
 Os modelos são estilizados e ainda precisam de refinamento artístico e de pesos de deformação. A validação do Editor confere os clips de animação e a presença de ossos e pesos.
+
+## Música e efeitos sonoros
+
+O Bastião, as expedições e a convocação têm músicas próprias com transição gradual. Vitória, derrota, avanço de onda, ruptura e alteração de Ritmo têm sinais sonoros separados. Os controles de volume continuam disponíveis em Som.
+
+`Tools/GenerateNacarAudio.py` sintetiza as novas faixas em estéreo com NumPy. A validação do Editor verifica a presença, a duração mínima e a frequência dos recursos de áudio usados.
