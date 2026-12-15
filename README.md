@@ -305,6 +305,8 @@ Os botões de combate exibem o dano previsto contra o alvo selecionado e o tempo
 
 Técnicas de dois impactos procuram um segundo inimigo vivo após o primeiro golpe. Quando resta apenas o alvo original, o segundo impacto ocorre se ele sobreviver. A previsão mostra os impactos possíveis e considera a marca consumida.
 
+Em telas com proporção útil inferior a 1,6, o combate reorganiza a tripulação e as ações em faixas horizontais. A prévia de layout pode ser renderizada com `NacarBattleHudPreview.RenderCompactFromCommandLine`. A validação de áreas seguras inclui as proporções compactas.
+
 O Códice exibe o elenco em uma grade rolável, com filtros por função e estado de recrutamento. Cada ficha mostra título, afinidade, facção, biografia e técnica, com acesso à tripulação ou convocação. Os filtros reiniciam a rolagem.
 
 Kallun possui uma primeira malha 3D com esqueleto, animações Idle e Cast e farol próprio. A fonte editável está em `Assets/Art/Characters/Kallun` e o gerador em `Tools/GenerateKallunRigged.py`. O modelo ainda é uma primeira passagem estilizada e precisa de acabamento artístico para atingir a qualidade visual final. Para renderizar a interface em lote, use `NacarCodexPreview.RenderFromCommandLine` no Unity.

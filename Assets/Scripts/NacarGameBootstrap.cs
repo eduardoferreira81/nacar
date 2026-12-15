@@ -616,6 +616,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private Canvas canvas;
     private RectTransform uiSafeRoot;
     private Rect lastSafeArea;
+    private bool lastCompactBattleLayout;
+#if UNITY_EDITOR
+    private bool forceCompactBattlePreview;
+#endif
     private Vector2Int lastScreenSize;
     private RectTransform content;
     private GameObject hubWorld;
@@ -877,6 +881,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void Update()
     {
         RefreshSafeArea();
+        bool compact=CompactBattleLayout();
+        if(compact!=lastCompactBattleLayout)
+        {
+            lastCompactBattleLayout=compact;
+            if(page==Page.Expedition && content!=null) RenderPage();
+        }
         HandleBattleTargetInput();
         RestoreTravelLegs(actors);
         RestoreTravelLegs(hubActors);
@@ -5108,11 +5118,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(subtitle.rectTransform,new Vector2(.035f,.05f),new Vector2(.97f,.46f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         RenderTurnForecast();
         RenderBattleRoster();
+        bool compact=CompactBattleLayout();
         var action=MakePanel(content,"Battle actions",new Color(.025f,.09f,.10f,.94f));
-        Position(action.rectTransform,new Vector2(.68f,.13f),new Vector2(.96f,.45f),new Vector2(1,0),Vector2.zero,Vector2.zero);
+        Rect actionRect=NacarBattleLayout.Actions(compact);
+        Position(action.rectTransform,actionRect.min,actionRect.max,new Vector2(1,0),Vector2.zero,Vector2.zero);
         int active=CurrentHero(); Hero hero=Roster[active];
         var prompt=MakeText(action.transform,"Active prompt",15,gold,TextAnchor.MiddleLeft,FontStyle.Bold); prompt.text=enemyPhase?"TURNO DA MARÉ":"TURNO DE  "+hero.name.ToUpper();
-        Position(prompt.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(18,-44),new Vector2(-16,-14));
+        Position(prompt.rectTransform,new Vector2(0,1),new Vector2(compact?.32f:1f,1),new Vector2(0,1),new Vector2(18,-44),new Vector2(-16,-14));
         var target=MakeText(action.transform,"Target prompt",11,muted,TextAnchor.MiddleLeft,FontStyle.Normal); target.text="Alvo: "+EnemyName(selectedTarget)+"  ["+EnemyAffinity(selectedTarget)+"]    ·    Onda "+campaignWave;
         if(!enemyPhase && selectedTarget>=0 && selectedTarget<enemyHp.Length)
         {
@@ -5127,7 +5139,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(enemyDragTurns[selectedTarget]>0) states.Add("ARRASTO  "+enemyDragTurns[selectedTarget]);
             if(states.Count>0) target.text+="\n"+string.Join("    /    ",states.ToArray());
         }
-        Position(target.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(18,-103),new Vector2(-16,-48));
+        if(compact)
+        {
+            target.resizeTextForBestFit=true;
+            target.resizeTextMinSize=9;
+            target.resizeTextMaxSize=11;
+            target.verticalOverflow=VerticalWrapMode.Truncate;
+        }
+        Position(target.rectTransform,new Vector2(compact?.32f:0f,1),new Vector2(1,1),new Vector2(0,1),new Vector2(18,compact?-53:-103),new Vector2(-16,-14));
+        if(!compact) Position(target.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(18,-103),new Vector2(-16,-48));
         string basicDamage="";
         bool validTarget=!enemyPhase && selectedTarget>=0 && selectedTarget<enemyHp.Length && enemyHp[selectedTarget]>0;
         if(validTarget)
@@ -5159,13 +5179,21 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             RenderPage();
         });
         targetButtons.interactable=!enemyPhase && enemyHp.Count(hp=>hp>0)>1;
-        Position(targetButtons.GetComponent<RectTransform>(),new Vector2(.76f,.48f),new Vector2(.96f,.48f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,42));
+        Position(targetButtons.GetComponent<RectTransform>(),compact?new Vector2(.73f,.50f):new Vector2(.76f,.48f),new Vector2(.96f,compact?.50f:.48f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,compact?40:42));
         var auto=MakeButton(content,autoBattle?"AUTO   /   LIGADO":"AUTO   /   DESLIGADO",autoBattle?new Color(.20f,.36f,.30f,.96f):new Color(.035f,.10f,.12f,.9f),autoBattle?new Color(.72f,.92f,.68f):gold,12,ToggleAutoBattle);
-        Position(auto.GetComponent<RectTransform>(),new Vector2(.55f,.48f),new Vector2(.74f,.48f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,42));
+        Position(auto.GetComponent<RectTransform>(),compact?new Vector2(.25f,.50f):new Vector2(.55f,.48f),compact?new Vector2(.48f,.50f):new Vector2(.74f,.48f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,compact?40:42));
         var autoTarget=MakeButton(content,"ALVO AUTO  ·  "+AutomaticTargetPolicyLabel(),new Color(.035f,.10f,.12f,.91f),new Color(.74f,.84f,.78f),11,CycleAutomaticTargetPolicy);
-        Position(autoTarget.GetComponent<RectTransform>(),new Vector2(.55f,.55f),new Vector2(.96f,.55f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,40));
+        Position(autoTarget.GetComponent<RectTransform>(),compact?new Vector2(.49f,.50f):new Vector2(.55f,.55f),compact?new Vector2(.72f,.50f):new Vector2(.96f,.55f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,compact?40:40));
         var guard=MakeButton(content,"RECUAR AO BASTIÃO",new Color(.035f,.10f,.12f,.82f),muted,12,()=>ChangePage(Page.Bastion));
-        Position(guard.GetComponent<RectTransform>(),new Vector2(.04f,.14f),new Vector2(.24f,.14f),new Vector2(0,0),new Vector2(0,12),new Vector2(0,50));
+        Position(guard.GetComponent<RectTransform>(),compact?new Vector2(.04f,.50f):new Vector2(.04f,.14f),compact?new Vector2(.24f,.50f):new Vector2(.24f,.14f),new Vector2(0,0),new Vector2(0,compact?0:12),new Vector2(0,compact?40:50));
+    }
+
+    private bool CompactBattleLayout()
+    {
+#if UNITY_EDITOR
+        if(forceCompactBattlePreview) return true;
+#endif
+        return uiSafeRoot!=null && NacarBattleLayout.Compact(uiSafeRoot.rect.width,uiSafeRoot.rect.height);
     }
 
     private void RenderTurnForecast()
@@ -5195,7 +5223,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void RenderBattleRoster()
     {
         var bar=MakePanel(content,"Battle roster",new Color(.025f,.09f,.10f,.91f));
-        Position(bar.rectTransform,new Vector2(.25f,.14f),new Vector2(.65f,.36f),new Vector2(.5f,0),Vector2.zero,Vector2.zero);
+        Rect rosterRect=NacarBattleLayout.Roster(CompactBattleLayout());
+        Position(bar.rectTransform,rosterRect.min,rosterRect.max,new Vector2(.5f,0),Vector2.zero,Vector2.zero);
         for(int i=0;i<crew.Count && i<3;i++)
         {
             int id=crew[i]; Hero h=Roster[id];

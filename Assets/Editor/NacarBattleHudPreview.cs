@@ -11,6 +11,12 @@ public static class NacarBattleHudPreview
     {
         EditorApplication.delayCall+=Render;
     }
+    public static void RenderCompactFromCommandLine()
+    {
+        compactPreview=true;
+        EditorApplication.delayCall+=Render;
+    }
+    static bool compactPreview;
     static void Render()
     {
         GameObject host=null,camObject=null,canvasObject=null;
@@ -27,6 +33,7 @@ public static class NacarBattleHudPreview
             void Set(string field,object value) { typeof(NacarGameBootstrap).GetField(field,Flags).SetValue(bootstrap,value); }
             void Invoke(string method,params object[] args) { typeof(NacarGameBootstrap).GetMethod(method,Flags).Invoke(bootstrap,args); }
             Set("gameCamera",camera); Set("armoryPreviewMode",true);
+            if(compactPreview) Set("forceCompactBattlePreview",true);
             Invoke("LoadGame"); Invoke("CreateWorld");
             foreach(string field in new[]{"arenaWorld","hubWorld"})
                 ((GameObject)typeof(NacarGameBootstrap).GetField(field,Flags).GetValue(bootstrap)).transform.SetParent(host.transform,true);
@@ -39,14 +46,15 @@ public static class NacarBattleHudPreview
             var page=typeof(NacarGameBootstrap).GetField("page",Flags);
             page.SetValue(bootstrap,Enum.Parse(page.FieldType,"Expedition"));
             Invoke("StartBattle"); Invoke("SetWorldMode",true,true); Invoke("RenderPage"); Invoke("UpdateBattleNameplates");
-            target=new RenderTexture(1440,810,24); camera.targetTexture=target; camera.aspect=16f/9f;
-            pixels=new Texture2D(1440,810,TextureFormat.RGB24,false);
+            int width=compactPreview?1024:1440, height=compactPreview?768:810;
+            target=new RenderTexture(width,height,24); camera.targetTexture=target; camera.aspect=(float)width/height;
+            pixels=new Texture2D(width,height,TextureFormat.RGB24,false);
             Canvas.ForceUpdateCanvases(); camera.Render();
-            RenderTexture.active=target; pixels.ReadPixels(new Rect(0,0,1440,810),0,0); pixels.Apply();
+            RenderTexture.active=target; pixels.ReadPixels(new Rect(0,0,width,height),0,0); pixels.Apply();
             string root=Directory.GetParent(Application.dataPath).FullName;
             string output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","UI"));
             Directory.CreateDirectory(output);
-            File.WriteAllBytes(Path.Combine(output,"nacar-battle-hud.png"),pixels.EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(output,compactPreview?"nacar-battle-hud-compact.png":"nacar-battle-hud.png"),pixels.EncodeToPNG());
             Debug.Log("NACAR_BATTLE_HUD_PREVIEW_READY");
         }
         catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }
