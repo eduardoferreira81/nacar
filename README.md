@@ -132,3 +132,9 @@ A renderização off-screen da tela completa revelou que o fundo 2D opaco escond
 ![Render off-screen da tela completa de Convocação](../../work/ArtProof/UI/nacar-summon-fullscreen-preview.png)
 
 Para esta revisão, a build Windows em janela foi recompilada; Unity reportou sucesso com 124.827.236 bytes. O APK Android foi recompilado, tem 29.573.346 bytes e passou na verificação de assinatura v1/v2 e do identificador `com.nacar.ecosdacorrente`. Nenhum dos dois players foi aberto e o APK não foi instalado num aparelho.
+
+## Cenários e campanha
+
+A campanha tem quatro ambientes 3D originais, com sete fases por região. Terraços da Vigília, Ilhas das Agulhas e Tormentas usam percursos contínuos: entre ondas, a câmera e a tripulação avançam pelo cenário. Espiral mantém o combate na mesma área. Os recursos ficam em `Assets/Resources/Campaign/Arenas`; a configuração em `Assets/Resources/Campaign/regions.json` define o prefab, a distância e se a região avança. Os scripts de Blender em `Tools` permitem gerar novos ambientes.
+
+O Atlas das Correntes permite selecionar fases desbloqueadas e repetir fases para melhorar a avaliação em estrelas. A vitória desbloqueia a próxima fase. Cada função também possui uma terceira ação tática com recarga própria, disponível no combate manual e automático.
