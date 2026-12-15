@@ -236,3 +236,5 @@ Os controles de navegação e ação usam uma moldura de latão e detalhes de vi
 Saelu possui modelo 3D com esqueleto, arco, aljava e animações Idle e Attack. A fonte Blender está em `Assets/Art/Characters/Saelu` e o gerador em `Tools/GenerateSaeluRigged.py`. A prévia pode ser renderizada com `NacarRegionalArenaPreview.RenderSaeluFromCommandLine`.
 
 Maela possui modelo 3D com esqueleto, lança de lâmina dupla e animações Idle e Attack. A fonte está em `Assets/Art/Characters/Maela` e o gerador em `Tools/GenerateMaelaRigged.py`. A prévia pode ser renderizada com `NacarRegionalArenaPreview.RenderMaelaFromCommandLine`.
+
+Yori possui modelo 3D com esqueleto, três sinos e animações Idle e Cast. A fonte está em `Assets/Art/Characters/Yori` e o gerador em `Tools/GenerateYoriRigged.py`. A prévia pode ser renderizada com `NacarRegionalArenaPreview.RenderYoriFromCommandLine`.

@@ -244,7 +244,10 @@
       "portraitResource": "Portraits/yori-bellweaver-v01",
       "battleArtResource": "Characters/Battle/yori-fullbody-v01",
       "skillProfile": "heal-team",
-      "barrierBonus": 0
+      "barrierBonus": 0,
+      "riggedModelResource": "Characters/Models/YoriRigged",
+      "skillAnimationTrigger": "Cast",
+      "riggedModelScale": 1.5
     },
     {
       "id": 9,

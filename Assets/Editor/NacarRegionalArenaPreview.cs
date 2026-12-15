@@ -7,6 +7,11 @@ using UnityEngine;
 
 public static class NacarRegionalArenaPreview
 {
+    public static void RenderYoriFromCommandLine()
+    {
+        RenderCharacterProof(8,"yori-3d");
+    }
+
     public static void RenderMaelaFromCommandLine()
     {
         RenderCharacterProof(7,"maela-3d");

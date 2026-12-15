@@ -13,6 +13,18 @@ public static class NacarEshiraAssetSetup
         NacarProjectSetup.BuildWindowsDevelopmentWindow();
     }
 
+    public static void PrepareYoriFromCommandLine()
+    {
+        try
+        {
+            PrepareCharacterFromCommandLine("Yori","yori","Cast");
+            NacarGameBootstrap.ValidateRosterForProduction();
+            Debug.Log("YORI_PIPELINE_COMPLETE");
+            EditorApplication.Exit(0);
+        }
+        catch(System.Exception e){Debug.LogException(e); EditorApplication.Exit(1);}
+    }
+
     public static void PrepareMaelaFromCommandLine()
     {
         try
