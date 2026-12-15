@@ -12,6 +12,20 @@ public static class NacarEquipmentRules
     }
 
     public const int MaxUpgrade=5;
+    // Salvage returns a fraction of the box price plus part of invested upgrades.
+    public static int SalvageValue(string rarity,int upgrade)
+    {
+        int tier=rarity=="Aurora"?3:rarity=="Maré"?2:rarity=="Cardume"?1:rarity=="Vela"?0:-1;
+        if(tier<0 || upgrade<0 || upgrade>MaxUpgrade) return 0;
+        int invested=0;
+        for(int i=0;i<upgrade;i++) invested+=UpgradeCost(i);
+        return 20+15*tier+invested/4;
+    }
+
+    public static bool CanSalvage(string slot,int owner)
+    {
+        return owner==-1 && (slot=="Lente" || slot=="Casco" || slot=="Selo");
+    }
     public static int UpgradeCost(int level)
     {
         return level>=0 && level<MaxUpgrade?40*(level+1):0;

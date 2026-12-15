@@ -686,6 +686,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int selectedHero;
     private int pendingRelic=-1;
     private int pendingRelicUpgrade=-1;
+    private int pendingRelicSalvage=-1;
     private GameObject equipmentDialog;
     private int crewRoleFilter=-1;
     private string crewSearch="",codexSearch="";
@@ -2881,6 +2882,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(next!=Page.Crew) { pendingSkillUpgrade=-1; pendingPromotion=-1; }
         if(next!=Page.Armory) pendingRelic=-1;
         if(next!=Page.Armory) pendingRelicUpgrade=-1;
+        if(next!=Page.Armory) pendingRelicSalvage=-1;
         if(next!=Page.Codex) codexSelected=-1;
         if(next==Page.Campaign) previewRoute=stage;
         if(next!=Page.Shop) pendingShopOffer=-1;
@@ -4570,6 +4572,45 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private static string Signed(int value) { return value>0?"+"+value:value.ToString(); }
 
+    private void SalvageRelic(int index)
+    {
+        pendingRelicSalvage=-1;
+        if(index<0 || index>=relics.Count) return;
+        Relic relic=relics[index];
+        int value=NacarEquipmentRules.SalvageValue(relic.rarity,relic.upgrade);
+        if(!NacarEquipmentRules.CanSalvage(relic.slot,relic.equippedHero) || value<=0) return;
+        string name=relic.name;
+        relics.RemoveAt(index);
+        for(int i=0;i<relics.Count;i++) relics[i].id=i;
+        shells+=value;
+        SaveGame(); notice=name+" desmontado. +"+value+" Conchas.";
+        RenderPage();
+    }
+
+    private void RenderRelicSalvage()
+    {
+        if(pendingRelicSalvage<0 || pendingRelicSalvage>=relics.Count) return;
+        int index=pendingRelicSalvage;
+        Relic relic=relics[index];
+        int value=NacarEquipmentRules.SalvageValue(relic.rarity,relic.upgrade);
+        var veil=MakePanel(uiSafeRoot,"Salvage relic",new Color(.008f,.025f,.03f,.94f));
+        equipmentDialog=veil.gameObject;
+        Stretch(veil.rectTransform,0,0,0,0);
+        var card=MakeFramedPanel(veil.transform,"Confirm salvage");
+        Position(card.rectTransform,new Vector2(.27f,.25f),new Vector2(.73f,.75f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(card.transform,"Salvage title",25,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+        title.text="Desmontar · "+relic.name;
+        Position(title.rectTransform,new Vector2(.07f,.72f),new Vector2(.93f,.93f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var detail=MakeText(card.transform,"Salvage return",18,gold,TextAnchor.MiddleCenter,FontStyle.Bold);
+        detail.text="+"+value+" Conchas\nA peça será removida permanentemente.";
+        Position(detail.rectTransform,new Vector2(.07f,.36f),new Vector2(.93f,.71f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var cancel=MakeButton(card.transform,"CANCELAR",new Color(.10f,.21f,.23f),ink,14,()=>{pendingRelicSalvage=-1;RenderPage();});
+        Position(cancel.GetComponent<RectTransform>(),new Vector2(.08f,.09f),new Vector2(.47f,.27f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var confirm=MakeButton(card.transform,"DESMONTAR",new Color(.58f,.37f,.22f),ink,14,()=>SalvageRelic(index));
+        confirm.interactable=value>0 && NacarEquipmentRules.CanSalvage(relic.slot,relic.equippedHero);
+        Position(confirm.GetComponent<RectTransform>(),new Vector2(.53f,.09f),new Vector2(.92f,.27f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+    }
+
     private void UpgradeRelic(int index)
     {
         pendingRelicUpgrade=-1;
@@ -4713,14 +4754,18 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             string state=relic.equippedHero==-2?"BÔNUS LEGADO":relic.equippedHero==selectedHero?"REMOVER":relic.equippedHero>=0?"USADO · "+Roster[relic.equippedHero].name:"EQUIPAR";
             var action=MakeButton(card.transform,state,new Color(.16f,.34f,.34f),ink,11,()=>{pendingRelic=index;RenderPage();});
             action.interactable=relic.equippedHero!=-2;
-            Position(action.GetComponent<RectTransform>(),new Vector2(.04f,.02f),new Vector2(.59f,.29f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            Position(action.GetComponent<RectTransform>(),new Vector2(.04f,.02f),new Vector2(.46f,.29f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
             var upgrade=MakeButton(card.transform,relic.upgrade>=NacarEquipmentRules.MaxUpgrade?"MÁX.":"+"+(relic.upgrade+1),
                 new Color(.30f,.25f,.40f),ink,11,()=>{pendingRelicUpgrade=index;RenderPage();});
             upgrade.interactable=relic.slot!="Legado" && relic.upgrade<NacarEquipmentRules.MaxUpgrade;
-            Position(upgrade.GetComponent<RectTransform>(),new Vector2(.62f,.02f),new Vector2(.96f,.29f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            Position(upgrade.GetComponent<RectTransform>(),new Vector2(.49f,.02f),new Vector2(.70f,.29f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            var salvage=MakeButton(card.transform,"DESMONTAR",new Color(.40f,.25f,.20f),ink,9,()=>{pendingRelicSalvage=index;RenderPage();});
+            salvage.interactable=NacarEquipmentRules.CanSalvage(relic.slot,relic.equippedHero) && NacarEquipmentRules.SalvageValue(relic.rarity,relic.upgrade)>0;
+            Position(salvage.GetComponent<RectTransform>(),new Vector2(.73f,.02f),new Vector2(.96f,.29f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         }
         if(pendingRelic>=0) RenderEquipmentConfirmation();
         else if(pendingRelicUpgrade>=0) RenderRelicUpgrade();
+        else if(pendingRelicSalvage>=0) RenderRelicSalvage();
     }
 
     private void RenderCodex()

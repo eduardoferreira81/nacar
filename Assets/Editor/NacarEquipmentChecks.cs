@@ -38,6 +38,24 @@ public static class NacarEquipmentChecks
             Check(NacarEquipmentRules.UpgradeCost(0)==40 && NacarEquipmentRules.UpgradeCost(4)==200 &&
                   NacarEquipmentRules.UpgradeCost(5)==0,"Custos e limite");
             Check(NacarEquipmentRules.Upgrade(seal,5).attack==seal.attack,"Limite de aprimoramento");
+            string[] tiers={"Vela","Cardume","Maré","Aurora"};
+            for(int tier=0;tier<tiers.Length;tier++)
+            {
+                int previous=0;
+                for(int salvageLevel=0;salvageLevel<=NacarEquipmentRules.MaxUpgrade;salvageLevel++)
+                {
+                    int value=NacarEquipmentRules.SalvageValue(tiers[tier],salvageLevel);
+                    Check(value>previous && value<120+salvageLevel*40*(salvageLevel+1)/2,"Retorno de desmontagem");
+                    previous=value;
+                }
+            }
+            Check(NacarEquipmentRules.SalvageValue("Aurora",5)==215 &&
+                  NacarEquipmentRules.SalvageValue("Desconhecida",0)==0 &&
+                  NacarEquipmentRules.SalvageValue("Vela",-1)==0 &&
+                  NacarEquipmentRules.SalvageValue("Vela",6)==0,"Limites de desmontagem");
+            Check(NacarEquipmentRules.CanSalvage("Lente",-1) && NacarEquipmentRules.CanSalvage("Casco",-1) &&
+                  NacarEquipmentRules.CanSalvage("Selo",-1) && !NacarEquipmentRules.CanSalvage("Selo",0) &&
+                  !NacarEquipmentRules.CanSalvage("Legado",-2),"Proteção de peças equipadas e legadas");
             string upgradedSave=NacarEquipmentRules.EncodeUpgraded(1,"Selo","Maré",upgraded,2,1);
             Check(NacarEquipmentRules.TryDecodeUpgraded(upgradedSave,out string upgradedName,out string upgradedRarity,
                 out var decoded,out int upgradedOwner,out int level) && level==1 && upgradedOwner==2 &&
