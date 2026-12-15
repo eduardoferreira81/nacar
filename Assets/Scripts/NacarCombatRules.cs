@@ -17,6 +17,14 @@ public static class NacarCombatRules
         int relation=AffinityRelation(attacker,defender);
         return relation>0?Mathf.RoundToInt(damage*1.2f):relation<0?Mathf.RoundToInt(damage*.85f):damage;
     }
+    // Shared by the combat result and the read-only action preview.
+    public static int HitDamage(int damage,string attacker,string defender,bool fractured,bool marked)
+    {
+        damage=AdjustAffinityDamage(damage,attacker,defender);
+        if(fractured) damage=Mathf.RoundToInt(damage*1.25f);
+        if(marked) damage=Mathf.RoundToInt(damage*1.4f);
+        return Mathf.Max(0,damage);
+    }
     public static int ScaleHealth(int health,int stage,float routeScale,float waveScale)
     {
         float chapter=1f+Mathf.Max(0,stage-1)*.075f;

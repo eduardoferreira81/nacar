@@ -29,6 +29,9 @@ public static class NacarCombatChecks
         Equal(120,NacarCombatRules.AdjustAffinityDamage(100,"Bruma","Nácar"),"Vantagem");
         Equal(85,NacarCombatRules.AdjustAffinityDamage(100,"Nácar","Bruma"),"Resistência");
         Equal(100,NacarCombatRules.AdjustAffinityDamage(100,"Bruma","Aurora"),"Neutro");
+        Equal(210,NacarCombatRules.HitDamage(100,"Bruma","Nácar",true,true),"Afinidade, ruptura e marca");
+        Equal(85,NacarCombatRules.HitDamage(100,"Nácar","Bruma",false,false),"Golpe resistido");
+        Equal(0,NacarCombatRules.HitDamage(0,"Bruma","Nácar",true,true),"Golpe nulo");
         Equal(120,NacarCombatRules.ScaleHealth(120,1,1f,1f),"Vida inicial");
         Equal(172,NacarCombatRules.ScaleHealth(120,5,1.15f,.96f),"Vida composta");
         Equal(1,NacarCombatRules.ScaleHealth(0,1,1f,1f),"Vida mínima");

@@ -5128,9 +5128,24 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(states.Count>0) target.text+="\n"+string.Join("    /    ",states.ToArray());
         }
         Position(target.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(18,-103),new Vector2(-16,-48));
-        var basic=MakeButton(action.transform,"GOLPE",new Color(.20f,.36f,.35f),Color.white,14,()=>PlayerAction(false));
+        string basicDamage="";
+        bool validTarget=!enemyPhase && selectedTarget>=0 && selectedTarget<enemyHp.Length && enemyHp[selectedTarget]>0;
+        if(validTarget)
+            basicDamage="\n"+PreviewHitDamage(active,selectedTarget,Mathf.Max(8,HeroAttack(active)))+" DE DANO";
+        var basic=MakeButton(action.transform,"GOLPE"+basicDamage,new Color(.20f,.36f,.35f),Color.white,12,()=>PlayerAction(false));
         Position(basic.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(.31f,0),new Vector2(0,0),new Vector2(12,15),new Vector2(-3,68));
-        var special=MakeButton(action.transform,hero.skill.ToUpper(),new Color(.69f,.43f,.24f),Color.white,14,()=>PlayerAction(true));
+        string skillDetail=string.Empty;
+        int skillCd=skillCooldown.ContainsKey(active)?skillCooldown[active]:0;
+        if(skillCd>0) skillDetail="\nRECARGA  "+skillCd;
+        else if(validTarget) skillDetail=SkillDamageReadout(active,selectedTarget);
+        var special=MakeButton(action.transform,hero.skill.ToUpper()+skillDetail,new Color(.69f,.43f,.24f),Color.white,12,()=>PlayerAction(true));
+        var skillLabel=special.GetComponentInChildren<Text>();
+        if(skillLabel!=null)
+        {
+            skillLabel.resizeTextForBestFit=true;
+            skillLabel.resizeTextMinSize=9;
+            skillLabel.resizeTextMaxSize=12;
+        }
         Position(special.GetComponent<RectTransform>(),new Vector2(.33f,0),new Vector2(.66f,0),new Vector2(0,0),new Vector2(3,15),new Vector2(-3,68));
         int tacticalCd=tacticalCooldown.ContainsKey(active)?tacticalCooldown[active]:0;
         var tactical=MakeButton(action.transform,TacticalName(hero.role).ToUpper()+(tacticalCd>0?" · "+tacticalCd:""),new Color(.31f,.27f,.46f),Color.white,12,()=>UseTacticalAction());
@@ -6161,9 +6176,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         if(target<0 || target>=enemyHp.Length || enemyHp[target]<=0) return 0;
         int attacker=CurrentHero();
-        if(attacker>=0 && attacker<Roster.Length) damage=AdjustAffinityDamage(damage,Roster[attacker].affinity,EnemyAffinity(target));
-        if(enemyFractureTurns[target]>0) damage=Mathf.RoundToInt(damage*1.25f);
-        if(markedEnemy==target){damage=Mathf.RoundToInt(damage*1.4f);markedEnemy=-1;}
+        damage=PreviewHitDamage(attacker,target,damage);
+        if(markedEnemy==target) markedEnemy=-1;
         int applied=Mathf.Min(enemyHp[target],damage);
         enemyHp[target]=Mathf.Max(0,enemyHp[target]-damage);
         VisualActor hitActor=actors.FirstOrDefault(x=>x.id==target && x.enemy);
@@ -6174,6 +6188,30 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         if(enemyHp[target]<=0){enemiesAlive=Mathf.Max(0,enemiesAlive-1);enemyDragTurns[target]=0;enemyFractureTurns[target]=0;SetEnemyVisible(target,false);selectedTarget=1-target;}
         return applied;
+    }
+
+    private int PreviewHitDamage(int attacker,int target,int damage)
+    {
+        if(attacker<0 || attacker>=Roster.Length || target<0 || target>=enemyHp.Length) return 0;
+        return NacarCombatRules.HitDamage(damage,Roster[attacker].affinity,EnemyAffinity(target),
+            enemyFractureTurns[target]>0,markedEnemy==target);
+    }
+
+    private string SkillDamageReadout(int heroId,int target)
+    {
+        if(target<0 || target>=enemyHp.Length || enemyHp[target]<=0) return "";
+        Hero hero=Roster[heroId];
+        int rank=skillRanks[heroId];
+        if(hero.role==Role.Guardiao) return "\nBARREIRA  "+(24+(rank-1)*6+hero.barrierBonus);
+        if(hero.skillProfile=="heal-single" || (hero.role==Role.Tecela && hero.skillProfile!="heal-team" && hero.skillProfile!="relay-heal"))
+            return "\nCURA  "+(38+(rank-1)*5);
+        if(hero.skillProfile=="heal-team") return "\nCURA  "+(26+(rank-1)*5)+" / EQUIPE";
+        if(hero.skillProfile=="relay-heal") return "\nCURA  "+(18+(rank-1)*4)+" / EQUIPE";
+        int raw=Mathf.RoundToInt(Mathf.Max(8,HeroAttack(heroId)+(skillRanks[heroId]-1)*2)*SkillDamageMultiplier(hero));
+        int first=PreviewHitDamage(heroId,target,raw);
+        if(hero.skillProfile=="double-strike") return "\n"+first+" DANO INICIAL";
+        if(hero.skillProfile=="sweep") return "\n"+first+" DANO NO ALVO";
+        return "\n"+first+" DE DANO";
     }
 
     private IEnumerator LungeActor(int id,bool enemy)
