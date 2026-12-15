@@ -1360,17 +1360,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         island.transform.rotation = Quaternion.Euler(0,0,0);
         // The island top is at y=0. Keep the plaza just above it so its pale
         // surface and compass inlays remain visible instead of being buried.
-        Primitive(PrimitiveType.Cylinder, "Pearl plaza", hubWorld.transform, new Vector3(0,-.04f,1.2f), new Vector3(13.8f,.10f,7.8f), new Color(.82f,.77f,.64f), .28f);
-        CreateTorus("Compass inlay - outer",hubWorld.transform,new Vector3(0,.018f,1.2f),5.95f,.035f,64,new Color(.57f,.43f,.27f),.68f,false);
-        CreateTorus("Compass inlay - inner",hubWorld.transform,new Vector3(0,.019f,1.2f),4.35f,.022f,64,new Color(.65f,.53f,.35f),.72f,false);
-        for(int spoke=0;spoke<8;spoke++)
-        {
-            float angle=spoke*Mathf.PI/4f;
-            float degrees=angle*Mathf.Rad2Deg;
-            var mark=Primitive(PrimitiveType.Cube,"Compass point - "+(spoke+1),hubWorld.transform,
-                new Vector3(Mathf.Cos(angle)*5.15f,.024f,1.2f+Mathf.Sin(angle)*5.15f),new Vector3(.92f,.025f,.035f),new Color(.65f,.53f,.35f),.58f);
-            mark.transform.localRotation=Quaternion.Euler(0,-degrees,0);
-        }
+        CreateBastionPlaza(hubWorld.transform);
         for (int i = 0; i < 7; i++)
         {
             float x = -7.2f + i * 2.4f;
@@ -1383,11 +1373,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             float z = 1.2f + Mathf.Sin(i * Mathf.PI / 4) * 4.2f;
             Primitive(PrimitiveType.Sphere, "Hanging island stone", hubWorld.transform, new Vector3(x,-2.5f,z), new Vector3(1.4f,.7f,1.2f), new Color(.34f,.40f,.39f), .2f);
             Primitive(PrimitiveType.Cylinder, "Beacon", hubWorld.transform, new Vector3(x*.75f,.45f,z*.72f), new Vector3(.10f,.65f,.10f), new Color(.78f,.57f,.31f), .25f);
-        }
-        for (int i = 0; i < 4; i++)
-        {
-            float x = -11 + i * 7.4f;
-            var cloud = Primitive(PrimitiveType.Sphere, "Cloud bank", hubWorld.transform, new Vector3(x,4f,14f + (i%2)*1.5f), new Vector3(7f,1.5f,2.5f), new Color(.78f,.85f,.84f), 0f);
         }
         Primitive(PrimitiveType.Cylinder,"Compass beacon plinth",hubWorld.transform,new Vector3(0,.20f,0),new Vector3(2.45f,.20f,2.45f),new Color(.26f,.37f,.36f),.48f);
         CreateTorus("Compass halo - brass",hubWorld.transform,new Vector3(0,.49f,0),1.55f,.075f,48,new Color(.78f,.58f,.31f),.72f,true);
@@ -1403,6 +1388,43 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var beaconOrb = Primitive(PrimitiveType.Sphere, "Central navigation pearl", hubWorld.transform, new Vector3(0,1.75f,.12f), new Vector3(.66f,.66f,.66f), new Color(.30f,.88f,.85f), .8f);
         AddWorldGlow(beaconOrb.GetComponent<Renderer>(), new Color(.22f,.85f,.83f));
         CreateHubCrewDisplay();
+    }
+
+    private void CreateBastionPlaza(Transform parent)
+    {
+        const int sides=96;
+        var go=new GameObject("Pátio de pedra perolada",typeof(MeshFilter),typeof(MeshRenderer));
+        go.transform.SetParent(parent,false);
+        go.transform.localPosition=new Vector3(0,.01f,1.2f);
+        var vertices=new Vector3[sides+1];
+        var uv=new Vector2[sides+1];
+        var triangles=new int[sides*3];
+        for(int i=0;i<sides;i++)
+        {
+            float angle=i*Mathf.PI*2f/sides;
+            float x=Mathf.Cos(angle)*6.9f, z=Mathf.Sin(angle)*3.9f;
+            vertices[i+1]=new Vector3(x,0,z);
+            uv[i+1]=new Vector2(x/13.8f+.5f,z/7.8f+.5f);
+            triangles[i*3]=0; triangles[i*3+1]=(i+1)%sides+1; triangles[i*3+2]=i+1;
+        }
+        uv[0]=new Vector2(.5f,.5f);
+        var mesh=new Mesh { name="Pátio elíptico" };
+        mesh.vertices=vertices; mesh.uv=uv; mesh.triangles=triangles;
+        mesh.RecalculateNormals(); mesh.RecalculateTangents(); mesh.RecalculateBounds();
+        go.GetComponent<MeshFilter>().sharedMesh=mesh;
+        var material=new Material(Resources.Load<Material>("NacarStandard"));
+        var albedo=Resources.Load<Texture2D>("Environments/Bastion/plaza-color");
+        var normal=Resources.Load<Texture2D>("Environments/Bastion/plaza-normal");
+        material.color=Color.white;
+        if(albedo!=null) material.mainTexture=albedo;
+        if(normal!=null)
+        {
+            material.SetTexture("_BumpMap",normal);
+            material.SetFloat("_BumpScale",.45f);
+            material.EnableKeyword("_NORMALMAP");
+        }
+        material.SetFloat("_Glossiness",.32f);
+        go.GetComponent<MeshRenderer>().sharedMaterial=material;
     }
 
     private void CreateHubCrewDisplay()
@@ -1523,6 +1545,32 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
 
         Primitive(PrimitiveType.Cube,"Recessed sea-door",building,new Vector3(0,.43f,-.58f),new Vector3(.37f,.84f,.07f),new Color(.10f,.20f,.20f),.12f);
+        CreateArchMesh("Arco da entrada",building,new Vector3(0,.72f,-.65f),
+            .25f,.28f,.045f,new Color(.72f,.52f,.30f),.62f);
+        Primitive(PrimitiveType.Cube,"Door threshold",building,new Vector3(0,.085f,-.69f),
+            new Vector3(.61f,.08f,.28f),new Color(.59f,.53f,.41f),.32f);
+        Primitive(PrimitiveType.Cube,"Door brass seam",building,new Vector3(0,.43f,-.623f),
+            new Vector3(.018f,.68f,.018f),new Color(.67f,.48f,.27f),.6f);
+        for(int rib=0;rib<8;rib++)
+        {
+            float a=rib*Mathf.PI*2f/8f;
+            if(Mathf.Cos(a)<-.8f) continue;
+            var trim=Primitive(PrimitiveType.Cube,"Masonry corner rib",building,
+                new Vector3(Mathf.Sin(a)*.65f,height*.49f,Mathf.Cos(a)*.59f),
+                new Vector3(.075f,height*.77f,.075f),Color.Lerp(masonry,new Color(.74f,.64f,.47f),.35f),.38f);
+            trim.transform.localRotation=Quaternion.Euler(0,a*Mathf.Rad2Deg,0);
+        }
+        for(int seam=1;seam<6;seam++)
+        {
+            float xSeam=-.82f+1.64f*seam/6f;
+            for(int side=-1;side<=1;side+=2)
+            {
+                var stitch=Primitive(PrimitiveType.Cube,"Roof canvas seam",building,
+                    new Vector3(xSeam,height+.14f,side*.36f),new Vector3(.016f,.018f,.74f),
+                    Color.Lerp(canvas,new Color(.84f,.72f,.53f),.4f),.18f);
+                stitch.transform.localRotation=Quaternion.Euler(side*28f,0,0);
+            }
+        }
         for(int side=-1;side<=1;side+=2)
         {
             Primitive(PrimitiveType.Cylinder,"Door jamb",building,new Vector3(side*.29f,.47f,-.60f),new Vector3(.10f,.47f,.10f),new Color(.67f,.48f,.29f),.54f);
