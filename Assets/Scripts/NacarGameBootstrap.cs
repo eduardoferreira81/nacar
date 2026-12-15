@@ -743,6 +743,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private const long EnergyRechargeSeconds=600;
     private int energy=18;
     private long energyLastRechargeUnix;
+    private int highestObservedDay;
     private int journeyContractClaimedDay;
     private int dailyTaskDayStamp;
     private int dailySummonCount;
@@ -1234,6 +1235,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         dailyTaskClaimedMask=PlayerPrefs.GetInt("nacar_daily_claimed",0)&6;
         shopDay=PlayerPrefs.GetInt("nacar_shop_day",CurrentLocalDayStamp());
         shopPurchases=PlayerPrefs.GetInt("nacar_shop_purchases",0);
+        highestObservedDay=Math.Max(PlayerPrefs.GetInt("nacar_observed_day",0),
+            Math.Max(journeyContractClaimedDay,Math.Max(dailyTaskDayStamp,shopDay)));
         RefreshShopDay();
         relicMilestoneStage=PlayerPrefs.GetInt("nacar_relic_milestone_stage",Mathf.Max(0,((stage-1)/3)*3));
         long.TryParse(PlayerPrefs.GetString("nacar_energy_tick","0"),out energyLastRechargeUnix);
@@ -1310,14 +1313,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void RefreshEnergy()
     {
         long now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        energy=Mathf.Clamp(energy,0,MaxEnergy);
-        if(energy>=MaxEnergy){energy=MaxEnergy;energyLastRechargeUnix=now;return;}
-        if(energyLastRechargeUnix<=0 || energyLastRechargeUnix>now){energyLastRechargeUnix=now;return;}
-        long intervals=(now-energyLastRechargeUnix)/EnergyRechargeSeconds;
-        if(intervals<=0) return;
-        energy=Math.Min(MaxEnergy,energy+(int)Math.Min(intervals,MaxEnergy));
-        energyLastRechargeUnix+=intervals*EnergyRechargeSeconds;
-        if(energy>=MaxEnergy){energy=MaxEnergy;energyLastRechargeUnix=now;}
+        NacarDailyClock.Recharge(ref energy,ref energyLastRechargeUnix,now,MaxEnergy,EnergyRechargeSeconds);
     }
 
     private IEnumerator EnergyRechargeLoop()
@@ -1415,7 +1411,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private static void ProgressKeys(List<string> integerKeys,List<string> stringKeys)
     {
-        integerKeys.AddRange(new[]{"nacar_initialized","nacar_shells","nacar_pearls","nacar_echo_cores","nacar_tide_mist","nacar_skill_seals","nacar_stage","nacar_unlocked_stage","nacar_relic_milestone_stage","nacar_energy","nacar_journey_contract_day","nacar_daily_task_day","nacar_daily_summons","nacar_daily_improvements","nacar_daily_claimed","nacar_shop_day","nacar_shop_purchases","nacar_summons","nacar_auto_target_policy"});
+        integerKeys.AddRange(new[]{"nacar_initialized","nacar_shells","nacar_pearls","nacar_echo_cores","nacar_tide_mist","nacar_skill_seals","nacar_stage","nacar_unlocked_stage","nacar_relic_milestone_stage","nacar_energy","nacar_observed_day","nacar_journey_contract_day","nacar_daily_task_day","nacar_daily_summons","nacar_daily_improvements","nacar_daily_claimed","nacar_shop_day","nacar_shop_purchases","nacar_summons","nacar_auto_target_policy"});
         for(int region=0;region<CampaignRegions.Length;region++) integerKeys.Add("nacar_hunt_best_"+region);
         foreach(Hero h in Roster)
             foreach(string prefix in new[]{"nacar_level_","nacar_xp_","nacar_rank_","nacar_ascension_","nacar_skill_"}) integerKeys.Add(prefix+h.id);
@@ -1455,6 +1451,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PlayerPrefs.SetInt("nacar_unlocked_stage",highestUnlockedStage);
         PlayerPrefs.SetInt("nacar_relic_milestone_stage", relicMilestoneStage);
         PlayerPrefs.SetInt("nacar_energy", energy);
+        PlayerPrefs.SetInt("nacar_observed_day",CurrentLocalDayStamp());
         PlayerPrefs.SetInt("nacar_journey_contract_day", journeyContractClaimedDay);
         PlayerPrefs.SetInt("nacar_daily_task_day", dailyTaskDayStamp);
         PlayerPrefs.SetInt("nacar_daily_summons", dailySummonCount);
@@ -1484,8 +1481,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int LevelCap(int id) { return NacarHeroProgression.LevelCap(ranks[id]); }
     private int CurrentLocalDayStamp()
     {
-        DateTime today=DateTime.Now;
-        return today.Year*10000+today.Month*100+today.Day;
+        highestObservedDay=NacarDailyClock.EffectiveDay(NacarDailyClock.DayStamp(DateTime.Now),highestObservedDay);
+        return highestObservedDay;
     }
     private void ResetDailyTaskProgress()
     {
