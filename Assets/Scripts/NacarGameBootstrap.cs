@@ -88,6 +88,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public bool arenaAdvancesBetweenWaves;
         public float waveAdvanceDistance;
         public float[] encounterOffsets;
+        public CampaignSceneryModule[] sceneryModules;
         public string enemy0Name;
         public string enemy0Affinity;
         public string enemy0SkillName;
@@ -113,6 +114,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public float enemyBossScale;
         public int enemy0PixelsPerUnit;
         public int enemy1PixelsPerUnit;
+    }
+
+    [Serializable]
+    private sealed class CampaignSceneryModule
+    {
+        public string resource;
+        public Vector3 position;
+        public Vector3 rotation;
+        public float scale = 1f;
     }
 
     [Serializable]
@@ -467,6 +477,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(string.IsNullOrWhiteSpace(region.name) || !names.Add(region.name)) errors.Add("Nome de região ausente ou duplicado: " + region.name + ".");
             if(string.IsNullOrWhiteSpace(region.shortName)) errors.Add(region.name + ": nome curto ausente.");
             if(!string.IsNullOrWhiteSpace(region.arenaPrefabResource) && Resources.Load<GameObject>(region.arenaPrefabResource)==null) errors.Add(region.name + ": prefab 3D de arena não encontrado em Resources/"+region.arenaPrefabResource+".");
+            if(region.sceneryModules!=null)
+                foreach(var module in region.sceneryModules)
+                    if(module==null || string.IsNullOrWhiteSpace(module.resource) || Resources.Load<GameObject>(module.resource)==null || module.scale<=0f)
+                        errors.Add(region.name+": módulo de cenário inválido.");
             if(region.waveAdvanceDistance<=0f) errors.Add(region.name + ": distância de avanço entre ondas inválida.");
             ValidateEnemyModel(region.name+" / primeiro",region.enemy0ModelResource,region.enemy0ModelScale,errors);
             ValidateEnemyModel(region.name+" / segundo",region.enemy1ModelResource,region.enemy1ModelScale,errors);
@@ -1853,14 +1867,28 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         regionalArenaModels.Clear();
         regionalHorizons.Clear();
         loadedArenaRegionKey=key;
-        if(region==null || string.IsNullOrWhiteSpace(region.arenaPrefabResource)) return;
-        GameObject prefab=Resources.Load<GameObject>(region.arenaPrefabResource);
-        if(prefab==null)
+        if(region==null) return;
+        GameObject prefab=string.IsNullOrWhiteSpace(region.arenaPrefabResource)?null:Resources.Load<GameObject>(region.arenaPrefabResource);
+        bool hasModules=region.sceneryModules!=null && region.sceneryModules.Length>0;
+        if(prefab==null && !hasModules)
         {
-            Debug.LogWarning("Arena 3D de "+region.name+" não encontrada em Resources/"+region.arenaPrefabResource+". Usando o blockout compartilhado.");
+            if(!string.IsNullOrWhiteSpace(region.arenaPrefabResource)) Debug.LogWarning("Arena 3D de "+region.name+" não encontrada. Usando o cenário compartilhado.");
             return;
         }
-        GameObject instance=Instantiate(prefab,arenaWorld.transform,false);
+        GameObject instance=new GameObject("Cenário da região - "+region.key);
+        instance.transform.SetParent(arenaWorld.transform,false);
+        if(prefab!=null) Instantiate(prefab,instance.transform,false);
+        if(hasModules)
+            foreach(var module in region.sceneryModules)
+            {
+                if(module==null || string.IsNullOrWhiteSpace(module.resource)) continue;
+                var source=Resources.Load<GameObject>(module.resource);
+                if(source==null) { Debug.LogWarning("Módulo de cenário ausente: "+module.resource); continue; }
+                var piece=Instantiate(source,instance.transform,false);
+                piece.transform.localPosition=module.position;
+                piece.transform.localRotation=Quaternion.Euler(module.rotation);
+                piece.transform.localScale=Vector3.one*(module.scale>0f?module.scale:1f);
+            }
         instance.name="Ambiente 3D da região - "+region.key;
         instance.transform.localPosition=Vector3.zero;
         instance.transform.localRotation=Quaternion.identity;
@@ -2080,7 +2108,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         CampaignRegionRecord activeRegion=CurrentBattleRegion();
         if(battle && page!=Page.Summon) LoadRegionalArenaModels(activeRegion);
         bool regionalBattleSky=battle && page!=Page.Summon && activeRegion!=null &&
-            !string.IsNullOrWhiteSpace(activeRegion.arenaPrefabResource);
+            (!string.IsNullOrWhiteSpace(activeRegion.arenaPrefabResource) ||
+             (activeRegion.sceneryModules!=null && activeRegion.sceneryModules.Length>0));
         Material regionalSky=null;
         if(regionalBattleSky)
         {

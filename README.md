@@ -6,6 +6,14 @@ Protótipo Unity de um RPG de coleção e batalhas por turnos, para PC e celular
 
 ## Estado atual
 
+### Cenários de campanha
+
+Cada região pode usar um cenário 3D contínuo ou uma arena fixa. Nas regiões com avanço, a câmera e a formação percorrem o mesmo mundo entre as ondas. O Observatório Espiral permanece no mesmo lugar.
+
+O catálogo `Assets/Resources/Campaign/regions.json` define `arenaPrefabResource`, `arenaAdvancesBetweenWaves` e os três `encounterOffsets` em unidades do mundo no eixo Z. O primeiro deslocamento é zero. O campo opcional `sceneryModules` permite posicionar prefabs reutilizáveis com `resource`, `position`, `rotation` em graus e `scale` uniforme. Os caminhos são relativos a Resources e dispensam a extensão.
+
+As Agulhas já usam os módulos 3D AgulhaCristalina e ArcoQuebrado. Os prefabs ficam em `Assets/Resources/Campaign/Scenery` e podem ser recriados pelo menu Nácar/Cenários/Gerar módulos das Agulhas no editor. Para adicionar um cenário, crie seu prefab, registre a região e defina os pontos de encontro compatíveis com o comprimento do ambiente. O céu panorâmico distante continua separado da geometria jogável.
+
 - Versão do editor disponível neste computador: Unity 2021.1.21f1.
 - As fichas e probabilidades do elenco ficam em `Assets/Resources/Characters/roster.json`. Cada registro define perfil da habilidade, bônus de barreira e caminhos do retrato e da arte de batalha; a seção `rarities` define nome, chance e elegibilidade à garantia. O recrutamento e a própria tela leem esses valores do catálogo. Adicionar personagens a uma categoria existente não requer editar listas de IDs; categorias com regras de combate diferentes ainda precisam de implementação. No Editor, **Nácar > Produção > Validar elenco** confere IDs, campos, estatísticas, soma e cobertura das chances, raridades/afinidades, compatibilidade de função/perfil, nomes e habilidades repetidos, canais de cor, referências duplicadas e se as duas imagens existem em `Resources`. Novos navegantes podem reutilizar um perfil já implementado; efeitos inéditos ainda exigem uma regra de combate. Os IDs persistidos nos saves locais devem permanecer estáveis; personagens novos entram no fim.
 - Revisão de conteúdo (14/12/2026): o validador passou para 15 navegantes, 4 regiões, 30 artes de personagem, 4 panoramas e 7 artes inimigas. A build Windows de desenvolvimento compilou com sucesso (140.838.784 bytes); o APK Android tem 33.900.038 bytes, usa `com.nacar.ecosdacorrente` e passou na verificação das assinaturas v1/v2. Os builds foram gerados sem abrir a interface do player nem instalar o APK em aparelho.
