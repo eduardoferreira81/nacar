@@ -1,5 +1,9 @@
 # Nácar: Ecos da Corrente
 
+## Intenções inimigas
+
+A interface de combate exibe a ação e o alvo previstos para cada inimigo conforme o estado atual. Vida, barreiras, Ritmo e recargas podem mudar a previsão antes do turno inimigo. O resolvedor e a previsão compartilham `NacarEnemyIntent`. `NacarEnemyIntentChecks.RunFromCommandLine` verifica decisões, alvos e recargas.
+
 ## Recrutamento pelo códice
 
 O códice permite recrutar um navegante específico com Pérolas de Maré. Os custos são 40 para Vela, 70 para Cardume, 120 para Maré e 240 para Aurora. A confirmação mostra o saldo e impede compras duplicadas ou sem saldo. O recrutamento direto preserva a contagem de chamadas da garantia. `NacarRecruitExchangeChecks.RunFromCommandLine` verifica as regras.

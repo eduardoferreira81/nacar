@@ -34,6 +34,11 @@ public static class NacarBattleHudPreview
     {
         compactPreview=true; huntPreview=true; EditorApplication.delayCall+=Render;
     }
+    public static void RenderIntentsFromCommandLine()
+    {
+        intentPreview=true; compactPreview=true; EditorApplication.delayCall+=Render;
+    }
+    static bool intentPreview;
     static bool statusPreview;
     static bool compactPreview;
     static bool pickerPreview;
@@ -75,6 +80,10 @@ public static class NacarBattleHudPreview
             page.SetValue(bootstrap,Enum.Parse(page.FieldType,huntPreview?"Hunt":"Expedition"));
             if(huntPreview) { Set("huntPreviewContract",2); Invoke("SetWorldMode",false,true); }
             else { Invoke("StartBattle"); Invoke("SetWorldMode",true,true); }
+            if(intentPreview)
+            {
+                Set("campaignWave",2); Set("enemyPhase",false); Set("playerResolving",false);
+            }
             if(pickerPreview) { Set("enemyPhase",false); Set("targetPickerOpen",true); }
             if(supportPreview)
             {
@@ -97,7 +106,7 @@ public static class NacarBattleHudPreview
             string root=Directory.GetParent(Application.dataPath).FullName;
             string output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","UI"));
             Directory.CreateDirectory(output);
-            File.WriteAllBytes(Path.Combine(output,huntPreview?"nacar-hunt-contracts.png":supportPreview?"nacar-support-picker.png":pickerPreview?"nacar-target-picker.png":statusPreview?"nacar-battle-statuses.png":compactPreview?"nacar-battle-hud-compact.png":"nacar-battle-hud.png"),pixels.EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(output,intentPreview?"nacar-enemy-intents.png":huntPreview?"nacar-hunt-contracts.png":supportPreview?"nacar-support-picker.png":pickerPreview?"nacar-target-picker.png":statusPreview?"nacar-battle-statuses.png":compactPreview?"nacar-battle-hud-compact.png":"nacar-battle-hud.png"),pixels.EncodeToPNG());
             Debug.Log("NACAR_BATTLE_HUD_PREVIEW_READY");
         }
         catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }

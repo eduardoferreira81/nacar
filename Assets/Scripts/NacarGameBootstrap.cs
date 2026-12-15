@@ -5771,6 +5771,22 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
     }
 
+    private NacarEnemyIntent.Action EnemyIntent(int slot)
+    {
+        var region=CurrentBattleRegion();
+        bool needsAction=bossChargeActorsNeeded.Any(id=>heroHp.ContainsKey(id) && heroHp[id]>0);
+        return NacarEnemyIntent.Decide(EnemyArchetype(slot,campaignWave),campaignWave,
+            enemySkillCooldown[slot],region==null?null:region.enemy0SkillType,bossAttackCharged,needsAction);
+    }
+
+    private int IntentTarget(NacarEnemyIntent.Action action,int slot,int[] living)
+    {
+        return NacarEnemyIntent.Target(action,living,id=>heroHp[id]/(float)Mathf.Max(1,HeroMaxHp(id)),
+            id=>NacarCombatRules.AffinityRelation(EnemyAffinity(slot),Roster[id].affinity),
+            id=>wardPoints.ContainsKey(id)?wardPoints[id]:0,
+            id=>combatTurnMeters.ContainsKey(id)?combatTurnMeters[id]:0f,EnemyArchetype(slot,campaignWave));
+    }
+
     private void RenderBattle()
     {
         SetWorldMode(true);
@@ -5788,6 +5804,25 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var waveProfile=WaveProfile(campaignWave);
         subtitle.text="Onda  "+campaignWave+" de 3      ·      "+(waveProfile==null?"Rodada "+round:waveProfile.name)+"      ·      "+CurrentRouteCondition.name;
         Position(subtitle.rectTransform,new Vector2(.035f,.05f),new Vector2(.97f,.46f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        if(battleStarted && !victoryPending)
+        {
+            int[] living=crew.Where(id=>heroHp.ContainsKey(id) && heroHp[id]>0).ToArray();
+            var intents=new List<string>();
+            for(int slot=0;slot<enemyHp.Length;slot++)
+            {
+                if(enemyHp[slot]<=0) continue;
+                var intent=EnemyIntent(slot);
+                int targetId=IntentTarget(intent,slot,living);
+                intents.Add(EnemyName(slot)+" · "+NacarEnemyIntent.Label(intent)+
+                    (targetId>=0?" → "+Roster[targetId].name:""));
+            }
+            var forecast=MakePanel(content,"Intenções inimigas",new Color(.035f,.075f,.09f,.91f));
+            Position(forecast.rectTransform,new Vector2(.035f,.675f),new Vector2(.43f,.76f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            var intentText=MakeText(forecast.transform,"Previsão inimiga",12,new Color(.95f,.72f,.45f),TextAnchor.MiddleLeft,FontStyle.Bold);
+            intentText.text="INTENÇÃO ATUAL\n"+string.Join("\n",intents.ToArray());
+            intentText.resizeTextForBestFit=true; intentText.resizeTextMinSize=9; intentText.resizeTextMaxSize=12;
+            Stretch(intentText.rectTransform,9,2,9,2);
+        }
         RenderTurnForecast();
         RenderBattleRoster();
         bool compact=CompactBattleLayout();
@@ -7388,9 +7423,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int[] alive=crew.Where(id=>heroHp.ContainsKey(id) && heroHp[id]>0).ToArray();
         if(alive.Length==0){enemyPhase=false;AdvanceTurn();yield break;}
         CampaignRegionRecord region=CurrentBattleRegion();
-        if(EnemyArchetype(enemyIndex,campaignWave)==2 && region!=null)
+        var intent=EnemyIntent(enemyIndex);
+        if(intent==NacarEnemyIntent.Action.Charge || intent==NacarEnemyIntent.Action.Hold || intent==NacarEnemyIntent.Action.Release)
         {
-            if(!bossAttackCharged)
+            if(intent==NacarEnemyIntent.Action.Charge)
             {
                 bossAttackCharged=true;
                 bossChargeActorsNeeded.Clear();
@@ -7408,7 +7444,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
             foreach(int heroId in bossChargeActorsNeeded.Where(id=>!heroHp.ContainsKey(id) || heroHp[id]<=0).ToArray())
                 bossChargeActorsNeeded.Remove(heroId);
-            if(bossChargeActorsNeeded.Count>0)
+            if(intent==NacarEnemyIntent.Action.Hold && bossChargeActorsNeeded.Count>0)
             {
                 notice=EnemyName(enemyIndex)+" sustenta a carga; a tripulação ainda pode agir antes da descarga.";
                 RenderPage();
@@ -7463,7 +7499,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             AdvanceTurn();
             yield break;
         }
-        if(EnemyArchetype(enemyIndex,campaignWave)==1 && campaignWave>=2 && enemySkillCooldown[enemyIndex]<=0)
+        if(intent==NacarEnemyIntent.Action.Scout)
         {
             yield return EnemyScoutTechnique(alive,enemyIndex);
             if(!IsBattleSession(session)) yield break;
@@ -7471,7 +7507,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             AdvanceTurn();
             yield break;
         }
-        if(EnemyArchetype(enemyIndex,campaignWave)==0 && campaignWave>=2 && region!=null && enemySkillCooldown[enemyIndex]<=0)
+        if(intent==NacarEnemyIntent.Action.Delay || intent==NacarEnemyIntent.Action.Pierce || intent==NacarEnemyIntent.Action.Sweep)
         {
             yield return EnemyRegionTechnique(alive,region,enemyIndex);
             if(!IsBattleSession(session)) yield break;
@@ -7480,10 +7516,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             yield break;
         }
         int archetype=EnemyArchetype(enemyIndex,campaignWave);
-        int target=NacarCombatRules.SelectEnemyTarget(alive,
-            id=>heroHp[id]/(float)Mathf.Max(1,HeroMaxHp(id)),
-            id=>NacarCombatRules.AffinityRelation(EnemyAffinity(enemyIndex),Roster[id].affinity),
-            id=>wardPoints.ContainsKey(id)?wardPoints[id]:0,archetype);
+        int target=IntentTarget(intent,enemyIndex,alive);
         int damage=AdjustAffinityDamage(RouteEnemyDamage(UnityEngine.Random.Range(10,17)+(campaignWave-1)*2+
             Mathf.Max(0,CombatStage-1)+(archetype==0?2:0)),EnemyAffinity(enemyIndex),Roster[target].affinity);
         int sourceId;
@@ -7510,10 +7543,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int session=battleSession;
         enemySkillCooldown[enemyIndex]=3;
         string affinity=EnemyAffinity(enemyIndex);
-        int target=NacarCombatRules.ScoutTarget(alive,
-            id=>heroHp[id]/(float)Mathf.Max(1,HeroMaxHp(id)),
-            id=>NacarCombatRules.AffinityRelation(affinity,Roster[id].affinity),
-            id=>wardPoints.ContainsKey(id)?wardPoints[id]:0);
+        int target=IntentTarget(NacarEnemyIntent.Action.Scout,enemyIndex,alive);
         if(target<0) yield break;
         int damage=AdjustAffinityDamage(RouteEnemyDamage(12+campaignWave*2+Mathf.Max(0,CombatStage-1)/3),affinity,Roster[target].affinity);
         damage=GuardIncoming(target,damage);
@@ -7552,7 +7582,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
         if(region.enemy0SkillType=="delay")
         {
-            int target=alive.OrderByDescending(id=>combatTurnMeters.ContainsKey(id)?combatTurnMeters[id]:0f).ThenBy(id=>id).First();
+            int target=IntentTarget(NacarEnemyIntent.Action.Delay,enemyIndex,alive);
             StartCoroutine(LungeActor(enemyIndex,true,target));
             int skillDamage=AdjustAffinityDamage(RouteEnemyDamage(region.enemy0SkillDamage+Mathf.Max(0,CombatStage-1)/3),region.enemy0Affinity,Roster[target].affinity);
             skillDamage=GuardIncoming(target,skillDamage);
@@ -7575,7 +7605,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         else if(region.enemy0SkillType=="pierce")
         {
-            int target=alive.OrderByDescending(id=>wardPoints.ContainsKey(id)?wardPoints[id]:0).ThenBy(id=>id).First();
+            int target=IntentTarget(NacarEnemyIntent.Action.Pierce,enemyIndex,alive);
             StartCoroutine(LungeActor(enemyIndex,true,target));
             int skillDamage=AdjustAffinityDamage(RouteEnemyDamage(region.enemy0SkillDamage+Mathf.Max(0,CombatStage-1)/3),region.enemy0Affinity,Roster[target].affinity);
             skillDamage=GuardIncoming(target,skillDamage);
