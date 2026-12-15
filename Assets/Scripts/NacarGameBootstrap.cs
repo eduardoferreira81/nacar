@@ -4031,15 +4031,27 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         return field;
     }
 
+    private Image MakeCollectionPanel(Transform parent,string name)
+    {
+        var panel=MakePanel(parent,name,new Color(.025f,.095f,.115f,.96f));
+        var top=MakePanel(panel.transform,"Section brass rule",new Color(.70f,.53f,.29f,.95f));
+        top.raycastTarget=false;
+        Position(top.rectTransform,new Vector2(0,1),Vector2.one,new Vector2(.5f,1),new Vector2(0,-3),Vector2.zero);
+        var bottom=MakePanel(panel.transform,"Section base rule",new Color(.29f,.43f,.43f,.85f));
+        bottom.raycastTarget=false;
+        Position(bottom.rectTransform,Vector2.zero,new Vector2(1,0),new Vector2(.5f,0),Vector2.zero,new Vector2(0,2));
+        return panel;
+    }
+
     private void RenderCrew()
     {
         Hero selected=Roster[selectedHero];
-        var left=MakeFramedPanel(content,"Roster panel");
-        Position(left.rectTransform,new Vector2(.035f,.13f),new Vector2(.30f,.88f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var left=MakeCollectionPanel(content,"Roster panel");
+        Position(left.rectTransform,new Vector2(.035f,.13f),new Vector2(.30f,.87f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var title=MakeText(left.transform,"Roster title",17,gold,TextAnchor.MiddleLeft,FontStyle.Bold); title.text="COLEÇÃO  /  "+owned.Count.ToString("00");
         var presets=MakeButton(left.transform,"FORMAÇÕES SALVAS",new Color(.13f,.29f,.28f),gold,13,()=>{formationPresetsOpen=true;RenderPage();});
         Position(presets.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(64,14),new Vector2(-72,54));
-        Position(title.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(72,-86),new Vector2(-72,-54));
+        Position(title.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(30,-48),new Vector2(-30,-15));
         var filter=MakeButton(left.transform,crewRoleFilter<0?"FUNÇÃO  ·  TODAS":"FUNÇÃO  ·  "+((Role)crewRoleFilter).ToString().ToUpper(),new Color(.09f,.23f,.24f),gold,12,()=>
         {
             crewRoleFilter=crewRoleFilter>=3?-1:crewRoleFilter+1;
@@ -4049,9 +4061,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(matches.Count>0 && !matches.Contains(selectedHero)) selectedHero=matches[0];
             RenderPage();
         });
-        Position(filter.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(.62f,1),new Vector2(0,1),new Vector2(64,-131),new Vector2(-4,-92));
+        Position(filter.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(.62f,1),new Vector2(0,1),new Vector2(28,-92),new Vector2(-4,-52));
         var sort=MakeButton(left.transform,CollectionSortLabel(crewSort),new Color(.09f,.23f,.24f),gold,11,()=>{crewSort=(crewSort+1)%3;crewScrollPosition=1;RenderPage();});
-        Position(sort.GetComponent<RectTransform>(),new Vector2(.62f,1),new Vector2(1,1),new Vector2(0,1),new Vector2(4,-131),new Vector2(-72,-92));
+        Position(sort.GetComponent<RectTransform>(),new Vector2(.62f,1),new Vector2(1,1),new Vector2(0,1),new Vector2(4,-92),new Vector2(-30,-52));
         var search=MakeCollectionSearch(left.transform,crewSearch,value=>{
             crewSearch=value;crewScrollPosition=1;
             var matches=SortCollection(owned.Where(id=>(!favoritesOnly || favoriteHeroes.Contains(id)) && (crewRoleFilter<0 || (int)Roster[id].role==crewRoleFilter) &&
@@ -4059,7 +4071,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(matches.Count>0 && !matches.Contains(selectedHero)) { selectedHero=matches[0];pendingSkillUpgrade=-1;pendingPromotion=-1; }
             RenderPage();
         });
-        Position(search.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(.68f,1),new Vector2(0,1),new Vector2(64,-177),new Vector2(-4,-137));
+        Position(search.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(.68f,1),new Vector2(0,1),new Vector2(28,-138),new Vector2(-4,-98));
         var favorites=MakeButton(left.transform,favoritesOnly?"★ ATIVOS":"☆ TODOS",new Color(.15f,.25f,.25f),gold,11,()=>
         {
             favoritesOnly=!favoritesOnly; crewScrollPosition=1;
@@ -4068,11 +4080,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(matches.Count>0 && !matches.Contains(selectedHero)) selectedHero=matches[0];
             RenderPage();
         });
-        Position(favorites.GetComponent<RectTransform>(),new Vector2(.68f,1),new Vector2(1,1),new Vector2(0,1),new Vector2(4,-177),new Vector2(-72,-137));
+        Position(favorites.GetComponent<RectTransform>(),new Vector2(.68f,1),new Vector2(1,1),new Vector2(0,1),new Vector2(4,-138),new Vector2(-30,-98));
         var visibleOwned=SortCollection(owned.Where(id=>(!favoritesOnly || favoriteHeroes.Contains(id)) && (crewRoleFilter<0 || (int)Roster[id].role==crewRoleFilter) &&
             HeroMatches(Roster[id],crewSearch)),crewSort).ToList();
         var viewport=MakePanel(left.transform,"Roster viewport",new Color(.01f,.04f,.045f,.015f));
-        Position(viewport.rectTransform,new Vector2(0,0),new Vector2(1,1),new Vector2(.5f,.5f),new Vector2(64,64),new Vector2(-72,-185));
+        Position(viewport.rectTransform,new Vector2(0,0),new Vector2(1,1),new Vector2(.5f,.5f),new Vector2(28,64),new Vector2(-30,-148));
         var mask=viewport.gameObject.AddComponent<Mask>(); mask.showMaskGraphic=false;
         var scroll=viewport.gameObject.AddComponent<ScrollRect>(); scroll.horizontal=false; scroll.vertical=true; scroll.movementType=ScrollRect.MovementType.Clamped;
         var listObject=new GameObject("Crew roster content",typeof(RectTransform)); listObject.transform.SetParent(viewport.transform,false);
@@ -4082,7 +4094,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(listRect,new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,-listHeight),Vector2.zero);
         scroll.content=listRect; scroll.viewport=viewport.rectTransform;
         var scrollTrack=MakePanel(left.transform,"Roster scrollbar track",new Color(.015f,.055f,.06f,.90f));
-        Position(scrollTrack.rectTransform,new Vector2(.78f,.04f),new Vector2(.81f,.78f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        Position(scrollTrack.rectTransform,new Vector2(.965f,.10f),new Vector2(.975f,.77f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var scrollHandle=MakePanel(scrollTrack.transform,"Roster scrollbar handle",new Color(.72f,.59f,.36f,.92f));
         Position(scrollHandle.rectTransform,Vector2.zero,Vector2.one,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var scrollbar=scrollTrack.gameObject.AddComponent<Scrollbar>(); scrollbar.direction=Scrollbar.Direction.BottomToTop; scrollbar.handleRect=scrollHandle.rectTransform; scrollbar.targetGraphic=scrollHandle;
@@ -4111,11 +4123,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Canvas.ForceUpdateCanvases();
         scroll.verticalNormalizedPosition=crewScrollPosition;
         scroll.onValueChanged.AddListener(value=>crewScrollPosition=value.y);
-        RenderSelectedHero(selected,new Vector2(.31f,.17f),new Vector2(.62f,.90f));
-        var info=MakeFramedPanel(content,"Hero details");
-        Position(info.rectTransform,new Vector2(.63f,.14f),new Vector2(.97f,.91f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        RenderSelectedHero(selected,new Vector2(.31f,.17f),new Vector2(.62f,.87f));
+        var info=MakeCollectionPanel(content,"Hero details");
+        Position(info.rectTransform,new Vector2(.63f,.14f),new Vector2(.97f,.87f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var detailViewport=MakePanel(info.transform,"Character detail viewport",new Color(.02f,.06f,.07f,.02f));
-        Position(detailViewport.rectTransform,Vector2.zero,Vector2.one,new Vector2(.5f,.5f),new Vector2(28,190),new Vector2(-28,-24));
+        Position(detailViewport.rectTransform,Vector2.zero,Vector2.one,new Vector2(.5f,.5f),new Vector2(28,225),new Vector2(-28,-115));
         detailViewport.gameObject.AddComponent<Mask>().showMaskGraphic=false;
         var detailScroll=detailViewport.gameObject.AddComponent<ScrollRect>();
         detailScroll.horizontal=false; detailScroll.vertical=true; detailScroll.movementType=ScrollRect.MovementType.Clamped;
@@ -4123,25 +4135,52 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var detailRect=detailObject.GetComponent<RectTransform>();
         Position(detailRect,new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,-890),Vector2.zero);
         detailScroll.content=detailRect; detailScroll.viewport=detailViewport.rectTransform;
+        detailScroll.verticalNormalizedPosition=1f;
         Transform details=detailRect;
-        var name=MakeText(details,"Hero name",30,ink,TextAnchor.MiddleLeft,FontStyle.Bold); name.text=selected.name;
-        Position(name.rectTransform,new Vector2(0,1),new Vector2(.52f,1),new Vector2(0,1),new Vector2(10,-45),new Vector2(-4,-3));
+        var name=MakeText(info.transform,"Hero name",25,ink,TextAnchor.MiddleLeft,FontStyle.Bold); name.text=selected.name;
+        Position(name.rectTransform,new Vector2(0,1),new Vector2(.52f,1),new Vector2(0,1),new Vector2(28,-48),new Vector2(-4,-6));
         var favorite=MakeButton(info.transform,favoriteHeroes.Contains(selected.id)?"★ FAVORITO":"☆ FAVORITAR",new Color(.19f,.27f,.25f),gold,11,()=>
         {
             NacarCollectionRules.ToggleFavorite(favoriteHeroes,selected.id);
             SaveGame(); RenderPage();
         });
         Position(favorite.GetComponent<RectTransform>(),new Vector2(.52f,1),new Vector2(1,1),new Vector2(1,1),new Vector2(0,-38),new Vector2(-28,-6));
+        var summary=MakePanel(info.transform,"Combat attributes",new Color(.045f,.16f,.18f,.98f));
+        Position(summary.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(28,-106),new Vector2(-28,-51));
+        string[] statNames={"VIDA","ATAQUE","VELOCIDADE"};
+        string[] statValues={HeroMaxHp(selected.id).ToString(),HeroAttack(selected.id).ToString(),HeroSpeed(selected.id).ToString()};
+        for(int i=0;i<3;i++)
+        {
+            var stat=MakeText(summary.transform,"Attribute "+statNames[i],14,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+            stat.text=statNames[i]+"\n"+statValues[i];
+            stat.resizeTextForBestFit=true; stat.resizeTextMinSize=10; stat.resizeTextMaxSize=14;
+            Position(stat.rectTransform,new Vector2(i/3f,0),new Vector2((i+1)/3f,1),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
+
         var heroTitle=MakeText(details,"Hero title",17,gold,TextAnchor.MiddleLeft,FontStyle.Normal); heroTitle.text=selected.title;
-        Position(heroTitle.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-78),new Vector2(-10,-46));
+        Position(heroTitle.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-36),new Vector2(-10,-3));
         var rarity=MakeText(details,"Hero rarity",13,gold,TextAnchor.MiddleLeft,FontStyle.Bold); rarity.text=selected.rarity.ToUpper()+"  ·  "+selected.role.ToString().ToUpper()+"\n"+selected.affinity.ToUpper()+"  ·  "+selected.faction.ToUpper();
-        Position(rarity.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-130),new Vector2(-10,-80));
+        Position(rarity.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-88),new Vector2(-10,-38));
         var bio=MakeText(details,"Bio",16,muted,TextAnchor.UpperLeft,FontStyle.Normal); bio.text=selected.biography+"\nTécnica: "+selected.skill+".\nPassiva: "+NacarPassiveRules.Description(selected.passive);
-        bio.resizeTextForBestFit=true; bio.resizeTextMinSize=11; bio.resizeTextMaxSize=16;
-        Position(bio.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-245),new Vector2(-10,-140));
-        RenderProgressionTracks(details,selected.id);
+        bio.resizeTextForBestFit=true; bio.resizeTextMinSize=10; bio.resizeTextMaxSize=14;
+        bio.verticalOverflow=VerticalWrapMode.Truncate;
+        Position(bio.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-204),new Vector2(-10,-96));
+
         var stats=MakeText(details,"Stats",16,ink,TextAnchor.UpperLeft,FontStyle.Normal); stats.text="VIDA   "+HeroMaxHp(selected.id)+"     ATAQUE   "+HeroAttack(selected.id)+"     VEL.   "+HeroSpeed(selected.id)+"\nNÍVEL   "+levels[selected.id]+" / "+LevelCap(selected.id)+"      ·      XP   "+(levels[selected.id]>=LevelCap(selected.id)?"LIMITE":xp[selected.id]+" / 100")+"\nMATERIAIS   Núcleos "+echoCores+"   Bruma "+tideMist+"   Selos "+skillSeals;
-        Position(stats.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-840),new Vector2(-10,-700));
+        Position(stats.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-790),new Vector2(-10,-640));
+        Canvas.ForceUpdateCanvases();
+        detailScroll.StopMovement();
+        detailRect.anchoredPosition=Vector2.zero;
+        var progress=MakePanel(info.transform,"Progression summary",new Color(.045f,.15f,.17f,.98f));
+        Position(progress.rectTransform,new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(28,171),new Vector2(-28,219));
+        string[] progressText={"RUMO "+ranks[selected.id]+"/6","ASC. "+ascensions[selected.id]+"/"+Math.Min(6,ranks[selected.id]),"TÉCN. "+skillRanks[selected.id]+"/5"};
+        Color[] progressColors={gold,new Color(.49f,.78f,.87f),new Color(.77f,.64f,.92f)};
+        for(int i=0;i<3;i++)
+        {
+            var item=MakeText(progress.transform,"Progress "+i,13,progressColors[i],TextAnchor.MiddleCenter,FontStyle.Bold);
+            item.text=progressText[i]; item.resizeTextForBestFit=true; item.resizeTextMinSize=9; item.resizeTextMaxSize=13;
+            Position(item.rectTransform,new Vector2(i/3f,0),new Vector2((i+1)/3f,1),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
         var train=MakeButton(info.transform,"TREINAR\n80 CONCHAS / VEZ",new Color(.13f,.38f,.36f),Color.white,13,()=>
         { pendingTraining=selected.id; trainingCount=1; RenderPage(); });
         train.interactable=NacarTrainingRules.Available(levels[selected.id],xp[selected.id],LevelCap(selected.id),shells)>0;
@@ -4164,7 +4203,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(comparisonCandidate>=0 && comparisonCandidate!=selected.id) comparisonCandidate=-1;
         int factionCount=FactionCount(selected.id); int resonance=FactionResonancePercent(selected.id);
         var mlabel=MakeText(content,"Collection note",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal); mlabel.text="RESSONÂNCIA  /  "+selected.faction.ToUpper()+"   ·   "+factionCount+" NA TRIPULAÇÃO   ·   "+(resonance>0?"+"+resonance+"% VIDA E ATAQUE":"ADICIONE 2 PARA +4%, 3 PARA +8%");
-        Position(mlabel.rectTransform,new Vector2(.34f,.13f),new Vector2(.95f,.18f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        Position(mlabel.rectTransform,new Vector2(.34f,.105f),new Vector2(.95f,.14f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         if(pendingTraining==selected.id) RenderTraining(selected.id);
         else if(pendingSkillUpgrade==selected.id) RenderSkillUpgrade(selected.id);
         else if(pendingPromotion==selected.id) RenderPromotion(selected.id);
@@ -4357,9 +4396,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         int cap=LevelCap(id);
         int ascensionCap=Math.Min(6,ranks[id]);
-        MakeProgressionTrack(parent,0f,1f,260,"RUMO  "+ranks[id]+" / 6","NÍVEL "+levels[id]+" / "+cap,levels[id]-1,Math.Max(1,cap-1),new Color(.83f,.69f,.40f));
-        MakeProgressionTrack(parent,0f,1f,405,"ASCENSÃO  "+ascensions[id]+" / "+ascensionCap,levels[id]>=5?"ATRIBUTOS-BASE ↑":"DESBLOQUEIA NO NV. 5",ascensions[id],Math.Max(1,ascensionCap),new Color(.35f,.66f,.78f));
-        MakeProgressionTrack(parent,0f,1f,550,"TÉCNICA  "+skillRanks[id]+" / 5","EFEITO POR GRAU",skillRanks[id]-1,4,new Color(.65f,.49f,.79f));
+        MakeProgressionTrack(parent,0f,1f,214,"RUMO  "+ranks[id]+" / 6","NÍVEL "+levels[id]+" / "+cap,levels[id]-1,Math.Max(1,cap-1),new Color(.83f,.69f,.40f));
+        MakeProgressionTrack(parent,0f,1f,354,"ASCENSÃO  "+ascensions[id]+" / "+ascensionCap,levels[id]>=5?"ATRIBUTOS-BASE ↑":"DESBLOQUEIA NO NV. 5",ascensions[id],Math.Max(1,ascensionCap),new Color(.35f,.66f,.78f));
+        MakeProgressionTrack(parent,0f,1f,494,"TÉCNICA  "+skillRanks[id]+" / 5","EFEITO POR GRAU",skillRanks[id]-1,4,new Color(.65f,.49f,.79f));
     }
 
     private float SkillDamageMultiplier(Hero hero)
@@ -4412,21 +4451,39 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void RenderSelectedHero(Hero hero,Vector2 min,Vector2 max)
     {
-        var back=MakePanel(content,"Character preview backdrop",new Color(.07f,.20f,.21f,.55f));
+        var back=MakePanel(content,"Character showcase",new Color(.035f,.13f,.15f,.97f));
         Position(back.rectTransform,min,max,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var scenery=Resources.Load<Texture2D>("Environments/terraces-vigil-v01");
+        if(scenery!=null)
+        {
+            var sceneObject=new GameObject("Showcase scenery",typeof(RectTransform),typeof(RawImage));
+            sceneObject.transform.SetParent(back.transform,false);
+            var scene=sceneObject.GetComponent<RawImage>(); scene.texture=scenery; scene.raycastTarget=false;
+            scene.uvRect=new Rect(.28f,0,.44f,1); scene.color=new Color(.62f,.76f,.78f,.72f);
+            Stretch(scene.rectTransform,0,0,0,0);
+        }
+        var border=MakePanel(back.transform,"Showcase upper band",new Color(.025f,.09f,.11f,.89f));
+        border.raycastTarget=false;
+        Position(border.rectTransform,new Vector2(0,.90f),Vector2.one,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var heading=MakeText(border.transform,"Showcase name",23,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
+        heading.text=hero.name.ToUpper(); Stretch(heading.rectTransform,14,0,8,0);
         bool illustrated=hero.id==0
-            ?AddNemiKeyArt(back.transform,new Vector2(.04f,.13f),new Vector2(.96f,.99f))
-            :AddFullBodyIllustration(back.transform,hero,new Vector2(.04f,.13f),new Vector2(.96f,.99f));
-        if(!illustrated) illustrated=AddPortrait(back.transform,hero,new Vector2(.30f,.16f),new Vector2(.70f,.91f));
+            ?AddNemiKeyArt(back.transform,new Vector2(.02f,.10f),new Vector2(.98f,.90f))
+            :AddFullBodyIllustration(back.transform,hero,new Vector2(.02f,.10f),new Vector2(.98f,.90f));
+        if(!illustrated) illustrated=AddPortrait(back.transform,hero,new Vector2(.25f,.17f),new Vector2(.75f,.85f));
         if(!illustrated)
         {
-            var bigOrb=MakePanel(back.transform,"Hero color",hero.color);
-            Position(bigOrb.rectTransform,new Vector2(.22f,.46f),new Vector2(.78f,.95f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
-            var initial=MakeText(bigOrb.transform,"Hero mark",74,Color.white,TextAnchor.MiddleCenter,FontStyle.Bold); initial.text=hero.name.Substring(0,1);
-            Stretch(initial.rectTransform,18,18,18,18);
+            var initial=MakeText(back.transform,"Hero mark",74,hero.color,TextAnchor.MiddleCenter,FontStyle.Bold);
+            initial.text=hero.name.Substring(0,1); Stretch(initial.rectTransform,18,40,18,40);
         }
-        var label=MakeText(back.transform,"Hero preview title",17,ink,TextAnchor.MiddleCenter,FontStyle.Bold); label.text=hero.name+"  /  "+hero.rarity;
-        Position(label.rectTransform,new Vector2(0,0),new Vector2(1,.14f),new Vector2(.5f,.5f),new Vector2(10,3),new Vector2(-10,-2));
+        var band=MakePanel(back.transform,"Showcase identity",new Color(.025f,.09f,.11f,.94f));
+        Position(band.rectTransform,Vector2.zero,new Vector2(1,.10f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var accent=MakePanel(band.transform,"Rarity accent",RarityColor(hero.rarity));
+        Position(accent.rectTransform,Vector2.zero,new Vector2(.018f,1),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var label=MakeText(band.transform,"Hero identity",15,gold,TextAnchor.MiddleCenter,FontStyle.Bold);
+        label.text=hero.rarity.ToUpper()+"  ·  "+hero.affinity.ToUpper()+"  /  NV. "+levels[hero.id];
+        label.resizeTextForBestFit=true; label.resizeTextMinSize=11; label.resizeTextMaxSize=15;
+        Stretch(label.rectTransform,8,0,8,0);
     }
 
     private bool AddNemiKeyArt(Transform parent,Vector2 anchorMin,Vector2 anchorMax)

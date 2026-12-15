@@ -6,6 +6,45 @@ using UnityEngine;
 
 public static class NacarCodexPreview
 {
+    public static void RenderCrewShowcaseFromCommandLine()
+    {
+        GameObject cameraObject=null,host=null,canvasObject=null;
+        RenderTexture target=null; Texture2D pixels=null;
+        var previous=RenderTexture.active;
+        try
+        {
+            cameraObject=new GameObject("Crew showcase preview camera",typeof(Camera)); cameraObject.tag="MainCamera";
+            var camera=cameraObject.GetComponent<Camera>();
+            host=new GameObject("Crew showcase preview"); var game=host.AddComponent<NacarGameBootstrap>();
+            void Invoke(string method) { typeof(NacarGameBootstrap).GetMethod(method,Flags).Invoke(game,null); }
+            Set(game,"gameCamera",camera); Set(game,"armoryPreviewMode",true); Invoke("LoadGame");
+            Invoke("CreateWorld"); Invoke("CreateInterface"); canvasObject=GameObject.Find("Nacar Interface");
+            var canvas=canvasObject.GetComponent<Canvas>(); canvas.renderMode=RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera=camera; canvas.planeDistance=1;
+            var page=typeof(NacarGameBootstrap).GetField("page",Flags);
+            page.SetValue(game,Enum.Parse(page.FieldType,"Crew"));
+            Invoke("RenderPage"); Invoke("UpdateFooterSelection");
+            target=new RenderTexture(1440,810,24); camera.targetTexture=target; camera.aspect=16f/9f;
+            pixels=new Texture2D(1440,810,TextureFormat.RGB24,false);
+            Canvas.ForceUpdateCanvases(); camera.Render(); RenderTexture.active=target;
+            pixels.ReadPixels(new Rect(0,0,1440,810),0,0); pixels.Apply();
+            string root=Directory.GetParent(Application.dataPath).FullName;
+            string output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","UI")); Directory.CreateDirectory(output);
+            File.WriteAllBytes(Path.Combine(output,"nacar-crew-showcase.png"),pixels.EncodeToPNG());
+            Debug.Log("NACAR_CREW_SHOWCASE_PREVIEW_READY");
+        }
+        catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }
+        finally
+        {
+            RenderTexture.active=previous;
+            if(canvasObject!=null) UnityEngine.Object.DestroyImmediate(canvasObject);
+            if(host!=null) UnityEngine.Object.DestroyImmediate(host);
+            if(cameraObject!=null) UnityEngine.Object.DestroyImmediate(cameraObject);
+            if(pixels!=null) UnityEngine.Object.DestroyImmediate(pixels);
+            if(target!=null) { target.Release(); UnityEngine.Object.DestroyImmediate(target); }
+        }
+        EditorApplication.Exit(0);
+    }
     public static void RenderHarborFromCommandLine()
     {
         GameObject cameraObject=null,host=null,canvasObject=null;
