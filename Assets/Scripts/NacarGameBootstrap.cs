@@ -6979,6 +6979,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         TriggerCameraShake(charged?.14f:.07f);
         PlaySfx(charged?"combat-glass-hit-v02":"combat-heavy-hit-v02");
         SpawnOrbitHalo(to,tint,charged?1.08f:.78f);
+        SpawnImpactShards(to,to-from,tint,style,charged);
         SpawnImpactBurst(to,tint,charged?32:22,charged?1.45f:1.18f);
         float time=0f; const float duration=.82f;
         while(time<duration)
@@ -6989,6 +6990,43 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             yield return null;
         }
         Destroy(beamObject); Destroy(beamMaterial);
+    }
+
+    private void SpawnImpactShards(Vector3 position,Vector3 direction,Color tint,NacarStrikeMotion.Style style,bool charged)
+    {
+        var root=new GameObject("Fragmentos do impacto",typeof(MeshFilter),typeof(MeshRenderer));
+        root.transform.position=position;
+        var mesh=new Mesh{name="Fragmentos do impacto"};
+        mesh.MarkDynamic();
+        mesh.vertices=NacarImpactShards.Vertices(direction,gameCamera==null?Vector3.forward:gameCamera.transform.forward,style,charged,0);
+        mesh.triangles=NacarImpactShards.Triangles(NacarImpactShards.Count(style,charged));
+        root.GetComponent<MeshFilter>().sharedMesh=mesh;
+        var renderer=root.GetComponent<MeshRenderer>();
+        var material=new Material(Resources.Load<Material>("NacarSprite"));
+        material.color=Color.Lerp(tint,Color.white,.55f);
+        renderer.sharedMaterial=material;
+        renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.receiveShadows=false;
+        StartCoroutine(AnimateImpactShards(root,mesh,material,direction,style,charged));
+    }
+
+    private IEnumerator AnimateImpactShards(GameObject root,Mesh mesh,Material material,Vector3 direction,
+        NacarStrikeMotion.Style style,bool charged)
+    {
+        float elapsed=0;
+        Color original=material.color;
+        while(root!=null && elapsed<.48f)
+        {
+            elapsed+=Time.deltaTime;
+            float t=Mathf.Clamp01(elapsed/.48f);
+            mesh.vertices=NacarImpactShards.Vertices(direction,gameCamera==null?Vector3.forward:gameCamera.transform.forward,style,charged,t);
+            mesh.RecalculateBounds();
+            Color fade=original; fade.a=1f-t; material.color=fade;
+            yield return null;
+        }
+        if(root!=null) Destroy(root);
+        if(mesh!=null) Destroy(mesh);
+        if(material!=null) Destroy(material);
     }
 
     private void SpawnStrikeAccent(Vector3 from,Vector3 to,Color tint,NacarStrikeMotion.Style style)
