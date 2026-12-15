@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
+using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 
@@ -30,6 +32,24 @@ public static class NacarProgressStoreChecks
             catch(ArgumentException) { rejected=true; }
             Check(rejected,"Reject invalid write");
             Check(NacarProgressStore.TryRead(dir,valid,out latest) && latest=="save:3","Preserve previous save");
+            var prefs=new Dictionary<string,string> {
+                {"nacar_shells","100"},{"nacar_stage_stars_0004","3"},
+                {"nacar_hunt_best_1","5"},{"nacar_music_mix","0.5"} };
+            NacarProgressStore.ClearMissingKeys(
+                new[]{"nacar_shells","nacar_stage_stars_0004","nacar_hunt_best_1"},
+                new[]{"nacar_shells"},key=>prefs.Remove(key));
+            Check(prefs.Count==2 && prefs["nacar_shells"]=="100" && prefs["nacar_music_mix"]=="0.5",
+                "Rollback removes later progress and preserves settings");
+            var bootstrap=typeof(NacarGameBootstrap);
+            var flags=BindingFlags.NonPublic|BindingFlags.Static;
+            var parse=bootstrap.GetMethod("TryParseSnapshot",flags);
+            var checksum=bootstrap.GetMethod("ProgressChecksum",flags);
+            string Envelope(string json) { return (string)checksum.Invoke(null,new object[]{json})+":"+json; }
+            string good="{\"keys\":[\"nacar_shells\"],\"values\":[\"100\"],\"strings\":[false]}";
+            string bad="{\"keys\":[\"nacar_shells\"],\"values\":[\"broken\"],\"strings\":[false]}";
+            bool Valid(string envelope) { return (bool)parse.Invoke(null,new object[]{envelope,null}); }
+            Check(Valid(Envelope(good)) && !Valid(Envelope(bad)) && !Valid("00000000:"+good),
+                "Reject malformed numeric values and checksums");
             Debug.Log("NACAR_PROGRESS_STORE_CHECKS_PASSED");
         }
         catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }

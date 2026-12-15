@@ -1,11 +1,20 @@
 using System;
 using System.Globalization;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
 // Two independently validated slots keep the previous save intact during a write.
 public static class NacarProgressStore
 {
+    // Only keys owned by the progress snapshot may be removed on rollback.
+    public static void ClearMissingKeys(IEnumerable<string> known,IEnumerable<string> saved,Action<string> delete)
+    {
+        var present=new HashSet<string>(saved,StringComparer.Ordinal);
+        foreach(string key in known)
+            if(!present.Contains(key)) delete(key);
+    }
+
     public static string Checksum(string value)
     {
         unchecked

@@ -1340,11 +1340,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(envelope.Substring(0,8)!=ProgressChecksum(json)) return false;
         try { snapshot=JsonUtility.FromJson<ProgressSnapshot>(json); }
         catch(ArgumentException) { return false; }
+        ProgressSnapshot parsed=snapshot;
         return snapshot!=null && snapshot.keys!=null && snapshot.values!=null && snapshot.strings!=null &&
             snapshot.keys.Length>0 && snapshot.keys.Length==snapshot.values.Length && snapshot.keys.Length==snapshot.strings.Length &&
             snapshot.keys.All(k=>k!=null && k.StartsWith("nacar_",StringComparison.Ordinal) &&
                 k!="nacar_progress_snapshot" && k!="nacar_progress_backup") &&
-            snapshot.keys.Distinct().Count()==snapshot.keys.Length;
+            snapshot.keys.Distinct().Count()==snapshot.keys.Length &&
+            Enumerable.Range(0,parsed.keys.Length).All(i=>parsed.values[i]!=null &&
+                (parsed.strings[i] || int.TryParse(parsed.values[i],NumberStyles.Integer,CultureInfo.InvariantCulture,out _)));
     }
 
     private void RestoreProgressSnapshot()
@@ -1356,6 +1359,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(!TryParseSnapshot(filePayload,out snapshot)) return;
         }
         else if(!TryReadSnapshot("nacar_progress_snapshot",out snapshot) && !TryReadSnapshot("nacar_progress_backup",out snapshot)) return;
+        var integerKeys=new List<string>();
+        var stringKeys=new List<string>();
+        ProgressKeys(integerKeys,stringKeys);
+        NacarProgressStore.ClearMissingKeys(integerKeys.Concat(stringKeys),snapshot.keys,PlayerPrefs.DeleteKey);
         for(int i=0;i<snapshot.keys.Length;i++)
         {
             if(snapshot.strings[i]) PlayerPrefs.SetString(snapshot.keys[i],snapshot.values[i]);
@@ -1372,14 +1379,21 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         return System.IO.Path.Combine(Application.persistentDataPath,"progress");
     }
 
-    private void WriteProgressSnapshot()
+    private static void ProgressKeys(List<string> integerKeys,List<string> stringKeys)
     {
-        var integerKeys=new List<string>{"nacar_initialized","nacar_shells","nacar_pearls","nacar_echo_cores","nacar_tide_mist","nacar_skill_seals","nacar_stage","nacar_unlocked_stage","nacar_relic_milestone_stage","nacar_energy","nacar_journey_contract_day","nacar_daily_task_day","nacar_daily_summons","nacar_daily_improvements","nacar_daily_claimed","nacar_shop_day","nacar_shop_purchases","nacar_summons","nacar_auto_target_policy"};
+        integerKeys.AddRange(new[]{"nacar_initialized","nacar_shells","nacar_pearls","nacar_echo_cores","nacar_tide_mist","nacar_skill_seals","nacar_stage","nacar_unlocked_stage","nacar_relic_milestone_stage","nacar_energy","nacar_journey_contract_day","nacar_daily_task_day","nacar_daily_summons","nacar_daily_improvements","nacar_daily_claimed","nacar_shop_day","nacar_shop_purchases","nacar_summons","nacar_auto_target_policy"});
         for(int region=0;region<CampaignRegions.Length;region++) integerKeys.Add("nacar_hunt_best_"+region);
         foreach(Hero h in Roster)
             foreach(string prefix in new[]{"nacar_level_","nacar_xp_","nacar_rank_","nacar_ascension_","nacar_skill_"}) integerKeys.Add(prefix+h.id);
-        for(int i=1;i<=CampaignStageCount;i++) integerKeys.Add("nacar_stage_stars_"+i.ToString("D4"));
-        string[] stringKeys={"nacar_energy_tick","nacar_owned","nacar_crew","nacar_relic_attack","nacar_relics_v2","nacar_relics_v3","nacar_relics_v4"};
+        for(int i=1;i<=CampaignRegions.Length*StagesPerRegion;i++) integerKeys.Add("nacar_stage_stars_"+i.ToString("D4"));
+        stringKeys.AddRange(new[]{"nacar_energy_tick","nacar_owned","nacar_crew","nacar_relic_attack","nacar_relics_v2","nacar_relics_v3","nacar_relics_v4"});
+    }
+
+    private void WriteProgressSnapshot()
+    {
+        var integerKeys=new List<string>();
+        var stringKeys=new List<string>();
+        ProgressKeys(integerKeys,stringKeys);
         var keys=integerKeys.Where(PlayerPrefs.HasKey).Concat(stringKeys.Where(PlayerPrefs.HasKey)).ToArray();
         var stringSet=new HashSet<string>(stringKeys);
         var snapshot=new ProgressSnapshot{keys=keys,strings=keys.Select(stringSet.Contains).ToArray(),

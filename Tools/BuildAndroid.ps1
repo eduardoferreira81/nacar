@@ -103,8 +103,11 @@ if ($trustStoreForJava) {
 $gradleArgs += @("-Dfile.encoding=UTF-8","-cp",$gradleLauncher,"org.gradle.launcher.GradleMain","assembleRelease","--stacktrace")
 Push-Location $gradleProject
 try {
-    & $javaPath @gradleArgs *> $gradleLog
-    if ($LASTEXITCODE -ne 0) { throw "Gradle encerrou com código $LASTEXITCODE. Consulte $gradleLog" }
+    # Native tools can write ordinary warnings to stderr. Capture both
+    # streams without PowerShell treating those warnings as terminating errors.
+    $quotedGradleArgs = $gradleArgs | ForEach-Object { '"' + $_ + '"' }
+    $gradleProcess = Start-Process -FilePath $javaPath -ArgumentList $quotedGradleArgs -WindowStyle Hidden -PassThru -Wait -RedirectStandardOutput $gradleLog -RedirectStandardError "$gradleLog.err"
+    if ($gradleProcess.ExitCode -ne 0) { throw "Gradle encerrou com código $($gradleProcess.ExitCode). Consulte $gradleLog e $gradleLog.err" }
 } finally {
     Pop-Location
 }
