@@ -85,7 +85,7 @@ public static class NacarRegionalHorizon
             for(int i=0;i<sides;i++)
             { triangles.Add(last+i);triangles.Add(cap);triangles.Add(last+(i+1)%sides); }
         }
-        public void Attach(Transform parent,string name,Color color,float metallic,bool emission=false,bool faceted=false)
+        public void Attach(Transform parent,string name,Color color,float metallic,bool emission=false,bool faceted=false,float haze=0f)
         {
             if(vertices.Count==0) return;
             var go=new GameObject(name);
@@ -106,6 +106,11 @@ public static class NacarRegionalHorizon
             if(ownership!=null) { ownership.owned.Add(mesh); ownership.owned.Add(material); }
             material.color=color; material.SetFloat("_Metallic",metallic);
             if(emission){material.EnableKeyword("_EMISSION");material.SetColor("_EmissionColor",color*.35f);}
+            else if(haze>0f)
+            {
+                material.EnableKeyword("_EMISSION");
+                material.SetColor("_EmissionColor",color*haze);
+            }
             var renderer=go.AddComponent<MeshRenderer>();
             renderer.sharedMaterial=material;
             renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -118,7 +123,8 @@ public static class NacarRegionalHorizon
         root.AddComponent<NacarHorizonResources>();
         int seed=style=="vigilia"?481:style=="agulhas"?592:style=="tormentas"?713:824;
         var random=new System.Random(seed);
-        var stone=new Geometry();var detail=new Geometry();var rings=new Geometry();
+        var stone=new Geometry();var distant=new Geometry();var middle=new Geometry();
+        var detail=new Geometry();var rings=new Geometry();
         bool storm=style=="tormentas",spiral=style=="espiral",vigil=style=="vigilia";
         // Overlapping ridges at different depths leave gaps for the sky.
         for(int i=0;i<13;i++)
@@ -129,7 +135,7 @@ public static class NacarRegionalHorizon
             float h=8+(float)random.NextDouble()*13;
             float radius=5+(float)random.NextDouble()*6;
             float crown=spiral || vigil ? .32f+(float)random.NextDouble()*.22f : .08f+(float)random.NextDouble()*.20f;
-            stone.Mesa(new Vector3(x,y,z),radius,radius*.68f,h,
+            distant.Mesa(new Vector3(x,y,z),radius,radius*.68f,h,
                 ((float)random.NextDouble()-.5f)*5f,crown,random);
             if(!vigil && i%3==0)
                 detail.Rock(new Vector3(x,y+h*.78f,z),.65f,h*.26f,.025f,random);
@@ -137,9 +143,38 @@ public static class NacarRegionalHorizon
         for(int i=0;i<8;i++)
         {
             float x=-57+i*16+(float)random.NextDouble()*5;
-            stone.Mesa(new Vector3(x,-21,44+(float)random.NextDouble()*5),
+            middle.Mesa(new Vector3(x,-21,44+(float)random.NextDouble()*5),
                 4+(float)random.NextDouble()*5,4,6+(float)random.NextDouble()*6,
                 (float)random.NextDouble()*3,.36f,random);
+        }
+        // Near silhouettes differ by region and remain behind the encounter.
+        for(int i=0;i<9;i++)
+        {
+            float x=-38+i*9.5f+(float)random.NextDouble()*2f;
+            float z=35+(float)random.NextDouble()*5;
+            float y=-19f+(float)random.NextDouble()*3f;
+            if(style=="agulhas")
+            {
+                float height=12+(float)random.NextDouble()*9;
+                stone.Rock(new Vector3(x,y,z),3.7f,height,.015f,random);
+                detail.Rock(new Vector3(x,y+height*.75f,z),.38f,height*.23f,.015f,random);
+            }
+            else if(storm)
+            {
+                float height=8+(float)random.NextDouble()*7;
+                stone.Mesa(new Vector3(x,y,z),5.2f,3.8f,height,2.5f,.18f,random);
+                if(i%2==0) rings.Ring(new Vector3(x+2.5f,y+height+1,z),1.15f,.065f);
+            }
+            else
+            {
+                float height=6+(float)random.NextDouble()*6;
+                stone.Mesa(new Vector3(x,y,z),5.4f,3.5f,height,.5f,.61f,random);
+                if(spiral && i%2==0)
+                {
+                    rings.Ring(new Vector3(x,y+height+.6f,z),1.3f,.095f);
+                    rings.Ring(new Vector3(x,y+height+.6f,z+.08f),.92f,.05f);
+                }
+            }
         }
         if(spiral || storm)
         {
@@ -152,7 +187,11 @@ public static class NacarRegionalHorizon
         }
         Color rock=vigil?new Color(.34f,.45f,.46f):storm?new Color(.25f,.29f,.43f):spiral?new Color(.41f,.46f,.43f):new Color(.29f,.37f,.49f);
         Color glow=storm?new Color(.32f,.65f,.94f):spiral?new Color(.44f,.85f,.70f):new Color(.39f,.76f,.78f);
-        stone.Attach(root.transform,"Ilhas distantes",rock,.08f,false,true);
+        // Blend successive depth layers toward the regional sky color.
+        Color haze=storm?new Color(.55f,.61f,.77f):spiral?new Color(.68f,.69f,.61f):new Color(.57f,.70f,.76f);
+        distant.Attach(root.transform,"Ilhas ao longe",Color.Lerp(rock,haze,.70f)*.75f,.02f,false,true,.10f);
+        middle.Attach(root.transform,"Ilhas intermediárias",Color.Lerp(rock,haze,.43f)*.85f,.04f,false,true,.06f);
+        stone.Attach(root.transform,"Ilhas próximas",Color.Lerp(rock,haze,.16f),.08f,false,true);
         detail.Attach(root.transform,"Cristais do horizonte",glow,.34f,true);
         rings.Attach(root.transform,"Instrumentos distantes",new Color(.71f,.53f,.29f),.66f);
         return root;
