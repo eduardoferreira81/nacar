@@ -301,13 +301,33 @@ def banner(x,y,z,width,height,lean=0):
             if j==nz:
                 pz-=.34*abs(math.sin(u*math.pi*2))
             verts.append((px,py,pz))
+    back=len(verts)
+    verts.extend((x,y+.018,z) for x,y,z in list(verts))
     for j in range(nz):
         for i in range(nx):
-            a=j*(nx+1)+i; faces.append((a,a+1,a+nx+2,a+nx+1))
+            a=j*(nx+1)+i; face=(a,a+1,a+nx+2,a+nx+1)
+            faces.append(face)
+            # Unity Standard culls back faces. Give the cloth a visible reverse.
+            faces.append(tuple(back+index for index in reversed(face)))
+    boundary=list(range(nx+1))+[j*(nx+1)+nx for j in range(1,nz+1)]
+    boundary += [nz*(nx+1)+i for i in range(nx-1,-1,-1)]
+    boundary += [j*(nx+1) for j in range(nz-1,0,-1)]
+    for i,a in enumerate(boundary):
+        b=boundary[(i+1)%len(boundary)]
+        faces.append((a,back+a,back+b,b))
     mesh=bpy.data.meshes.new("Vigilia sailcloth mesh"); mesh.from_pydata(verts,[],faces); mesh.materials.append(MATS["SailCloth"]); mesh.update()
     obj=bpy.data.objects.new("Sail banner • sculpted in the wind",mesh); bpy.context.collection.objects.link(obj)
     for p in mesh.polygons: p.use_smooth=True
     curve_line("Banner • stitched edge",[(x-width*.48,y,z),(x+width*.48,y,z)],"AgedBrass",.035)
+    # Sewn borders follow the same wind deformation on each face.
+    for offset in (-.025,.045):
+        for u in (.08,.92):
+            points=[]
+            for j in range(nz+1):
+                v=j/nz
+                points.append((x+(u-.5)*width+lean*v*v,
+                    y+.72*math.sin(u*math.pi*2+v*1.5)*v+offset,z-v*height))
+            curve_line("Banner • woven border",points,"GlazedNacre",.035)
     return obj
 
 
@@ -391,6 +411,26 @@ def build_arena():
         cube("Portico • lintel",(x,y,4.62),(.86,3.8,.44),"PearlStone",.10)
         cube("Portico • brass cornice",(x,y,4.89),(1.0,4.0,.13),"AgedBrass",.04)
         uv_sphere("Portico • nacre crest",(x,y,5.15),(.34,.50,.36),"SeaGlass",16,10)
+        # Recessed enamel doors face the route. Each doorway has a carved
+        # surround, a split leaf and brass fittings at hand height.
+        face=x-side*.36
+        cube("Portico • recessed stone surround",(face,y,2.30),(.32,2.65,3.75),"PearlStone",.10)
+        for leaf in (-1,1):
+            py=y+leaf*.57
+            cube("Portico • enamel door leaf",(face-side*.19,py,2.18),(.12,1.10,3.36),"GlazedNacre",.06)
+            for z in (1.02,3.32):
+                cube("Portico • door strap",(face-side*.27,py,z),(.08,.91,.10),"AgedBrass",.025)
+            uv_sphere("Portico • door handle",(face-side*.33,y+leaf*.20,2.10),(.11,.12,.14),"AgedBrass",12,8)
+        for dy in (-1.38,1.38):
+            cube("Portico • carved jamb",(face-side*.18,y+dy,2.28),(.30,.24,3.90),"PearlStone",.06)
+            for z in (.62,3.92):
+                cube("Portico • jamb collar",(face-side*.19,y+dy,z),(.34,.33,.15),"AgedBrass",.035)
+        # A shallow arch follows the doorway in the Y/Z plane.
+        points=[]
+        for i in range(33):
+            a=math.pi*i/32
+            points.append((face-side*.24,y+1.37*math.cos(a),3.85+.64*math.sin(a)))
+        curve_line("Portico • arched enamel moulding",points,"AgedBrass",.075)
 
     # Sparse compass medallions mark encounter stops, leaving the central
     # surface uninterrupted between them.
@@ -417,16 +457,24 @@ def build_arena():
         for y in (-22.0,-6.0,10.0,30.0):
             make_lantern(x,y,.78)
         # Tall mast and billowing sail add scale and an original silhouette.
-        cylinder("Sail mast • brass spar",(x*.77,3.5,3.35),.13,6.7,"AgedBrass",16)
-        beam=cylinder("Sail mast • crossbeam",(x*.77,3.5,6.20),.10,4.8,"AgedBrass",16)
+        mast_x=x*1.12
+        mast_y=16.0 if x<0 else 22.0
+        cylinder("Sail mast • brass spar",(mast_x,mast_y,3.35),.13,6.7,"AgedBrass",16)
+        beam=cylinder("Sail mast • crossbeam",(mast_x,mast_y,6.20),.10,4.8,"AgedBrass",16)
         beam.rotation_euler[1]=math.pi/2
-        banner(x*.77,3.42,6.05,4.2,4.1,lean=.68*math.copysign(1,x))
+        banner(mast_x,mast_y-.08,6.05,4.2,4.1,lean=.68*math.copysign(1,x))
         for y in (-13.0,-5.0,5.0,13.0):
             px=x*.92
             cylinder("Terrace border • weathered column",(px,y,1.45),.38,2.9,"PearlStone",16,.30)
             torus("Terrace border • brass collar",(px,y,.58),.48,.09,"AgedBrass")
             torus("Terrace border • pearl capital",(px,y,2.85),.54,.11,"GlazedNacre")
             uv_sphere("Terrace border • lantern pearl",(px,y,3.32),(.22,.22,.36),"SeaGlass",12,8)
+            # Narrow enamel flutes and brass collars break up the shafts.
+            for flute in range(8):
+                a=math.tau*flute/8
+                fx=px+.345*math.cos(a); fy=y+.345*math.sin(a)
+                cylinder("Terrace border • enamel flute",(fx,fy,1.72),.035,1.65,"GlazedNacre",8,.022)
+            torus("Terrace border • upper collar",(px,y,2.64),.34,.045,"AgedBrass",major_segments=24)
 
     # The open horizon is populated with actual geometry: suspended islands,
     # salt waterfalls and cloudstone masses, never a 2D panorama plane.
