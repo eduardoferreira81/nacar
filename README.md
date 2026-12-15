@@ -1,5 +1,9 @@
 # Nácar: Ecos da Corrente
 
+## Filtros do Arsenal
+
+O Arsenal permite filtrar a bolsa, o navegante selecionado e os espaços Lente, Casco e Selo. A ordem pode usar aquisição, raridade, grau ou velocidade. Equipar, aprimorar e desmontar preservam o índice original da peça. `NacarRelicInventoryChecks.RunFromCommandLine` verifica a seleção e a ordenação.
+
 ## Prioridades do combate automático
 
 Finalizar prioriza golpes básicos capazes de derrotar um alvo, usando o tempo até a ação inimiga como desempate. Próximo turno considera os medidores e velocidades. A previsão de dano inclui a passiva do navegante. As regras ficam em `NacarAutoTargetRules` e são verificadas por `NacarAutoTargetChecks.RunFromCommandLine`.

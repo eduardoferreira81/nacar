@@ -711,6 +711,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int pendingRelic=-1;
     private int pendingRelicUpgrade=-1;
     private int pendingRelicSalvage=-1;
+    private int relicFilter,relicOrder;
+    private float relicScrollPosition=1f;
     private GameObject equipmentDialog;
     private GameObject recruitDialog;
     private int crewRoleFilter=-1;
@@ -5218,26 +5220,37 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(resonance.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(28,-147),new Vector2(-28,-115));
         var heroButton=MakeButton(panel.transform,"TROCAR NAVEGANTE",new Color(.12f,.27f,.29f),ink,13,()=>ChangePage(Page.Crew));
         Position(heroButton.GetComponent<RectTransform>(),new Vector2(.72f,1),new Vector2(.96f,1),new Vector2(.5f,1),new Vector2(0,-72),new Vector2(0,-36));
+        string[] filters={"TODAS","NA BOLSA","NAVEGANTE","LENTE","CASCO","SELO"};
+        string[] orders={"RECENTES","RARIDADE","GRAU","VELOCIDADE"};
+        var filterButton=MakeButton(panel.transform,"FILTRO · "+filters[relicFilter],new Color(.10f,.24f,.25f),gold,13,()=>
+        { relicFilter=(relicFilter+1)%filters.Length; relicScrollPosition=1f; RenderPage(); });
+        Position(filterButton.GetComponent<RectTransform>(),new Vector2(.04f,1),new Vector2(.34f,1),new Vector2(.5f,1),new Vector2(0,-190),new Vector2(0,-151));
+        var orderButton=MakeButton(panel.transform,"ORDEM · "+orders[relicOrder],new Color(.10f,.24f,.25f),gold,13,()=>
+        { relicOrder=(relicOrder+1)%orders.Length; relicScrollPosition=1f; RenderPage(); });
+        Position(orderButton.GetComponent<RectTransform>(),new Vector2(.36f,1),new Vector2(.69f,1),new Vector2(.5f,1),new Vector2(0,-190),new Vector2(0,-151));
+        var view=NacarRelicInventory.View(relics.Select((r,i)=>new NacarRelicInventory.Entry
+        {index=i,owner=r.equippedHero,upgrade=r.upgrade,attack=r.attack,health=r.health,speed=r.speed,slot=r.slot,rarity=r.rarity}),relicFilter,relicOrder,selectedHero);
         Transform relicList=panel.transform;
-        if(relics.Count==0)
+        if(view.Count==0)
         {
-            var empty=MakeText(panel.transform,"Empty",20,muted,TextAnchor.MiddleCenter,FontStyle.Normal); empty.text="Seu arsenal está vazio.\n\nAbra uma Caixa de Relíquias ou ganhe recompensas nas expedições.";
+            var empty=MakeText(panel.transform,"Empty",20,muted,TextAnchor.MiddleCenter,FontStyle.Normal); empty.text=relics.Count==0?"Seu arsenal está vazio.\n\nAbra uma Caixa de Relíquias ou ganhe recompensas nas expedições.":"Nenhuma relíquia neste filtro.";
             Position(empty.rectTransform,new Vector2(.18f,.28f),new Vector2(.82f,.70f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
-            var go=MakeButton(panel.transform,"ABRIR CÂMARA DE CARTAS",new Color(.66f,.42f,.25f),Color.white,16,()=>ChangePage(Page.Summon));
+            var go=MakeButton(panel.transform,relics.Count==0?"ABRIR CÂMARA DE CARTAS":"VER TODAS",new Color(.66f,.42f,.25f),Color.white,16,()=>
+            { if(relics.Count==0) ChangePage(Page.Summon); else { relicFilter=0; relicScrollPosition=1f; RenderPage(); } });
             Position(go.GetComponent<RectTransform>(),new Vector2(.32f,0),new Vector2(.68f,0),new Vector2(.5f,0),new Vector2(0,32),new Vector2(0,88));
         }
         else
         {
             var viewport=MakePanel(panel.transform,"Armory viewport",new Color(.025f,.08f,.09f,.35f));
             RectTransform viewportRt=viewport.rectTransform;
-            Position(viewportRt,new Vector2(.035f,.055f),new Vector2(.965f,.68f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            Position(viewportRt,new Vector2(.035f,.055f),new Vector2(.965f,1),new Vector2(.5f,.5f),Vector2.zero,new Vector2(0,-198));
             viewport.gameObject.AddComponent<RectMask2D>();
             var scroll=viewport.gameObject.AddComponent<ScrollRect>();
             scroll.viewport=viewportRt; scroll.horizontal=false; scroll.vertical=true; scroll.movementType=ScrollRect.MovementType.Clamped; scroll.scrollSensitivity=42f;
             var list=new GameObject("Armory relic list",typeof(RectTransform));
             RectTransform listRt=list.GetComponent<RectTransform>(); listRt.SetParent(viewportRt,false);
             listRt.anchorMin=new Vector2(0,1); listRt.anchorMax=new Vector2(1,1); listRt.pivot=new Vector2(.5f,1);
-            listRt.anchoredPosition=Vector2.zero; listRt.sizeDelta=new Vector2(-20f,Mathf.Max(480f,Mathf.Ceil(relics.Count/3f)*150f));
+            listRt.anchoredPosition=Vector2.zero; listRt.sizeDelta=new Vector2(-20f,Mathf.Max(480f,Mathf.Ceil(view.Count/3f)*150f));
             scroll.content=listRt; relicList=listRt;
             var barObject=new GameObject("Armory scroll indicator",typeof(RectTransform),typeof(Image),typeof(Scrollbar));
             RectTransform barRt=barObject.GetComponent<RectTransform>(); barRt.SetParent(viewportRt,false);
@@ -5251,10 +5264,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             Image handleImage=handleObject.GetComponent<Image>(); handleImage.color=gold;
             bar.targetGraphic=handleImage; bar.handleRect=handleRt;
             scroll.verticalScrollbar=bar; scroll.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.Permanent;
+            Canvas.ForceUpdateCanvases(); scroll.verticalNormalizedPosition=relicScrollPosition;
+            scroll.onValueChanged.AddListener(value=>relicScrollPosition=value.y);
         }
-        for(int i=0;i<relics.Count;i++)
+        for(int i=0;i<view.Count;i++)
         {
-            int index=i;
+            int index=view[i];
             var card=MakePanel(relicList,"Relic card",new Color(.06f,.17f,.18f,.95f));
             RectTransform cardRt=card.rectTransform;
             if(relicList!=panel.transform)
@@ -5268,9 +5283,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 float x=.05f+(i%3)*.31f; float y=.68f-(i/3)*.27f;
                 Position(cardRt,new Vector2(x,y-.22f),new Vector2(x+.28f,y),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
             }
-            var name=MakeText(card.transform,"Relic name",19,ink,TextAnchor.MiddleLeft,FontStyle.Bold); name.text=relics[i].rarity+"  ·  "+relics[i].name+" +"+relics[i].upgrade;
+            var name=MakeText(card.transform,"Relic name",19,ink,TextAnchor.MiddleLeft,FontStyle.Bold); name.text=relics[index].rarity+"  ·  "+relics[index].name+" +"+relics[index].upgrade;
+            name.resizeTextForBestFit=true; name.resizeTextMinSize=11; name.resizeTextMaxSize=19;
             Position(name.rectTransform,new Vector2(0,.55f),new Vector2(1,1),new Vector2(0,1),new Vector2(14,0),new Vector2(-12,-8));
-            Relic relic=relics[i];
+            Relic relic=relics[index];
             var detail=MakeText(card.transform,"Relic detail",13,gold,TextAnchor.MiddleLeft,FontStyle.Normal); detail.text=relic.slot=="Legado"?relic.detail:"ESPAÇO "+relic.slot+"  ·  "+relic.detail;
             Position(detail.rectTransform,new Vector2(0,.30f),new Vector2(1,.52f),new Vector2(0,1),new Vector2(14,0),new Vector2(-12,0));
             string state=relic.equippedHero==-2?"BÔNUS LEGADO":relic.equippedHero==selectedHero?"REMOVER":relic.equippedHero>=0?"USADO · "+Roster[relic.equippedHero].name:"EQUIPAR";
@@ -5282,6 +5298,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             upgrade.interactable=relic.slot!="Legado" && relic.upgrade<NacarEquipmentRules.MaxUpgrade;
             Position(upgrade.GetComponent<RectTransform>(),new Vector2(.49f,.02f),new Vector2(.70f,.29f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
             var salvage=MakeButton(card.transform,"DESMONTAR",new Color(.40f,.25f,.20f),ink,9,()=>{pendingRelicSalvage=index;RenderPage();});
+            var salvageText=salvage.GetComponentInChildren<Text>();
+            if(salvageText!=null) { salvageText.resizeTextForBestFit=true; salvageText.resizeTextMinSize=7; salvageText.resizeTextMaxSize=9; }
             salvage.interactable=NacarEquipmentRules.CanSalvage(relic.slot,relic.equippedHero) && NacarEquipmentRules.SalvageValue(relic.rarity,relic.upgrade)>0;
             Position(salvage.GetComponent<RectTransform>(),new Vector2(.73f,.02f),new Vector2(.96f,.29f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         }
