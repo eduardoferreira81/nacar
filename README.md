@@ -138,3 +138,7 @@ Para esta revisão, a build Windows em janela foi recompilada; Unity reportou su
 A campanha tem quatro ambientes 3D originais, com sete fases por região. Terraços da Vigília, Ilhas das Agulhas e Tormentas usam percursos contínuos: entre ondas, a câmera e a tripulação avançam pelo cenário. Espiral mantém o combate na mesma área. Os recursos ficam em `Assets/Resources/Campaign/Arenas`; a configuração em `Assets/Resources/Campaign/regions.json` define o prefab, a distância e se a região avança. Os scripts de Blender em `Tools` permitem gerar novos ambientes.
 
 O Atlas das Correntes permite selecionar fases desbloqueadas e repetir fases para melhorar a avaliação em estrelas. A vitória desbloqueia a próxima fase. Cada função também possui uma terceira ação tática com recarga própria, disponível no combate manual e automático.
+
+## Brann em 3D
+
+Brann possui modelo original criado em Blender, malha com esqueleto e animações Idle e Attack. O prefab é usado no combate e mantém a arte 2.5D como reserva. `Tools/GenerateBrannRigged.py` gera a fonte e o FBX. `Tools/PreviewBrann.py` renderiza as prévias em segundo plano. O modelo ainda tem acabamento estilizado de protótipo.

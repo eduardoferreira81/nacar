@@ -152,6 +152,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private static CampaignRegionRecord[] campaignRegions;
     private static GameObject eshiraRiggedPrefab;
     private static GameObject nemiRiggedPrefab;
+    private static GameObject brannRiggedPrefab;
     private static GameObject salineGuardianPrefab;
     private static string GuaranteeRarityLabel
     {
@@ -287,6 +288,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         ValidateRiggedNemiAsset(errors);
         ValidateRiggedEshiraAsset(errors);
         ValidateRiggedSalineGuardianAsset(errors);
+        ValidateRiggedBrannAsset(errors);
 
         if (errors.Count > 0)
         {
@@ -295,6 +297,21 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
 
         Debug.Log("Conteúdo validado: " + Roster.Length + " navegantes e " + CampaignRegions.Length + " regiões de campanha com cenários e inimigos encontrados.");
+    }
+
+    private static void ValidateRiggedBrannAsset(List<string> errors)
+    {
+        var prefab=UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/Characters/Models/BrannRigged.prefab");
+        if(prefab==null) { errors.Add("Prefab 3D de Brann ausente."); return; }
+        var animator=prefab.GetComponentInChildren<Animator>(true);
+        var skin=prefab.GetComponentInChildren<SkinnedMeshRenderer>(true);
+        if(animator==null || animator.avatar==null || !animator.avatar.isValid) errors.Add("Avatar de Brann inválido.");
+        if(skin==null || skin.sharedMesh==null || skin.bones.Length<15 || skin.sharedMesh.boneWeights.Length==0) errors.Add("Malha de Brann sem skinning.");
+        var controller=animator==null?null:animator.runtimeAnimatorController as UnityEditor.Animations.AnimatorController;
+        if(controller==null) { errors.Add("Controller de Brann ausente."); return; }
+        var states=controller.layers.SelectMany(layer=>layer.stateMachine.states).Select(item=>item.state).ToArray();
+        if(!controller.parameters.Any(p=>p.name=="Attack" && p.type==AnimatorControllerParameterType.Trigger) ||
+            !states.Any(s=>s.name=="Idle" && s.motion!=null) || !states.Any(s=>s.name=="Attack" && s.motion!=null)) errors.Add("Animações de Brann incompletas.");
     }
 
     private static void ValidateRiggedEshiraAsset(List<string> errors)
@@ -3135,6 +3152,18 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private VisualActor BuildHeroModel(int id,Vector3 position,bool preview)
     {
         Hero h=Roster[id];
+        if(id==16)
+        {
+            if(brannRiggedPrefab==null) brannRiggedPrefab=Resources.Load<GameObject>("Characters/Models/BrannRigged");
+            if(brannRiggedPrefab!=null)
+            {
+                Transform brannRoot=Instantiate(brannRiggedPrefab,arenaWorld.transform,false).transform;
+                brannRoot.name="Navegante 3D rigado - "+h.name;
+                brannRoot.localPosition=position; brannRoot.localRotation=Quaternion.identity; brannRoot.localScale=Vector3.one*1.5f;
+                return new VisualActor{root=brannRoot,home=position,baseScale=brannRoot.localScale,baseRotation=brannRoot.rotation,phase=id*.85f,id=id,enemy=false,billboard=false};
+            }
+            Debug.LogWarning("Prefab 3D de Brann ausente; usando arte 2.5D.");
+        }
         if(id==0)
         {
             if(nemiRiggedPrefab==null) nemiRiggedPrefab=Resources.Load<GameObject>("Characters/Models/NemiRigged");
@@ -3798,6 +3827,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void PlayHeroSkillAnimation(int heroId)
     {
+        if(heroId==16)
+        {
+            VisualActor brann=actors.FirstOrDefault(item=>item.id==heroId && !item.enemy);
+            Animator rig=brann?.root==null?null:brann.root.GetComponentInChildren<Animator>(true);
+            if(rig!=null && rig.runtimeAnimatorController!=null) rig.SetTrigger("Attack");
+            return;
+        }
         if(heroId!=0 && heroId!=14) return;
         VisualActor actor=actors.FirstOrDefault(item=>item.id==heroId && !item.enemy);
         if(actor==null || actor.root==null) return;
