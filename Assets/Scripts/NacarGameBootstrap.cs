@@ -665,6 +665,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private float sfxMix=1f;
     private float skillMix=1f;
     private bool battleColorEnabled=true;
+    private bool batteryRendering;
     private AudioSource skillSource;
     private Page pageBeforeSettings=Page.Bastion;
     private readonly List<Button> footerButtons=new List<Button>();
@@ -809,7 +810,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void Start()
     {
-        Application.targetFrameRate = 60;
+        batteryRendering=PlayerPrefs.GetInt("nacar_battery_rendering",0)!=0;
+        NacarRenderBudget.Apply(Application.isMobilePlatform,batteryRendering);
         Screen.orientation = ScreenOrientation.LandscapeLeft;
 #if DEVELOPMENT_BUILD
         bool relicRevealPreview=Environment.GetEnvironmentVariable("NACAR_PREVIEW_RELIC")=="1";
@@ -3060,8 +3062,21 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var image=MakeButton(content,battleColorEnabled?"COR DE COMBATE  ·  ATIVA":"COR DE COMBATE  ·  DESLIGADA",
             new Color(.055f,.17f,.18f,.96f),gold,13,ToggleBattleColor);
         Position(image.GetComponent<RectTransform>(),new Vector2(.045f,.15f),new Vector2(.34f,.23f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var budget=MakeButton(content,batteryRendering?"ECONOMIA DE EFEITOS  ·  ATIVA":"ECONOMIA DE EFEITOS  ·  DESLIGADA",
+            new Color(.055f,.17f,.18f,.96f),gold,13,ToggleRenderBudget);
+        Position(budget.GetComponent<RectTransform>(),new Vector2(.37f,.15f),new Vector2(.65f,.23f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        budget.gameObject.SetActive(Application.isMobilePlatform);
         var back=MakeButton(content,"VOLTAR",new Color(.055f,.15f,.16f,.96f),gold,14,()=>ChangePage(pageBeforeSettings));
-        Position(back.GetComponent<RectTransform>(),new Vector2(.39f,.13f),new Vector2(.61f,.13f),new Vector2(.5f,0),new Vector2(0,8),new Vector2(0,56));
+        Position(back.GetComponent<RectTransform>(),new Vector2(.39f,.045f),new Vector2(.61f,.12f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+    }
+
+    private void ToggleRenderBudget()
+    {
+        batteryRendering=!batteryRendering;
+        PlayerPrefs.SetInt("nacar_battery_rendering",batteryRendering?1:0);
+        PlayerPrefs.Save();
+        NacarRenderBudget.Apply(Application.isMobilePlatform,batteryRendering);
+        RenderPage();
     }
 
     private void ToggleBattleColor()
@@ -6178,6 +6193,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void SpawnImpactBurst(Vector3 position,Color tint,int count,float size)
     {
+        count=NacarRenderBudget.BurstCount(count,Application.isMobilePlatform,batteryRendering);
+        if(count==0) return;
         var effect=new GameObject("Nacre motes"); effect.transform.position=position;
         var particles=effect.AddComponent<ParticleSystem>();
         var main=particles.main; main.duration=.62f; main.loop=false; main.playOnAwake=false;
