@@ -5,6 +5,18 @@ public static class NacarCampaignRewards
     public const int Experience=55;
     public const int ExperiencePerLevel=100;
     public const int PearlsPerStar=3;
+    public const int MaxInstantBatch=5;
+
+    public static int AvailableInstantBatch(int stage,int highestUnlocked,int total,int bestStars,int energy,int cost)
+    {
+        if(!CanCompleteInstantly(stage,highestUnlocked,total,bestStars,energy,cost)) return 0;
+        return Math.Min(MaxInstantBatch,energy/cost);
+    }
+
+    public static bool CanCompleteBatch(int count,int stage,int highestUnlocked,int total,int bestStars,int energy,int cost)
+    {
+        return count>0 && count<=AvailableInstantBatch(stage,highestUnlocked,total,bestStars,energy,cost);
+    }
 
     public static bool CanCompleteInstantly(int stage,int highestUnlocked,int total,int bestStars,int energy,int cost)
     {

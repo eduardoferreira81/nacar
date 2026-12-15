@@ -29,6 +29,14 @@ public static class NacarCampaignRewardChecks
                 !NacarCampaignRewards.CanCompleteInstantly(0,4,28,3,3,3) &&
                 !NacarCampaignRewards.CanCompleteInstantly(29,30,28,3,3,3) &&
                 !NacarCampaignRewards.CanCompleteInstantly(3,4,28,3,3,0),"Proteções da conclusão instantânea");
+            Check(NacarCampaignRewards.AvailableInstantBatch(3,4,28,3,20,3)==5 &&
+                NacarCampaignRewards.AvailableInstantBatch(3,4,28,3,8,3)==2 &&
+                NacarCampaignRewards.AvailableInstantBatch(3,4,28,2,20,3)==0,"Limite do lote");
+            Check(NacarCampaignRewards.CanCompleteBatch(2,3,4,28,3,8,3) &&
+                !NacarCampaignRewards.CanCompleteBatch(3,3,4,28,3,8,3) &&
+                !NacarCampaignRewards.CanCompleteBatch(6,3,4,28,3,99,3) &&
+                !NacarCampaignRewards.CanCompleteBatch(0,3,4,28,3,99,3) &&
+                !NacarCampaignRewards.CanCompleteBatch(1,3,4,28,3,99,0),"Validação do lote");
             Check(NacarCampaignRewards.Stars(3,3)==3 && NacarCampaignRewards.Stars(2,3)==2 &&
                 NacarCampaignRewards.Stars(1,3)==1 && NacarCampaignRewards.Stars(0,0)==0,"Estrelas");
             int best=0,pearls=0;

@@ -1,5 +1,9 @@
 # Nácar: Ecos da Corrente
 
+## Conclusões instantâneas em lote
+
+Fases concluídas com três estrelas permitem selecionar até cinco conclusões por vez, conforme a energia disponível. Cada conclusão consome energia e concede suas recompensas. O contrato diário e os prêmios de novas estrelas são contabilizados uma única vez. O relatório reúne os recursos e a experiência recebidos.
+
 O catálogo atual contém 17 navegantes. Liora usa Rumo do Vendaval para ganhar Ritmo após atacar; Brann usa Bigorna de Guarda para proteger o aliado com menor proporção de vida. As artes novas de combate são recortes 2.5D e os retratos são derivados desses recortes. Os modelos rigados continuam sendo produzidos separadamente.
 
 Protótipo Unity de um RPG de coleção e batalhas por turnos, para PC e celular. É um projeto novo, separado do mockup HTML anterior.
