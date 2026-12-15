@@ -2,6 +2,13 @@ using UnityEngine;
 
 public static class NacarStrikeMotion
 {
+    public static Vector3 GroundDirection(Vector3 from,Vector3 to,bool enemy)
+    {
+        Vector3 direction=to-from;
+        direction.y=0f;
+        return direction.sqrMagnitude>.0001f?direction.normalized:(enemy?Vector3.back:Vector3.forward);
+    }
+
     public enum Style { Slash, Arc, Pulse, Spiral, Fracture }
     public static Style ForProfile(string profile,bool charged)
     {

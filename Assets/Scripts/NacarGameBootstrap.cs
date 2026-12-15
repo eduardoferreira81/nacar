@@ -5342,7 +5342,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         tacticalCooldown[id]=3;
         bossChargeActorsNeeded.Remove(id);
         PlayHeroSkillAnimation(id);
-        if(hero.role==Role.Vanguarda || hero.role==Role.Vigia) StartCoroutine(LungeActor(id,false));
+        if(hero.role==Role.Vanguarda || hero.role==Role.Vigia) StartCoroutine(LungeActor(id,false,selectedTarget));
         string result;
         if(hero.role==Role.Vanguarda)
         {
@@ -5466,7 +5466,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int target=Mathf.Clamp(selectedTarget,0,1);
             int damage=Mathf.Max(8,HeroAttack(heroId)+(special?(skillRanks[heroId]-1)*2:0));
             Color strikeColor=Color.Lerp(hero.color,new Color(1f,.84f,.52f),special?.42f:.12f);
-            StartCoroutine(LungeActor(heroId,false));
+            StartCoroutine(LungeActor(heroId,false,target));
             if(special && hero.skillProfile=="sweep")
             {
                 int total=0;
@@ -5872,15 +5872,16 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(target==null || target.root==null) return;
         Vector3 point=target.root.position+Vector3.up*(target.billboard?1.18f:1.35f);
         SpawnCombatNumber(point,damage,new Color(1f,.55f,.32f));
-        StartCoroutine(IncomingImpactEffect(point,target,damage));
+        int attacker=activeTurnActor<0?-activeTurnActor-1:-1;
+        StartCoroutine(IncomingImpactEffect(point,target,damage,attacker));
     }
 
-    private IEnumerator IncomingImpactEffect(Vector3 point,VisualActor target,int damage)
+    private IEnumerator IncomingImpactEffect(Vector3 point,VisualActor target,int damage,int attacker)
     {
         int session=battleSession;
         yield return new WaitForSeconds(.16f);
         if(!IsBattleSession(session)) yield break;
-        if(target!=null && target.root!=null) StartCoroutine(ReactToHit(target,damage>=30));
+        if(target!=null && target.root!=null) StartCoroutine(ReactToHit(target,damage>=30,attacker));
         Color impact=new Color(1f,.48f,.25f);
         TriggerCameraShake(.055f);
         PlaySfx(damage>=30?"combat-heavy-hit-v02":"combat-shell-impact-v01");
@@ -6296,7 +6297,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(hitActor!=null && hitActor.root!=null)
         {
             SpawnCombatNumber(hitActor.root.position+Vector3.up*(hitActor.billboard?1.65f:1.9f),applied,new Color(1f,.83f,.48f));
-            if(enemyHp[target]>0) StartCoroutine(ReactToHit(hitActor,damage>=35));
+            if(enemyHp[target]>0) StartCoroutine(ReactToHit(hitActor,damage>=35,attacker));
         }
         if(enemyHp[target]<=0)
         {
@@ -6344,13 +6345,22 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         return "\n"+first+" DE DANO";
     }
 
-    private IEnumerator LungeActor(int id,bool enemy)
+    private Vector3 ActorStrikeDirection(VisualActor actor,int targetId=-1)
+    {
+        VisualActor target=actors.FirstOrDefault(item=>item.enemy!=actor.enemy && item.id==targetId && item.root!=null && item.root.gameObject.activeInHierarchy);
+        if(target==null)
+            target=actors.Where(item=>item.enemy!=actor.enemy && item.root!=null && item.root.gameObject.activeInHierarchy)
+                .OrderBy(item=>(item.home-actor.home).sqrMagnitude).FirstOrDefault();
+        return NacarStrikeMotion.GroundDirection(actor.home,target==null?actor.home:target.home,actor.enemy);
+    }
+
+    private IEnumerator LungeActor(int id,bool enemy,int targetId=-1)
     {
         VisualActor actor=actors.FirstOrDefault(x=>x.id==id && x.enemy==enemy);
         if(actor==null || actor.root==null) yield break;
         int sequence=++actor.motionSequence;
         actor.impactWeight=0f;
-        Vector3 direction=enemy?Vector3.back:Vector3.forward;
+        Vector3 direction=ActorStrikeDirection(actor,targetId);
         Vector3 start=actor.motionOffset;
         Vector3 anticipation=-direction*.18f;
         Vector3 strike=direction*.68f;
@@ -6367,14 +6377,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(sequence==actor.motionSequence) actor.motionOffset=Vector3.zero;
     }
 
-    private IEnumerator ReactToHit(VisualActor actor,bool heavy)
+    private IEnumerator ReactToHit(VisualActor actor,bool heavy,int attacker=-1)
     {
         if(actor==null || actor.root==null) yield break;
         int sequence=++actor.motionSequence;
         actor.heavyImpact=heavy;
         actor.impactWeight=0f;
         Vector3 start=actor.motionOffset;
-        Vector3 recoil=(actor.enemy?Vector3.forward:Vector3.back)*(heavy?.25f:.14f);
+        Vector3 recoil=-ActorStrikeDirection(actor,attacker)*(heavy?.25f:.14f);
         float elapsed=0f;
         const float duration=.24f;
         while(elapsed<duration && actor.root!=null && sequence==actor.motionSequence)
@@ -6646,7 +6656,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         SyncWardVisual(target);
         notice=absorbed>0?Roster[target].name+" é protegido pela barreira de "+protector+" ("+absorbed+" absorvido).":Roster[target].name+" sofre "+damage+" de dano.";
         PlayEnemyAttackAnimation(enemyIndex);
-        StartCoroutine(LungeActor(enemyIndex,true));
+        StartCoroutine(LungeActor(enemyIndex,true,target));
         if(enemyDragTurns[enemyIndex]>0) enemyDragTurns[enemyIndex]--;
         if(enemyFractureTurns[enemyIndex]>0) enemyFractureTurns[enemyIndex]--;
         RenderPage();
@@ -6676,7 +6686,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         combatTurnMeters[key]=NacarCombatRules.DelayInitiative(combatTurnMeters.ContainsKey(key)?combatTurnMeters[key]:0f,18f);
         SyncWardVisual(target);
         PlayEnemyAttackAnimation(enemyIndex);
-        StartCoroutine(LungeActor(enemyIndex,true));
+        StartCoroutine(LungeActor(enemyIndex,true,target));
         PlaySfx("combat-initiative-v01");
         VisualActor actor=actors.FirstOrDefault(a=>a.id==target && !a.enemy);
         if(actor!=null && actor.root!=null)
@@ -6698,12 +6708,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         enemySkillCooldown[enemyIndex]=3;
         Color tint=BossChargeColor(region);
         PlayEnemyAttackAnimation(enemyIndex);
-        StartCoroutine(LungeActor(enemyIndex,true));
         PlaySfx("skill-current-burst-v01");
 
         if(region.enemy0SkillType=="delay")
         {
             int target=alive.OrderByDescending(id=>combatTurnMeters.ContainsKey(id)?combatTurnMeters[id]:0f).ThenBy(id=>id).First();
+            StartCoroutine(LungeActor(enemyIndex,true,target));
             int skillDamage=AdjustAffinityDamage(RouteEnemyDamage(region.enemy0SkillDamage+Mathf.Max(0,CombatStage-1)/3),region.enemy0Affinity,Roster[target].affinity);
             int wardAbsorbed=Math.Min(wardPoints[target],skillDamage);
             wardPoints[target]-=wardAbsorbed;
@@ -6725,6 +6735,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         else if(region.enemy0SkillType=="pierce")
         {
             int target=alive.OrderByDescending(id=>wardPoints.ContainsKey(id)?wardPoints[id]:0).ThenBy(id=>id).First();
+            StartCoroutine(LungeActor(enemyIndex,true,target));
             int skillDamage=AdjustAffinityDamage(RouteEnemyDamage(region.enemy0SkillDamage+Mathf.Max(0,CombatStage-1)/3),region.enemy0Affinity,Roster[target].affinity);
             int wardAbsorbed=Math.Min(wardPoints[target],Mathf.CeilToInt(skillDamage*.35f));
             wardPoints[target]-=wardAbsorbed;
@@ -6743,6 +6754,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         else
         {
+            StartCoroutine(LungeActor(enemyIndex,true));
             int totalDamage=0;
             foreach(int heroId in alive)
             {
