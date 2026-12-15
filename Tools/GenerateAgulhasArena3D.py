@@ -54,14 +54,42 @@ def spire(x,y,z,height,r):
  cone((x,y,z+height*.81),r*.54,.025,height*.36,'Slate',7)
  cone((x,y,z+height*.78),r*.29,.015,height*.40,'Crystal',6)
 
-# Long, continuous causeway. The battle coordinates are z=0,3.6,7.2 in Unity;
-# Blender Y becomes Unity Z after the prefab's 180 degree orientation correction.
-for y in range(-18,36):
- box((0,y*.5,-.16),(12.8,.50,.28),'Slate')
-# Continuous surface with world-space UVs; the walkway reads as carved rock
-# rather than alternating colored strips.
-verts=[(-6.4,-9.25,.0),(6.4,-9.25,.0),(6.4,17.75,.0),(-6.4,17.75,.0)]
-mesh=bpy.data.meshes.new('Carved slate surface'); mesh.from_pydata(verts,[],[(0,1,2,3)]); mesh.update()
+# The recessed bed and individual beveled slabs form one continuous causeway.
+# Slab tops stay at zero so actors remain grounded throughout the route.
+box((0,4.25,-.21),(12.8,27,.32),'Slate')
+verts=[]; faces=[]
+paving_rng=random.Random(28147)
+def slab(x0,x1,y0,y1):
+ bevel=paving_rng.uniform(.025,.045)
+ gap=.016
+ x0+=gap; x1-=gap; y0+=gap; y1-=gap
+ # Clipped corners break up the rectangular outlines.
+ cut=paving_rng.uniform(.035,.085)
+ outline=[(x0+cut,y0),(x1-cut,y0),(x1,y0+cut),(x1,y1-cut),
+          (x1-cut,y1),(x0+cut,y1),(x0,y1-cut),(x0,y0+cut)]
+ start=len(verts)
+ cx=(x0+x1)/2; cy=(y0+y1)/2
+ for z,inset in ((-.07,0),(-.024,0),(0,bevel)):
+  for x,y in outline:
+   dx=cx-x; dy=cy-y
+   verts.append((x+(inset if dx>0 else -inset),y+(inset if dy>0 else -inset),z))
+ for row in range(2):
+  for j in range(8):
+   a=start+row*8+j; b=start+row*8+(j+1)%8
+   faces.append((a,b,b+8,a+8))
+ faces.append(tuple(start+16+j for j in range(8)))
+
+y=-9.25
+while y<17.75-.01:
+ depth=min(paving_rng.uniform(.64,.91),17.75-y)
+ x=-6.4
+ while x<6.4-.01:
+  width=min(paving_rng.uniform(.85,1.45),6.4-x)
+  if 6.4-x-width<.25: width=6.4-x
+  slab(x,x+width,y,y+depth)
+  x+=width
+ y+=depth
+mesh=bpy.data.meshes.new('Hand-cut slate slabs'); mesh.from_pydata(verts,[],faces); mesh.update()
 uv=mesh.uv_layers.new(name='World slate UV')
 for loop in mesh.loops:
  v=mesh.vertices[loop.vertex_index].co; uv.data[loop.index].uv=(v.x*.16,v.y*.16)

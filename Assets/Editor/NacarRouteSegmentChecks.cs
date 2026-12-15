@@ -62,7 +62,12 @@ public static class NacarRouteSegmentChecks
         foreach(var renderer in arena.GetComponentsInChildren<Renderer>(true))
             if(renderer.name.IndexOf(floorName,StringComparison.OrdinalIgnoreCase)>=0) { source=renderer; break; }
         if(source==null || Mathf.Abs(source.bounds.max.z-join)>.025f ||
-           Mathf.Abs(source.bounds.extents.x-halfWidth)>.025f || Mathf.Abs(source.bounds.center.y)>.025f)
+           Mathf.Abs(source.bounds.extents.x-halfWidth)>.025f || Mathf.Abs(source.bounds.max.y)>.025f)
             throw new Exception("A extensão não se encaixa no piso original: "+arenaName);
+        if(arenaName=="AgulhasRoute3D")
+        {
+            var mesh=source.GetComponent<MeshFilter>().sharedMesh;
+            if(mesh.vertexCount<1000) throw new Exception("Placas de pedra das Agulhas ausentes.");
+        }
     }
 }
