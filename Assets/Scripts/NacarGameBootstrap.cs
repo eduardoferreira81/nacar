@@ -608,6 +608,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private readonly List<int>[] formationPresets={new List<int>(),new List<int>(),new List<int>()};
     private bool formationPresetsOpen;
     private int comparisonCandidate=-1,comparisonSlot;
+    private int pendingTraining=-1,trainingCount=1;
     private readonly List<int> crew = new List<int>();
     private readonly List<Relic> relics = new List<Relic>();
     private readonly Dictionary<int,int> equipmentResonanceCache=new Dictionary<int,int>();
@@ -3134,6 +3135,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(next!=Page.Crew) { pendingSkillUpgrade=-1; pendingPromotion=-1; }
         if(next!=Page.Crew) formationPresetsOpen=false;
         if(next!=Page.Crew) comparisonCandidate=-1;
+        if(next!=Page.Crew) pendingTraining=-1;
         if(next!=Page.Armory) pendingRelic=-1;
         if(next!=Page.Armory) pendingRelicUpgrade=-1;
         if(next!=Page.Armory) pendingRelicSalvage=-1;
@@ -3856,7 +3858,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         for(int i=0;i<visibleOwned.Count;i++)
         {
             int id=visibleOwned[i]; Hero h=Roster[id];
-            var card=MakeButton(listRect,"",selectedHero==id?new Color(.16f,.30f,.29f,.98f):new Color(.06f,.16f,.17f,.95f),ink,13,()=>{pendingSkillUpgrade=-1;pendingPromotion=-1; selectedHero=id;RenderPage();});
+            var card=MakeButton(listRect,"",selectedHero==id?new Color(.16f,.30f,.29f,.98f):new Color(.06f,.16f,.17f,.95f),ink,13,()=>{pendingSkillUpgrade=-1;pendingPromotion=-1;pendingTraining=-1; selectedHero=id;RenderPage();});
             float rowTop=-i*rowHeight;
             Position(card.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,rowTop-rowHeight+3),new Vector2(0,rowTop));
             var portrait=card.GetComponentInChildren<Text>();
@@ -3908,7 +3910,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         RenderProgressionTracks(details,selected.id);
         var stats=MakeText(details,"Stats",16,ink,TextAnchor.UpperLeft,FontStyle.Normal); stats.text="VIDA   "+HeroMaxHp(selected.id)+"     ATAQUE   "+HeroAttack(selected.id)+"     VEL.   "+HeroSpeed(selected.id)+"\nNÍVEL   "+levels[selected.id]+" / "+LevelCap(selected.id)+"      ·      XP   "+(levels[selected.id]>=LevelCap(selected.id)?"LIMITE":xp[selected.id]+" / 100")+"\nMATERIAIS   Núcleos "+echoCores+"   Bruma "+tideMist+"   Selos "+skillSeals;
         Position(stats.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-840),new Vector2(-10,-700));
-        var train=MakeButton(info.transform,"TREINAR\n80 CONCHAS",new Color(.13f,.38f,.36f),Color.white,13,()=>TrainHero(selected.id));
+        var train=MakeButton(info.transform,"TREINAR\n80 CONCHAS / VEZ",new Color(.13f,.38f,.36f),Color.white,13,()=>
+        { pendingTraining=selected.id; trainingCount=1; RenderPage(); });
+        train.interactable=NacarTrainingRules.Available(levels[selected.id],xp[selected.id],LevelCap(selected.id),shells)>0;
         Position(train.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(.5f,0),new Vector2(0,0),new Vector2(20,117),new Vector2(-4,165));
         var promote=MakeButton(info.transform,"PROMOVER\n"+(ranks[selected.id]<6? (ranks[selected.id]*2)+" NÚCLEOS · "+(ranks[selected.id]*60)+" C":"MÁXIMO"),new Color(.36f,.29f,.18f),Color.white,12,()=>{pendingPromotion=selected.id; RenderPage();});
         promote.interactable=ranks[selected.id]<NacarHeroProgression.MaxRank;
@@ -3929,10 +3933,43 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int factionCount=FactionCount(selected.id); int resonance=FactionResonancePercent(selected.id);
         var mlabel=MakeText(content,"Collection note",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal); mlabel.text="RESSONÂNCIA  /  "+selected.faction.ToUpper()+"   ·   "+factionCount+" NA TRIPULAÇÃO   ·   "+(resonance>0?"+"+resonance+"% VIDA E ATAQUE":"ADICIONE 2 PARA +4%, 3 PARA +8%");
         Position(mlabel.rectTransform,new Vector2(.34f,.13f),new Vector2(.95f,.18f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-        if(pendingSkillUpgrade==selected.id) RenderSkillUpgrade(selected.id);
+        if(pendingTraining==selected.id) RenderTraining(selected.id);
+        else if(pendingSkillUpgrade==selected.id) RenderSkillUpgrade(selected.id);
         else if(pendingPromotion==selected.id) RenderPromotion(selected.id);
         else if(formationPresetsOpen) RenderFormationPresets();
         else if(comparisonCandidate==selected.id) RenderFormationComparison();
+    }
+
+    private void RenderTraining(int id)
+    {
+        int available=NacarTrainingRules.Available(levels[id],xp[id],LevelCap(id),shells);
+        trainingCount=Mathf.Clamp(trainingCount,1,Mathf.Max(1,available));
+        int level=levels[id],experience=xp[id];
+        int gained=NacarTrainingRules.Apply(ref level,ref experience,LevelCap(id),shells,trainingCount);
+        var veil=MakePanel(content,"Treino de rota",new Color(.008f,.025f,.03f,.98f));
+        Stretch(veil.rectTransform,0,0,0,0);
+        var card=MakeFramedPanel(veil.transform,"Treino de rota");
+        Position(card.rectTransform,new Vector2(.20f,.18f),new Vector2(.80f,.86f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        void Label(string value,int size,Color color,float bottom,float top)
+        {
+            var label=MakeText(card.transform,"Treino",size,color,TextAnchor.MiddleCenter,FontStyle.Bold);
+            label.text=value;
+            Position(label.rectTransform,new Vector2(.07f,bottom),new Vector2(.93f,top),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
+        void Button(string value,float left,float right,float bottom,float top,Action action,bool enabled)
+        {
+            var button=MakeButton(card.transform,value,new Color(.15f,.30f,.30f),ink,15,action);
+            Position(button.GetComponent<RectTransform>(),new Vector2(left,bottom),new Vector2(right,top),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            button.interactable=enabled;
+        }
+        Label("TREINO  ·  "+Roster[id].name.ToUpper(),24,ink,.79f,.96f);
+        Label("NÍVEL  "+levels[id]+"  →  "+level+" / "+LevelCap(id)+"    ·    XP +"+gained+"\n"+
+            (level>=LevelCap(id)?"LIMITE DO RUMO": "XP FINAL  "+experience+" / 100"),18,gold,.50f,.76f);
+        Button("−",.10f,.24f,.28f,.46f,()=>{trainingCount--;RenderPage();},trainingCount>1);
+        Label(trainingCount+" TREINOS  ·  "+(trainingCount*NacarTrainingRules.Cost)+" C",17,ink,.28f,.46f);
+        Button("+",.76f,.90f,.28f,.46f,()=>{trainingCount++;RenderPage();},trainingCount<available);
+        Button("CANCELAR",.09f,.47f,.07f,.23f,()=>{pendingTraining=-1;RenderPage();},true);
+        Button("CONFIRMAR",.53f,.91f,.07f,.23f,()=>{int count=trainingCount;pendingTraining=-1;TrainHero(id,count);},available>0);
     }
 
     private void RenderFormationComparison()
@@ -7925,16 +7962,16 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         ChangePage(Page.Bastion);
     }
 
-    private void TrainHero(int id)
+    private void TrainHero(int id,int count)
     {
-        if(shells<80){notice="Faltam Conchas para treinar.";RenderPage();return;}
-        if(levels[id]>=LevelCap(id)){notice="Nível máximo do Rumo atual. Promova o navegante para avançar.";RenderPage();return;}
-        shells-=80;
+        if(count<1 || count>NacarTrainingRules.Available(levels[id],xp[id],LevelCap(id),shells))
+        { notice="Treino indisponível para o saldo ou Rumo atual."; RenderPage(); return; }
         int level=levels[id], experience=xp[id];
-        NacarCampaignRewards.AddExperience(ref level,ref experience,LevelCap(id),45);
+        int gained=NacarTrainingRules.Apply(ref level,ref experience,LevelCap(id),shells,count);
+        shells-=count*NacarTrainingRules.Cost;
         levels[id]=level; xp[id]=experience;
         RecordDailyImprovement();
-        SaveGame(); notice=Roster[id].name+" recebeu treino de rota."; RenderPage();
+        SaveGame(); notice=Roster[id].name+" recebeu "+gained+" XP em treino de rota."; RenderPage();
     }
 
     private void PromoteHero(int id)

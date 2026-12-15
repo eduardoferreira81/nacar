@@ -1,5 +1,9 @@
 # Nácar: Ecos da Corrente
 
+## Treino em lote
+
+Na Tripulação, o treino permite escolher até dez sessões. A confirmação mostra o custo, a XP retida e o nível resultante. A quantidade disponível considera o saldo e o limite do Rumo. `NacarTrainingChecks.RunFromCommandLine` verifica os limites e a aplicação de XP.
+
 ## UVs dos modelos
 
 O gerador compartilhado aplica projeção por faces quando a malha não possui UVs utilizáveis. `Tools/CharacterSurfaceUV.py` preserva a topologia e os pesos do rig. O Guardião de Sal foi regenerado com UVs para receber os materiais de superfície. `NacarSurfaceChecks.RunFromCommandLine` verifica os UVs dos prefabs rigados. A projeção pode apresentar emendas nas bordas e ainda requer revisão artística em close.
