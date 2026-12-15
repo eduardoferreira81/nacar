@@ -39,9 +39,15 @@ def build_guardian():
 
     # Weighted greaves and a broad, layered torso establish a heavy sentinel silhouette.
     for side, suffix in ((-1, "L"), (1, "R")):
-        meshlib.tapered_form("Sal guardian | wrapped thigh " + suffix,
+        thigh=meshlib.tapered_form("Sal guardian | wrapped thigh " + suffix,
             [(.22,.14,.15,0),(.36,.17,.17,0),(.62,.19,.18,0),(.83,.16,.15,0)],
             "cloth", "thigh." + suffix, 20, math.pi / 8)
+        from mathutils import Matrix
+        thigh.data.transform(Matrix.Translation((side*.16,0,0)))
+        meshlib.sphere("Sal guardian | knee joint " + suffix,(side*.16,.035,.48),
+            (.115,.12,.105),"basalt","shin."+suffix,20,12)
+        meshlib.torus("Sal guardian | knee binding " + suffix,(side*.16,.035,.49),
+            .103,.015,"copper_light","shin."+suffix,"horizontal",24,8)
         meshlib.segment("Sal guardian | basalt greave " + suffix,
             (side*.16,0,.48),(side*.16,.01,.16),.105,"basalt","shin."+suffix,.082,16)
         meshlib.segment("Sal guardian | copper greave ridge " + suffix,

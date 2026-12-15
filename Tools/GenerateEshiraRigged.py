@@ -454,8 +454,10 @@ def build_character():
     parts = []
     # Silhouette: shell-blue split robe, nacre shoulder mantle, bronze astrolabe.
     tapered_form("Eshira | tidal overskirt", [(.20,.38,.28,0),(.38,.45,.30,0),(.64,.37,.26,0),(.95,.27,.20,0),(1.09,.23,.19,0)], "teal", "pelvis", 40, math.pi/8)
-    tapered_form("Eshira | ivory front panel", [(.23,.18,.055,.285),(.45,.19,.052,.29),(.78,.14,.045,.245),(1.09,.095,.04,.19)], "ivory_light", "pelvis", 24)
-    tapered_form("Eshira | left mantle panel", [(.24,.18,.07,.23),(.44,.23,.065,.22),(.77,.17,.055,.185),(1.05,.105,.04,.16)], "teal_light", "pelvis", 24, math.pi)
+    flowing_cloth_panel("Eshira | ivory front panel",[(0,.19,1.09,.095),(0,.25,.78,.14),
+        (0,.29,.45,.19),(0,.285,.23,.18)],"ivory_light","pelvis",14)
+    flowing_cloth_panel("Eshira | left mantle panel",[(-.14,.15,1.05,.07),(-.21,.19,.77,.13),
+        (-.26,.23,.44,.15),(-.24,.22,.24,.13)],"teal_light","pelvis",12)
     # Under-tunic and articulated torso.
     sphere("Eshira | waist", (0,0,.99), (.26,.19,.24), "teal", "spine")
     tapered_form("Eshira | fitted bodice", [(1.08,.22,.16,0),(1.26,.30,.19,0),(1.47,.34,.18,0),(1.61,.25,.15,0)], "ivory", "chest", 32)
