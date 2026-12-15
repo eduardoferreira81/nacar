@@ -352,7 +352,10 @@
       "portraitResource": "Portraits/sovel-wakecutter-v01",
       "battleArtResource": "Characters/Battle/sovel-fullbody-v01",
       "skillProfile": "recoil-strike",
-      "barrierBonus": 0
+      "barrierBonus": 0,
+      "riggedModelResource": "Characters/Models/SovelRigged",
+      "skillAnimationTrigger": "Attack",
+      "riggedModelScale": 1.5
     },
     {
       "id": 13,
