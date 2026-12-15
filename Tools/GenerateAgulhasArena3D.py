@@ -85,16 +85,19 @@ for side in (-1,1):
   spire(x,y,-2,random.uniform(8,13),1.7)
   for k in range(3): spire(x+random.uniform(-2,2),y+random.uniform(-2,2),-1,random.uniform(2,5),.5)
 
-# Gate frames repeat as landmarks at each encounter along the causeway.
+# Side landmarks mark encounters without crossing the camera's view of the team.
 for y in (6.0,11.5,17.0):
  for side in (-1,1):
   x=side*6.1
   cone((x,y,1.8),.53,.39,3.6,'Slate',8)
   cone((x,y,3.55),.54,.54,.15,'Brass',12)
   cone((x,y,4.1),.28,.015,.95,'Crystal',6)
- for i in range(16):
-  a=math.pi*i/16; b=math.pi*(i+1)/16
-  rod((6.1*math.cos(a),y,3.5+2.5*math.sin(a)),(6.1*math.cos(b),y,3.5+2.5*math.sin(b)),.12,'Brass')
+ for side in (-1,1):
+  # Broken arches run along the edge and curve away from the walkway.
+  for i in range(8):
+   a=math.pi*i/16; b=math.pi*(i+1)/16
+   rod((side*(6.1+1.1*math.sin(a)),y+1.8*(1-math.cos(a)),3.5+2.2*math.sin(a)),
+       (side*(6.1+1.1*math.sin(b)),y+1.8*(1-math.cos(b)),3.5+2.2*math.sin(b)),.12,'Brass')
  # Suspended cloth pennants sit at the sides of the passage.
  for side in (-1,1):
   box((side*5.75,y,2.9),(.58,.055,1.15),'Cloth')
