@@ -997,6 +997,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void Start()
     {
         batteryRendering=PlayerPrefs.GetInt("nacar_battery_rendering",0)!=0;
+        if(CanChangeDesktopDisplay() && PlayerPrefs.HasKey("nacar_fullscreen"))
+            ApplyDesktopDisplay(PlayerPrefs.GetInt("nacar_fullscreen",1)!=0);
         NacarRenderBudget.Apply(Application.isMobilePlatform,batteryRendering);
         Screen.orientation = ScreenOrientation.LandscapeLeft;
 #if DEVELOPMENT_BUILD
@@ -1091,6 +1093,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void Update()
     {
         RefreshSafeArea();
+        HandleKeyboardNavigation();
         bool compact=CompactBattleLayout();
         if(compact!=lastCompactBattleLayout)
         {
@@ -1117,6 +1120,35 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 float pulse=1f+Mathf.Sin(t*1.7f)*.035f;
                 summonAltarCore.localScale=Vector3.one*(.56f*pulse);
             }
+        }
+    }
+
+    private void HandleKeyboardNavigation()
+    {
+        var input=EventSystem.current==null?null:EventSystem.current.currentSelectedGameObject;
+        if(!Input.GetKeyDown(KeyCode.Escape)) return;
+        if(input!=null && input.GetComponent<InputField>()!=null)
+        { EventSystem.current.SetSelectedGameObject(null); return; }
+        bool modal=revealRelicId>=0 || revealHeroId>=0 || summonOddsOpen || pendingSummonAction>=0 ||
+            pendingShopOffer>=0 || pendingRecruit>=0 || pendingRelic>=0 || pendingRelicUpgrade>=0 ||
+            pendingRelicSalvage>=0 || bulkSalvageOpen || sweepConfirmation || formationPresetsOpen ||
+            pendingTraining>=0 || pendingPromotion>=0 || pendingSkillUpgrade>=0 || comparisonCandidate>=0 ||
+            targetPickerOpen || supportPickerOpen || combatHistoryOpen || codexSelected>=0;
+        switch(NacarNavigationRules.EscapeAction(modal,page==Page.Settings,page==Page.Expedition,page==Page.Bastion))
+        {
+            case 1:
+                if(revealRelicId>=0) { DismissRelicReveal(false); return; }
+                if(revealHeroId>=0) { DismissCrewReveal(); return; }
+                if(pendingRecruit>=0) { pendingRecruit=-1; RenderPage(); return; }
+                summonOddsOpen=false; pendingSummonAction=-1; pendingShopOffer=-1; pendingRecruit=-1;
+                pendingRelic=-1; pendingRelicUpgrade=-1; pendingRelicSalvage=-1; bulkSalvageOpen=false;
+                sweepConfirmation=false; formationPresetsOpen=false; pendingTraining=-1; pendingPromotion=-1;
+                pendingSkillUpgrade=-1; comparisonCandidate=-1; targetPickerOpen=false; supportPickerOpen=false;
+                supportTarget=-1; combatHistoryOpen=false; codexSelected=-1;
+                RenderPage(); return;
+            case 2: ChangePage(pageBeforeSettings); return;
+            case 3: OpenAudioSettings(); return;
+            case 4: ChangePage(Page.Bastion); return;
         }
     }
 
@@ -3397,8 +3429,36 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             new Color(.055f,.17f,.18f,.96f),gold,13,ToggleRenderBudget);
         Position(budget.GetComponent<RectTransform>(),new Vector2(.37f,.15f),new Vector2(.65f,.23f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         budget.gameObject.SetActive(Application.isMobilePlatform);
+        if(CanChangeDesktopDisplay())
+        {
+            bool fullscreen=PlayerPrefs.GetInt("nacar_fullscreen",Screen.fullScreen?1:0)!=0;
+            var display=MakeButton(content,fullscreen?"TELA CHEIA  ·  ATIVA":"MODO JANELA  ·  ATIVO",
+                new Color(.055f,.17f,.18f,.96f),gold,13,ToggleDesktopDisplay);
+            Position(display.GetComponent<RectTransform>(),new Vector2(.70f,.07f),new Vector2(.96f,.14f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
         var back=MakeButton(content,"VOLTAR",new Color(.055f,.15f,.16f,.96f),gold,14,()=>ChangePage(pageBeforeSettings));
         Position(back.GetComponent<RectTransform>(),new Vector2(.39f,.045f),new Vector2(.61f,.12f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+    }
+
+    private static bool CanChangeDesktopDisplay()
+    {
+        return NacarNavigationRules.CanChangeDisplay(Application.platform==RuntimePlatform.WindowsPlayer,Application.isEditor);
+    }
+
+    private static void ApplyDesktopDisplay(bool fullscreen)
+    {
+        if(!CanChangeDesktopDisplay()) return;
+        Screen.SetResolution(fullscreen?Display.main.systemWidth:1280,fullscreen?Display.main.systemHeight:720,
+            fullscreen?FullScreenMode.FullScreenWindow:FullScreenMode.Windowed);
+    }
+
+    private void ToggleDesktopDisplay()
+    {
+        bool fullscreen=PlayerPrefs.GetInt("nacar_fullscreen",Screen.fullScreen?1:0)==0;
+        ApplyDesktopDisplay(fullscreen);
+        PlayerPrefs.SetInt("nacar_fullscreen",fullscreen?1:0);
+        PlayerPrefs.Save();
+        RenderPage();
     }
 
     private void ToggleRenderBudget()
