@@ -17,6 +17,28 @@ public static class NacarTravelChecks
                NacarTravelCamera.Position(start,cameraRight,8,.5f).y<=start.y ||
                NacarTravelCamera.Duration(8)<=NacarTravelCamera.Duration(2))
                 throw new Exception("A trajetória da câmera não preservou os pontos de encontro.");
+            Vector3 displacement=new Vector3(1.3f,0,4f);
+            if(NacarTravelCamera.RouteOffset(displacement,-.4f,0).sqrMagnitude>.0001f ||
+               Vector3.Distance(NacarTravelCamera.RouteOffset(displacement,-.4f,1),displacement)>.001f ||
+               Mathf.Abs(NacarTravelCamera.RouteOffset(displacement,-.4f,.5f).x-.25f)>.001f ||
+               Vector3.Distance(NacarTravelCamera.Position(start,cameraRight,displacement,-.4f,1),start+displacement)>.001f)
+                throw new Exception("A curva lateral não preservou os pontos do percurso.");
+            var catalog=Resources.Load<TextAsset>("Campaign/regions");
+            if(catalog==null) throw new Exception("Catálogo de regiões ausente.");
+            var regionType=typeof(NacarGameBootstrap).GetNestedType("CampaignRegionCatalog",BindingFlags.NonPublic);
+            var regions=(Array)regionType.GetField("regions").GetValue(JsonUtility.FromJson(catalog.text,regionType));
+            foreach(object region in regions)
+            {
+                var regionRecordType=region.GetType();
+                var lateral=(float[])regionRecordType.GetField("encounterLateralOffsets").GetValue(region);
+                var bends=(float[])regionRecordType.GetField("travelBends").GetValue(region);
+                bool advances=(bool)regionRecordType.GetField("arenaAdvancesBetweenWaves").GetValue(region);
+                if(lateral==null || lateral.Length!=3 || lateral[0]!=0 || bends==null || bends.Length!=2 ||
+                   Array.Exists(lateral,v=>float.IsNaN(v) || float.IsInfinity(v) || Mathf.Abs(v)>2f) ||
+                   Array.Exists(bends,v=>float.IsNaN(v) || float.IsInfinity(v) || Mathf.Abs(v)>1f) ||
+                   (!advances && (Array.Exists(lateral,v=>v!=0) || Array.Exists(bends,v=>v!=0))))
+                    throw new Exception("Percurso lateral inválido no catálogo.");
+            }
             foreach(string path in new[]{"Campaign/Scenery/BalizaVigilia","Campaign/Scenery/CondutorTormentas"})
                 if(Resources.Load<GameObject>(path)==null) throw new Exception("Marco de percurso ausente: "+path);
             var flags=BindingFlags.NonPublic|BindingFlags.Static;

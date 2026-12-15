@@ -269,6 +269,8 @@ O jogo instancia a arena da região selecionada ao entrar na batalha e libera a 
 
 Durante o avanço, os navegantes 3D giram na direção do percurso e alternam as pernas pelos ossos `thigh`, `shin` e `foot`. A pose anterior é restaurada antes da avaliação do Animator. O teste em lote é `NacarTravelChecks.RunFromCommandLine`. O movimento ainda usa uma caminhada procedural compartilhada, sem ajuste de contato dos pés com o terreno.
 
+O catálogo também aceita `encounterLateralOffsets` com três posições no eixo X e `travelBends` com duas amplitudes laterais, uma por transição. Os valores usam unidades Unity. A primeira posição lateral deve ser zero. A câmera e a formação seguem a mesma curva entre encontros. Para arenas fixas, todos os valores devem ser zero. Os valores são opcionais e assumem zero quando ausentes. A geometria precisa cobrir também os desvios laterais.
+
 ## Códice e Kallun
 
 O Códice exibe o elenco em uma grade rolável, com filtros por função e estado de recrutamento. Cada ficha mostra título, afinidade, facção, biografia e técnica, com acesso à tripulação ou convocação. Os filtros reiniciam a rolagem.

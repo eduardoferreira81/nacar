@@ -88,6 +88,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public bool arenaAdvancesBetweenWaves;
         public float waveAdvanceDistance;
         public float[] encounterOffsets;
+        public float[] encounterLateralOffsets;
+        public float[] travelBends;
         public CampaignSceneryModule[] sceneryModules;
         public string enemy0Name;
         public string enemy0Affinity;
@@ -496,6 +498,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                    ? region.encounterOffsets[1]<=0f || region.encounterOffsets[2]<=region.encounterOffsets[1]
                    : region.encounterOffsets.Any(v=>v!=0f)))
                 errors.Add(region.name+": configure três posições de encontro coerentes com o percurso.");
+            if(region.encounterLateralOffsets!=null &&
+               (region.encounterLateralOffsets.Length!=3 || region.encounterLateralOffsets[0]!=0f ||
+                region.encounterLateralOffsets.Any(v=>float.IsNaN(v) || float.IsInfinity(v)) ||
+                (!region.arenaAdvancesBetweenWaves && region.encounterLateralOffsets.Any(v=>v!=0f))))
+                errors.Add(region.name+": deslocamentos laterais inválidos.");
+            if(region.travelBends!=null &&
+               (region.travelBends.Length!=2 || region.travelBends.Any(v=>float.IsNaN(v) || float.IsInfinity(v)) ||
+                (!region.arenaAdvancesBetweenWaves && region.travelBends.Any(v=>v!=0f))))
+                errors.Add(region.name+": curvas de percurso inválidas.");
             if(region.waves==null || region.waves.Length!=3) errors.Add(region.name+": configure três ondas.");
             else for(int i=0;i<region.waves.Length;i++)
             {
@@ -1479,6 +1490,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             return region.encounterOffsets[Mathf.Clamp(campaignWave-1,0,2)];
         return Mathf.Max(0,campaignWave-1)*WaveAdvanceDistance();
     }
+
+    private float CampaignLateralOffset()
+    {
+        CampaignRegionRecord region=CurrentBattleRegion();
+        if(region==null || !region.arenaAdvancesBetweenWaves ||
+           region.encounterLateralOffsets==null || region.encounterLateralOffsets.Length!=3) return 0f;
+        return region.encounterLateralOffsets[Mathf.Clamp(campaignWave-1,0,2)];
+    }
     private string EnemyName(int id)
     {
         CampaignRegionRecord region=CurrentBattleRegion();
@@ -2451,8 +2470,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     gameCamera.fieldOfView = 36f;
                     gameCamera.orthographicSize = 6.5f;
                     float pathOffset=CampaignPathOffset();
-                    gameCamera.transform.position = new Vector3(2.2f,7.1f,-12.6f+pathOffset);
-                    gameCamera.transform.LookAt(new Vector3(0f,1.35f,1.15f+pathOffset));
+                    float lateral=CampaignLateralOffset();
+                    gameCamera.transform.position = new Vector3(2.2f+lateral,7.1f,-12.6f+pathOffset);
+                    gameCamera.transform.LookAt(new Vector3(lateral,1.35f,1.15f+pathOffset));
                 }
             }
             else
@@ -4453,12 +4473,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         for(int i=0;i<crew.Count && i<3;i++)
         {
             int id=crew[i];
-            Vector3 pos=new Vector3(-3.9f+i*2.35f,0f,-1.4f+(i%2)*.25f+CampaignPathOffset());
+            Vector3 pos=new Vector3(-3.9f+i*2.35f+CampaignLateralOffset(),0f,-1.4f+(i%2)*.25f+CampaignPathOffset());
             actors.Add(BuildHeroModel(id,pos,false));
         }
         for(int i=0;i<2;i++)
         {
-            Vector3 pos=new Vector3(-1.55f+i*3.1f,0f,3.1f+CampaignPathOffset());
+            Vector3 pos=new Vector3(-1.55f+i*3.1f+CampaignLateralOffset(),0f,3.1f+CampaignPathOffset());
             CampaignRegionRecord region=CurrentBattleRegion();
             if(region!=null && (region.key=="tormentas" || region.key=="espiral") && EnemyArchetype(i,campaignWave)!=0)
             {
@@ -6000,6 +6020,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 :campaignWave*WaveAdvanceDistance();
             travel=Mathf.Max(0f,next-CampaignPathOffset());
         }
+        float nextLateral=region!=null && region.arenaAdvancesBetweenWaves &&
+            region.encounterLateralOffsets!=null && region.encounterLateralOffsets.Length==3
+            ?region.encounterLateralOffsets[Mathf.Clamp(campaignWave,0,2)]:0f;
+        Vector3 displacement=Vector3.forward*travel+Vector3.right*(nextLateral-CampaignLateralOffset());
+        float bend=region!=null && region.arenaAdvancesBetweenWaves && region.travelBends!=null && region.travelBends.Length==2
+            ?region.travelBends[Mathf.Clamp(campaignWave-1,0,1)]:0f;
         Vector3 cameraStart=gameCamera==null?Vector3.zero:gameCamera.transform.position;
         Vector3 cameraRight=gameCamera==null?Vector3.right:gameCamera.transform.right;
         var actorStarts=actors.Where(actor=>actor.root!=null)
@@ -6007,14 +6033,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         notice=travel>0f?"A tripulação avança pela corrente para a próxima área.":"A próxima onda se aproxima.";
         enemyPhase=true;
         RenderPage();
-        float travelDuration=NacarTravelCamera.Duration(travel);
+        float travelDuration=NacarTravelCamera.Duration(displacement.magnitude);
         float elapsed=0f;
         while(elapsed<travelDuration)
         {
             if(!IsBattleSession(session)) yield break;
             if(page==Page.Settings) { yield return null; continue; }
             elapsed+=Time.deltaTime;
-            if(gameCamera!=null) gameCamera.transform.position=NacarTravelCamera.Position(cameraStart,cameraRight,travel,elapsed/travelDuration);
+            if(gameCamera!=null) gameCamera.transform.position=NacarTravelCamera.Position(cameraStart,cameraRight,displacement,bend,elapsed/travelDuration);
             for(int i=0;i<actorStarts.Count;i++)
             {
                 var actorStart=actorStarts[i];
@@ -6026,9 +6052,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     continue;
                 }
                 float delay=travel>0f?i*.075f:0f;
-                float step=Mathf.SmoothStep(0f,1f,Mathf.Clamp01((elapsed/travelDuration-delay)/(1f-delay)));
-                actorStart.Key.home=actorStart.Value+Vector3.forward*(travel*step);
-                actorStart.Key.travelStride=travel>0f?step:0f;
+                float progress=Mathf.Clamp01((elapsed/travelDuration-delay)/(1f-delay));
+                actorStart.Key.home=actorStart.Value+NacarTravelCamera.RouteOffset(displacement,bend,progress);
+                actorStart.Key.travelStride=travel>0f?progress:0f;
             }
             yield return null;
         }
@@ -6036,10 +6062,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         foreach(var actorStart in actorStarts)
         {
             if(actorStart.Key.enemy) continue;
-            actorStart.Key.home=actorStart.Value+Vector3.forward*travel;
+            actorStart.Key.home=actorStart.Value+displacement;
             actorStart.Key.travelStride=0f;
         }
-        if(gameCamera!=null) gameCamera.transform.position=cameraStart+Vector3.forward*travel;
+        if(gameCamera!=null) gameCamera.transform.position=cameraStart+displacement;
         campaignWave++;
         for(int i=0;i<enemySkillCooldown.Length;i++) enemySkillCooldown[i]=1;
         bossAttackCharged=false;
