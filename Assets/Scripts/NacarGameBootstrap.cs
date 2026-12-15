@@ -385,6 +385,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             "music-victory-sail-v01","ui-shell-click-v01","ui-recruit-reveal-v01",
             "combat-shell-impact-v01","combat-wake-sweep-v01","skill-current-burst-v01",
             "skill-nacre-heal-v01","skill-shell-ward-v01","combat-wave-arrival-v01",
+            "combat-blade-air-v02","combat-heavy-hit-v02","combat-glass-hit-v02",
+            "skill-tide-rise-v02","skill-ward-ring-v02","skill-heal-chime-v02",
+            "skill-tempo-pulse-v02","skill-fracture-crack-v02",
             "combat-defeat-v01","combat-fracture-v01","combat-initiative-v01"
         };
         foreach(string key in keys)
@@ -577,6 +580,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private readonly Dictionary<int,Texture2D> heroBattleArt = new Dictionary<int,Texture2D>();
     private readonly Dictionary<int,Sprite> battleSprites = new Dictionary<int,Sprite>();
     private readonly Dictionary<string,AudioClip> audioClips = new Dictionary<string,AudioClip>();
+    private readonly Dictionary<string,float> lastSfxTime = new Dictionary<string,float>();
     private static Sprite revealBurstSprite;
     private static Sprite revealRingSprite;
 
@@ -4470,6 +4474,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         string result;
         if(hero.role==Role.Vanguarda)
         {
+            PlaySfx("skill-fracture-crack-v02");
             int target=Mathf.Clamp(selectedTarget,0,enemyHp.Length-1);
             QueueStrikeEffect(id,target,hero.color,true);
             int damage=DealHeroDamage(target,Mathf.RoundToInt(HeroAttack(id)*1.35f));
@@ -4482,6 +4487,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         else if(hero.role==Role.Vigia)
         {
+            PlaySfx("skill-tempo-pulse-v02");
             int target=Mathf.Clamp(selectedTarget,0,enemyHp.Length-1);
             QueueStrikeEffect(id,target,hero.color,true);
             int damage=DealHeroDamage(target,Mathf.RoundToInt(HeroAttack(id)*1.15f));
@@ -4492,6 +4498,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         else if(hero.role==Role.Tecela)
         {
+            PlaySfx("skill-heal-chime-v02");
             int amount=20+(skillRanks[id]-1)*3;
             foreach(int ally in crew) RestoreHeroHealth(ally,amount);
             PlayTeamSupportEffect(id,hero.color,false);
@@ -4499,12 +4506,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         else
         {
+            PlaySfx("skill-ward-ring-v02");
             int amount=18+(skillRanks[id]-1)*3;
             foreach(int ally in crew) if(heroHp[ally]>0){wardPoints[ally]+=amount; wardSources[ally]=id; SyncWardVisual(ally);}
             PlayTeamSupportEffect(id,hero.color,true);
             result="barreira de "+amount+" para a tripulação";
         }
-        PlaySfx("skill-current-burst-v01");
         notice=hero.name+" usa "+TacticalName(hero.role)+" · "+result+".";
         AdvanceTurn(); RenderPage(); QueueAutoBattleAction();
     }
@@ -4521,7 +4528,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         bossChargeActorsNeeded.Remove(heroId);
         if(special && hero.role==Role.Guardiao)
         {
-            PlaySfx("skill-shell-ward-v01");
+            PlaySfx("skill-ward-ring-v02");
             int ward=24+(skillRanks[heroId]-1)*6+hero.barrierBonus;
             foreach(int id in crew) if(heroHp[id]>0){wardPoints[id]+=ward;wardSources[id]=heroId;}
             PlayTeamSupportEffect(heroId,new Color(.44f,.76f,.96f),true);
@@ -4531,7 +4538,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         else if(special && hero.skillProfile=="heal-single")
         {
-            PlaySfx("skill-nacre-heal-v01");
+            PlaySfx("skill-heal-chime-v02");
             PlayTeamSupportEffect(heroId,new Color(.45f,.91f,.86f),false);
             PlayNemiChartEffect(heroId);
             int lowest=crew.Where(id=>heroHp[id]>0).OrderBy(id=>heroHp[id]).FirstOrDefault();
@@ -4542,7 +4549,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         else if(special && hero.skillProfile=="heal-team")
         {
-            PlaySfx("skill-nacre-heal-v01");
+            PlaySfx("skill-heal-chime-v02");
             PlayTeamSupportEffect(heroId,new Color(.55f,.94f,.78f),false);
             int healed=26+(skillRanks[heroId]-1)*5;
             foreach(int id in crew) RestoreHeroHealth(id,healed);
@@ -4551,7 +4558,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         else if(special && hero.skillProfile=="relay-heal")
         {
-            PlaySfx("skill-nacre-heal-v01");
+            PlaySfx("skill-heal-chime-v02");
             PlayTeamSupportEffect(heroId,new Color(.43f,.93f,.86f),false);
             int healed=18+(skillRanks[heroId]-1)*4;
             int advanced=0;
@@ -4574,7 +4581,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         else if(hero.role==Role.Tecela && special)
         {
-            PlaySfx("skill-nacre-heal-v01");
+            PlaySfx("skill-heal-chime-v02");
             PlayTeamSupportEffect(heroId,new Color(.55f,.94f,.78f),false);
             int lowest=crew.Where(id=>heroHp[id]>0).OrderBy(id=>heroHp[id]).FirstOrDefault();
             RestoreHeroHealth(lowest,38+(skillRanks[heroId]-1)*5);
@@ -4583,7 +4590,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         else
         {
-            PlaySfx(special?"skill-current-burst-v01":"combat-wake-sweep-v01");
+            PlaySfx(special?CombatSkillVoice(hero.skillProfile):"combat-blade-air-v02");
             int target=Mathf.Clamp(selectedTarget,0,1);
             int damage=Mathf.Max(8,HeroAttack(heroId)+(special?(skillRanks[heroId]-1)*2:0));
             Color strikeColor=Color.Lerp(hero.color,new Color(1f,.84f,.52f),special?.42f:.12f);
@@ -4823,6 +4830,23 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         StartCoroutine(StrikeEffect(from,to,tint,charged));
     }
 
+    private static string CombatSkillVoice(string profile)
+    {
+        switch(profile)
+        {
+            case "barrier": return "skill-ward-ring-v02";
+            case "heal-single":
+            case "heal-team":
+            case "relay-heal": return "skill-heal-chime-v02";
+            case "tempo-strike":
+            case "drag-strike": return "skill-tempo-pulse-v02";
+            case "fracture-strike": return "skill-fracture-crack-v02";
+            case "ward-strike": return "skill-ward-ring-v02";
+            case "resonance-strike": return "combat-glass-hit-v02";
+            default: return "skill-tide-rise-v02";
+        }
+    }
+
     private IEnumerator StrikeEffect(Vector3 from,Vector3 to,Color tint,bool charged)
     {
         int session=battleSession;
@@ -4849,6 +4873,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             Destroy(beamObject); Destroy(beamMaterial); yield break;
         }
         TriggerCameraShake(charged?.14f:.07f);
+        PlaySfx(charged?"combat-glass-hit-v02":"combat-heavy-hit-v02");
         SpawnOrbitHalo(to,tint,charged?1.08f:.78f);
         SpawnImpactBurst(to,tint,charged?32:22,charged?1.45f:1.18f);
         float time=0f; const float duration=.82f;
@@ -4936,6 +4961,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(target!=null && target.root!=null) StartCoroutine(ReactToHit(target,damage>=30));
         Color impact=new Color(1f,.48f,.25f);
         TriggerCameraShake(.055f);
+        PlaySfx(damage>=30?"combat-heavy-hit-v02":"combat-shell-impact-v01");
         SpawnImpactBurst(point,impact,10,.85f);
         SpawnGroundRipple(point,impact,.72f);
     }
@@ -5633,7 +5659,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(damage>0) QueueIncomingImpact(target,damage);
         heroHp[target]=Mathf.Max(0,heroHp[target]-damage);
         SyncWardVisual(target);
-        PlaySfx("combat-shell-impact-v01");
         notice=absorbed>0?Roster[target].name+" é protegido pela barreira de "+protector+" ("+absorbed+" absorvido).":Roster[target].name+" sofre "+damage+" de dano.";
         PlayEnemyAttackAnimation(enemyIndex);
         StartCoroutine(LungeActor(enemyIndex,true));
@@ -5993,8 +6018,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void PlaySfx(string key)
     {
         if(sfxSource==null) return;
+        // Simultaneous area hits share one voice to keep the mix intelligible.
+        if(lastSfxTime.TryGetValue(key,out float previous) && Time.unscaledTime-previous<.075f) return;
         AudioClip clip=LoadAudio(key);
-        if(clip!=null) sfxSource.PlayOneShot(clip);
+        if(clip!=null)
+        {
+            lastSfxTime[key]=Time.unscaledTime;
+            sfxSource.PlayOneShot(clip);
+        }
     }
 
     private void PlayMusicCue(string key)
