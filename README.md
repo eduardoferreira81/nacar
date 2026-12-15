@@ -142,3 +142,7 @@ O Atlas das Correntes permite selecionar fases desbloqueadas e repetir fases par
 ## Brann em 3D
 
 Brann possui modelo original criado em Blender, malha com esqueleto e animações Idle e Attack. O prefab é usado no combate e mantém a arte 2.5D como reserva. `Tools/GenerateBrannRigged.py` gera a fonte e o FBX. `Tools/PreviewBrann.py` renderiza as prévias em segundo plano. O modelo ainda tem acabamento estilizado de protótipo.
+
+## Modelos de personagens pelo catálogo
+
+Cada entrada em `Assets/Resources/Characters/roster.json` pode definir `riggedModelResource`, `skillAnimationTrigger` e `riggedModelScale`. O combate carrega o prefab e dispara o gatilho configurado. Sem prefab configurado, usa a arte 2.5D. A validação verifica o esqueleto e o gatilho no controller. Nemi, Eshira, Brann e Liora usam modelos 3D. A fonte de Liora é gerada por `Tools/GenerateLioraRigged.py`.

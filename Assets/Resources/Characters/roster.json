@@ -27,6 +27,9 @@
       "speed": 28,
       "portraitResource": "Portraits/nemi-tide-cartographer-v01",
       "battleArtResource": "Characters/Battle/nemi-fullbody-v01",
+      "riggedModelResource": "Characters/Models/NemiRigged",
+      "skillAnimationTrigger": "Cast",
+      "riggedModelScale": 1.5,
       "skillProfile": "heal-single",
       "barrierBonus": 0
     },
@@ -363,6 +366,9 @@
       "speed": 33,
       "portraitResource": "Portraits/eshira-spiral-oracle-v01",
       "battleArtResource": "Characters/Battle/eshira-fullbody-v01",
+      "riggedModelResource": "Characters/Models/EshiraRigged",
+      "skillAnimationTrigger": "Cast",
+      "riggedModelScale": 1.5,
       "skillProfile": "relay-heal",
       "barrierBonus": 0
     },
@@ -396,6 +402,9 @@
       "hp": 152, "attack": 26, "speed": 23,
       "portraitResource": "Portraits/brann-stormforge-v01",
       "battleArtResource": "Characters/Battle/brann-fullbody-v01",
+      "riggedModelResource": "Characters/Models/BrannRigged",
+      "skillAnimationTrigger": "Attack",
+      "riggedModelScale": 1.5,
       "skillProfile": "ward-strike", "barrierBonus": 0
     }
   ]

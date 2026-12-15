@@ -15,11 +15,21 @@ public static class NacarEshiraAssetSetup
 
     public static void PrepareBrannFromCommandLine()
     {
+        PrepareCharacterFromCommandLine("Brann","brann","Attack");
+    }
+
+    public static void PrepareLioraFromCommandLine()
+    {
+        PrepareCharacterFromCommandLine("Liora","liora","Cast");
+    }
+
+    private static void PrepareCharacterFromCommandLine(string name,string fileName,string action)
+    {
         const string folder="Assets/Resources/Characters/Models/";
-        string fbx=folder+"brann-rigged-v01.fbx";
+        string fbx=folder+fileName+"-rigged-v01.fbx";
         AssetDatabase.ImportAsset(fbx,ImportAssetOptions.ForceUpdate);
         var importer=AssetImporter.GetAtPath(fbx) as ModelImporter;
-        if(importer==null) throw new System.InvalidOperationException("FBX de Brann ausente.");
+        if(importer==null) throw new System.InvalidOperationException("FBX ausente para "+name);
         importer.animationType=ModelImporterAnimationType.Generic;
         importer.importAnimation=true;
         importer.avatarSetup=ModelImporterAvatarSetup.CreateFromThisModel;
@@ -29,39 +39,39 @@ public static class NacarEshiraAssetSetup
         {
             if(clip.name.IndexOf("Idle",System.StringComparison.OrdinalIgnoreCase)>=0)
             { clip.name="Idle"; clip.loopTime=true; clip.loopPose=true; }
-            else if(clip.name.IndexOf("Attack",System.StringComparison.OrdinalIgnoreCase)>=0)
-            { clip.name="Attack"; clip.loopTime=false; clip.loopPose=false; }
+            else if(clip.name.IndexOf(action,System.StringComparison.OrdinalIgnoreCase)>=0)
+            { clip.name=action; clip.loopTime=false; clip.loopPose=false; }
         }
         importer.clipAnimations=clips;
         importer.SaveAndReimport();
         var motions=AssetDatabase.LoadAllAssetsAtPath(fbx).OfType<AnimationClip>()
             .Where(clip=>!clip.name.StartsWith("__preview__",System.StringComparison.Ordinal)).ToArray();
         var idleClip=motions.FirstOrDefault(clip=>clip.name=="Idle");
-        var attackClip=motions.FirstOrDefault(clip=>clip.name=="Attack");
-        if(idleClip==null || attackClip==null) throw new System.InvalidOperationException("Brann precisa de Idle e Attack.");
-        string controllerPath=folder+"Brann.controller";
+        var attackClip=motions.FirstOrDefault(clip=>clip.name==action);
+        if(idleClip==null || attackClip==null) throw new System.InvalidOperationException(name+" precisa de Idle e "+action);
+        string controllerPath=folder+name+".controller";
         AssetDatabase.DeleteAsset(controllerPath);
         var controller=AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
-        controller.AddParameter("Attack",AnimatorControllerParameterType.Trigger);
+        controller.AddParameter(action,AnimatorControllerParameterType.Trigger);
         var machine=controller.layers[0].stateMachine;
         var idle=machine.AddState("Idle"); idle.motion=idleClip; machine.defaultState=idle;
-        var attack=machine.AddState("Attack"); attack.motion=attackClip;
+        var attack=machine.AddState(action); attack.motion=attackClip;
         var forward=idle.AddTransition(attack); forward.hasExitTime=false; forward.duration=.08f;
-        forward.AddCondition(AnimatorConditionMode.If,0,"Attack");
+        forward.AddCondition(AnimatorConditionMode.If,0,action);
         var back=attack.AddTransition(idle); back.hasExitTime=true; back.exitTime=.92f; back.duration=.13f;
         var root=PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(fbx)) as GameObject;
-        if(root==null) throw new System.InvalidOperationException("Não foi possível instanciar Brann.");
+        if(root==null) throw new System.InvalidOperationException("Não foi possível instanciar "+name);
         try
         {
             var animator=root.GetComponentInChildren<Animator>(true);
             if(animator==null) animator=root.AddComponent<Animator>();
             animator.runtimeAnimatorController=controller; animator.applyRootMotion=false;
             animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
-            PrefabUtility.SaveAsPrefabAsset(root,folder+"BrannRigged.prefab");
+            PrefabUtility.SaveAsPrefabAsset(root,folder+name+"Rigged.prefab");
         }
         finally { Object.DestroyImmediate(root); }
         AssetDatabase.SaveAssets(); AssetDatabase.Refresh();
-        Debug.Log("BRANN_PREFAB_READY");
+        Debug.Log(name.ToUpperInvariant()+"_PREFAB_READY");
     }
 
     public static void BuildEshiraPipelineFromCommandLine()

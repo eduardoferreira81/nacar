@@ -33,6 +33,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public Color color;
         public string portraitResource;
         public string battleArtResource;
+        public string riggedModelResource;
+        public string skillAnimationTrigger;
+        public float riggedModelScale;
         public string skillProfile;
         public int barrierBonus;
         public string skill;
@@ -40,10 +43,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public int hp;
         public int attack;
         public int speed;
-        public Hero(int id, string name, string title, string rarity, Role role, string faction, string affinity, Color color, string portraitResource, string battleArtResource, string skillProfile, int barrierBonus, string skill, string biography, int hp, int attack, int speed)
+        public Hero(int id, string name, string title, string rarity, Role role, string faction, string affinity, Color color, string portraitResource, string battleArtResource, string skillProfile, int barrierBonus, string skill, string biography, int hp, int attack, int speed, string riggedModelResource, string skillAnimationTrigger, float riggedModelScale)
         {
             this.id = id; this.name = name; this.title = title; this.rarity = rarity; this.role = role; this.faction = faction; this.affinity = affinity;
             this.color = color; this.portraitResource = portraitResource; this.battleArtResource = battleArtResource; this.skillProfile = skillProfile; this.barrierBonus = barrierBonus; this.skill = skill; this.biography = biography; this.hp = hp; this.attack = attack; this.speed = speed;
+            this.riggedModelResource=riggedModelResource; this.skillAnimationTrigger=skillAnimationTrigger;
+            this.riggedModelScale=riggedModelScale>0f?riggedModelScale:1.5f;
         }
     }
 
@@ -112,6 +117,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public Color color;
         public string portraitResource;
         public string battleArtResource;
+        public string riggedModelResource;
+        public string skillAnimationTrigger;
+        public float riggedModelScale;
         public string skillProfile;
         public int barrierBonus;
         public string skill;
@@ -150,9 +158,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private static Hero[] roster;
     private static RarityRecord[] rarityRates;
     private static CampaignRegionRecord[] campaignRegions;
-    private static GameObject eshiraRiggedPrefab;
-    private static GameObject nemiRiggedPrefab;
-    private static GameObject brannRiggedPrefab;
+    private static readonly Dictionary<string,GameObject> heroModelCache=new Dictionary<string,GameObject>(StringComparer.Ordinal);
     private static GameObject salineGuardianPrefab;
     private static string GuaranteeRarityLabel
     {
@@ -217,7 +223,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 Debug.LogError("Função inválida no catálogo de navegantes para " + (record == null ? "entrada vazia" : record.name) + ".");
                 continue;
             }
-            heroes.Add(new Hero(record.id, record.name, record.title, record.rarity, role, record.faction, record.affinity, record.color, record.portraitResource, record.battleArtResource, record.skillProfile, record.barrierBonus, record.skill, record.biography, record.hp, record.attack, record.speed));
+            heroes.Add(new Hero(record.id, record.name, record.title, record.rarity, role, record.faction, record.affinity, record.color, record.portraitResource, record.battleArtResource, record.skillProfile, record.barrierBonus, record.skill, record.biography, record.hp, record.attack, record.speed,record.riggedModelResource,record.skillAnimationTrigger,record.riggedModelScale));
         }
         return heroes.ToArray();
     }
@@ -268,6 +274,24 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             else if (!seenPortraits.Add(hero.portraitResource)) errors.Add("Retrato reutilizado por mais de um navegante: " + hero.portraitResource + ".");
             if (string.IsNullOrWhiteSpace(hero.battleArtResource) || Resources.Load<Texture2D>(hero.battleArtResource) == null) errors.Add(hero.name + ": arte de combate ausente ou não encontrada em Resources.");
             else if (!seenBattleArt.Add(hero.battleArtResource)) errors.Add("Arte de combate reutilizada por mais de um navegante: " + hero.battleArtResource + ".");
+            if(!string.IsNullOrWhiteSpace(hero.riggedModelResource))
+            {
+                GameObject model=Resources.Load<GameObject>(hero.riggedModelResource);
+                if(model==null) errors.Add(hero.name+": modelo 3D configurado não encontrado.");
+                else
+                {
+                    var animator=model.GetComponentInChildren<Animator>(true);
+                    if(animator==null || animator.avatar==null || !animator.avatar.isValid || model.GetComponentInChildren<SkinnedMeshRenderer>(true)==null)
+                        errors.Add(hero.name+": modelo 3D sem esqueleto válido.");
+                    else
+                    {
+                        var controller=animator.runtimeAnimatorController as UnityEditor.Animations.AnimatorController;
+                        if(controller==null || string.IsNullOrWhiteSpace(hero.skillAnimationTrigger) || !controller.parameters.Any(p=>p.name==hero.skillAnimationTrigger && p.type==AnimatorControllerParameterType.Trigger))
+                            errors.Add(hero.name+": gatilho de animação não encontrado no modelo 3D.");
+                    }
+                }
+            }
+            else if(!string.IsNullOrWhiteSpace(hero.skillAnimationTrigger)) errors.Add(hero.name+": gatilho configurado sem modelo 3D.");
         }
 
         if(rarityRates.Length==0) errors.Add("O catálogo de chances de raridade está ausente.");
@@ -292,8 +316,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
         if (errors.Count > 0)
         {
-            Debug.LogError("Validação do elenco encontrou " + errors.Count + " problema(s):\n• " + string.Join("\n• ", errors));
-            return;
+            throw new InvalidOperationException("Validação do elenco encontrou " + errors.Count + " problema(s):\n• " + string.Join("\n• ", errors));
         }
 
         Debug.Log("Conteúdo validado: " + Roster.Length + " navegantes e " + CampaignRegions.Length + " regiões de campanha com cenários e inimigos encontrados.");
@@ -3152,51 +3175,26 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private VisualActor BuildHeroModel(int id,Vector3 position,bool preview)
     {
         Hero h=Roster[id];
-        if(id==16)
+        if(!string.IsNullOrWhiteSpace(h.riggedModelResource))
         {
-            if(brannRiggedPrefab==null) brannRiggedPrefab=Resources.Load<GameObject>("Characters/Models/BrannRigged");
-            if(brannRiggedPrefab!=null)
+            GameObject prefab;
+            if(!heroModelCache.TryGetValue(h.riggedModelResource,out prefab))
             {
-                Transform brannRoot=Instantiate(brannRiggedPrefab,arenaWorld.transform,false).transform;
-                brannRoot.name="Navegante 3D rigado - "+h.name;
-                brannRoot.localPosition=position; brannRoot.localRotation=Quaternion.identity; brannRoot.localScale=Vector3.one*1.5f;
-                return new VisualActor{root=brannRoot,home=position,baseScale=brannRoot.localScale,baseRotation=brannRoot.rotation,phase=id*.85f,id=id,enemy=false,billboard=false};
+                prefab=Resources.Load<GameObject>(h.riggedModelResource);
+                heroModelCache[h.riggedModelResource]=prefab;
             }
-            Debug.LogWarning("Prefab 3D de Brann ausente; usando arte 2.5D.");
-        }
-        if(id==0)
-        {
-            if(nemiRiggedPrefab==null) nemiRiggedPrefab=Resources.Load<GameObject>("Characters/Models/NemiRigged");
-            if(nemiRiggedPrefab!=null)
+            if(prefab!=null)
             {
-                GameObject instance=Instantiate(nemiRiggedPrefab,arenaWorld.transform,false);
-                Transform riggedRoot=instance.transform;
-                riggedRoot.name="Navegante 3D rigada - "+h.name;
-                riggedRoot.localPosition=position;
-                riggedRoot.localRotation=Quaternion.identity;
-                riggedRoot.localScale=Vector3.one*1.5f;
-                Animator animator=riggedRoot.GetComponentInChildren<Animator>(true);
+                Transform model=Instantiate(prefab,arenaWorld.transform,false).transform;
+                model.name="Navegante 3D - "+h.name;
+                model.localPosition=position;
+                model.localRotation=Quaternion.identity;
+                model.localScale=Vector3.one*h.riggedModelScale;
+                Animator animator=model.GetComponentInChildren<Animator>(true);
                 if(animator!=null) animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
-                return new VisualActor{root=riggedRoot,home=position,baseScale=riggedRoot.localScale,baseRotation=riggedRoot.rotation,phase=id*.85f,id=id,enemy=false,billboard=false};
+                return new VisualActor{root=model,home=position,baseScale=model.localScale,baseRotation=model.rotation,phase=id*.85f,id=id,enemy=false,billboard=false};
             }
-            Debug.LogWarning("Prefab 3D rigado de Nemi ausente; usando arte 2.5D de reserva.");
-        }
-        if(id==14)
-        {
-            if(eshiraRiggedPrefab==null) eshiraRiggedPrefab=Resources.Load<GameObject>("Characters/Models/EshiraRigged");
-            if(eshiraRiggedPrefab!=null)
-            {
-                GameObject instance=Instantiate(eshiraRiggedPrefab,arenaWorld.transform,false);
-                Transform riggedRoot=instance.transform;
-                riggedRoot.name="Navegante 3D rigada - "+h.name;
-                riggedRoot.localPosition=position;
-                riggedRoot.localRotation=Quaternion.identity;
-                riggedRoot.localScale=Vector3.one*1.5f;
-                Animator animator=riggedRoot.GetComponentInChildren<Animator>(true);
-                if(animator!=null) animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
-                return new VisualActor{root=riggedRoot,home=position,baseScale=riggedRoot.localScale,baseRotation=riggedRoot.rotation,phase=id*.85f,id=id,enemy=false,billboard=false};
-            }
-            Debug.LogWarning("Prefab 3D rigado de Eshira ausente; usando arte 2.5D de reserva.");
+            Debug.LogWarning("Modelo 3D ausente para "+h.name+": "+h.riggedModelResource);
         }
         Texture2D fullBody=LoadHeroBattleArt(id);
         float pixelsPerUnit=(id==3 || id==5 || id==10)?400f:320f;
@@ -3827,20 +3825,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void PlayHeroSkillAnimation(int heroId)
     {
-        if(heroId==16)
-        {
-            VisualActor brann=actors.FirstOrDefault(item=>item.id==heroId && !item.enemy);
-            Animator rig=brann?.root==null?null:brann.root.GetComponentInChildren<Animator>(true);
-            if(rig!=null && rig.runtimeAnimatorController!=null) rig.SetTrigger("Attack");
-            return;
-        }
-        if(heroId!=0 && heroId!=14) return;
+        Hero hero=Roster[heroId];
+        if(string.IsNullOrWhiteSpace(hero.skillAnimationTrigger)) return;
         VisualActor actor=actors.FirstOrDefault(item=>item.id==heroId && !item.enemy);
         if(actor==null || actor.root==null) return;
         Animator animator=actor.root.GetComponentInChildren<Animator>(true);
-        if(animator!=null && animator.runtimeAnimatorController!=null) animator.SetTrigger("Cast");
+        if(animator!=null && animator.runtimeAnimatorController!=null) animator.SetTrigger(hero.skillAnimationTrigger);
     }
-
     private void PlayEnemyAttackAnimation(int enemyId)
     {
         if(enemyId!=0 || CurrentBattleRegion()==null || CurrentBattleRegion().key!="vigilia") return;
