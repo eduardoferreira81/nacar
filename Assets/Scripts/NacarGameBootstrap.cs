@@ -255,6 +255,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var seenSkills = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var seenPortraits = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var seenBattleArt = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenModels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var presentRarities = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < Roster.Length; i++)
         {
@@ -294,6 +295,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             else if (!seenBattleArt.Add(hero.battleArtResource)) errors.Add("Arte de combate reutilizada por mais de um navegante: " + hero.battleArtResource + ".");
             if(!string.IsNullOrWhiteSpace(hero.riggedModelResource))
             {
+                if(!seenModels.Add(hero.riggedModelResource))
+                    errors.Add(hero.name+": modelo 3D reutilizado por outro navegante: "+hero.riggedModelResource+".");
+                if(float.IsNaN(hero.riggedModelScale) || float.IsInfinity(hero.riggedModelScale) || hero.riggedModelScale<=0f)
+                    errors.Add(hero.name+": escala do modelo 3D inválida.");
                 GameObject model=Resources.Load<GameObject>(hero.riggedModelResource);
                 if(model==null) errors.Add(hero.name+": modelo 3D configurado não encontrado.");
                 else

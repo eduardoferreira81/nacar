@@ -379,7 +379,10 @@
       "portraitResource": "Portraits/vaelariq-route-resonant-v01",
       "battleArtResource": "Characters/Battle/vaelariq-fullbody-v01",
       "skillProfile": "resonance-strike",
-      "barrierBonus": 0
+      "barrierBonus": 0,
+      "riggedModelResource": "Characters/Models/VaelariqRigged",
+      "skillAnimationTrigger": "Cast",
+      "riggedModelScale": 1.5
     },
     {
       "id": 14,
