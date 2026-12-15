@@ -1786,10 +1786,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(!resolvedWaves.TryGetValue(source,out CampaignWaveRecord[] variants))
             resolvedWaves[source]=variants=new CampaignWaveRecord[StagesPerRegion];
         if(variants[index]!=null) return variants[index];
+        int regionIndex=Array.IndexOf(CampaignRegions,region);
         return variants[index]=new CampaignWaveRecord {
             name=source.name,
-            firstArchetype=NacarRouteRules.Formation(index,wave,0,source.firstArchetype),
-            secondArchetype=NacarRouteRules.Formation(index,wave,1,source.secondArchetype),
+            firstArchetype=NacarRouteRules.RegionalFormation(regionIndex,index,wave,0,source.firstArchetype),
+            secondArchetype=NacarRouteRules.RegionalFormation(regionIndex,index,wave,1,source.secondArchetype),
             firstHealth=source.firstHealth*NacarRouteRules.HealthFactor(index,wave,0),
             secondHealth=source.secondHealth*NacarRouteRules.HealthFactor(index,wave,1)
         };
@@ -3375,6 +3376,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             var briefingText=MakeText(briefing.transform,"Onda prevista "+(i+1),13,ink,TextAnchor.MiddleLeft,FontStyle.Normal);
             briefingText.text=waveLines[i];
+            briefingText.resizeTextForBestFit=true;
+            briefingText.resizeTextMinSize=9;
+            briefingText.resizeTextMaxSize=13;
             float x=.025f+i*.32f;
             Position(briefingText.rectTransform,new Vector2(x,.10f),new Vector2(x+.31f,.90f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         }
@@ -3432,7 +3436,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             var wave=ResolveWave(region,route,i+1);
             if(wave==null) continue;
             string Enemy(int type) { return type==0?region.enemy0Name:type==2?region.enemy1BossName:region.enemy1Name; }
-            lines.Add("ONDA "+(i+1)+"  ·  "+wave.name+"\n"+Enemy(wave.firstArchetype)+" / "+Enemy(wave.secondArchetype));
+            int regionIndex=Array.IndexOf(CampaignRegions,region), routeIndex=Mathf.Max(0,route-1)%StagesPerRegion;
+            float firstTempo=NacarRouteRules.ArrivalTempo(regionIndex,routeIndex,i+1,0);
+            float secondTempo=NacarRouteRules.ArrivalTempo(regionIndex,routeIndex,i+1,1);
+            string tempo=firstTempo>0 || secondTempo>0?"\nRitmo inicial inimigo  ·  +"+firstTempo+" / +"+secondTempo:"";
+            lines.Add("ONDA "+(i+1)+"  ·  "+wave.name+"\n"+Enemy(wave.firstArchetype)+" / "+Enemy(wave.secondArchetype)+tempo);
         }
         return lines.ToArray();
     }
@@ -5145,6 +5153,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         foreach(var h in Roster) heroHp[h.id]=HeroMaxHp(h.id);
         skillCooldown.Clear(); tacticalCooldown.Clear();
         foreach(int id in crew){skillCooldown[id]=0; tacticalCooldown[id]=0;}
+        ApplyEnemyArrivalTempo();
         PrepareRoundTurnOrder();
         CreateBattleActors();
         enemyPhase=activeTurnActor<0;
@@ -5539,6 +5548,16 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int speed=24+(archetype==1?4:archetype==2?2:0)+Mathf.Max(0,campaignWave-1)*2+Mathf.Max(0,CombatStage-1)/2;
         if(enemy>=0 && enemy<enemyDragTurns.Length && enemyDragTurns[enemy]>0) speed=Mathf.RoundToInt(speed*.68f);
         return Mathf.Max(1,speed);
+    }
+
+    private void ApplyEnemyArrivalTempo()
+    {
+        int index=(CombatRoute-1)%StagesPerRegion;
+        for(int slot=0;slot<enemyHp.Length;slot++)
+        {
+            float tempo=NacarRouteRules.ArrivalTempo(BattleRegionIndex(),index,campaignWave,slot);
+            if(enemyHp[slot]>0 && tempo>0) combatTurnMeters[-slot-1]=tempo;
+        }
     }
 
     private void RenderBattle()
@@ -7010,6 +7029,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         enemiesAlive=enemyHp.Count(h=>h>0);
         selectedTarget=0; markedEnemy=-1; round++;
         foreach(int enemy in new[]{-1,-2}) combatTurnMeters.Remove(enemy);
+        ApplyEnemyArrivalTempo();
         actorsThisRound.Clear();
         foreach(int id in crew)
             if(heroHp[id]>0) heroHp[id]=Math.Min(HeroMaxHp(id),heroHp[id]+Mathf.CeilToInt(HeroMaxHp(id)*.08f));

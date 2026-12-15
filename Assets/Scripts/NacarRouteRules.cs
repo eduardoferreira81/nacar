@@ -1,5 +1,20 @@
 public static class NacarRouteRules
 {
+    // Opening initiative is applied once when a new enemy wave enters.
+    public static float ArrivalTempo(int region,int routeIndex,int wave,int slot)
+    {
+        if(region<0 || region>3 || routeIndex<0 || routeIndex>=7 || wave<1 || wave>3 || slot<0 || slot>1) return 0f;
+        if(routeIndex==0 || wave==3) return 0f;
+        int pattern=(routeIndex+region*2+wave-1)%4;
+        switch(pattern)
+        {
+            case 0: return slot==0?16f:0f;
+            case 1: return slot==1?20f:0f;
+            case 2: return 8f;
+            default: return 0f;
+        }
+    }
+
     // Each route has its own opening and middle formation. The boss remains in wave three.
     private static readonly int[,] Openings={
         { -1,-1 }, { 0,1 }, { 1,0 }, { 1,1 }, { 0,0 }, { 1,0 }, { 0,1 }
@@ -7,6 +22,15 @@ public static class NacarRouteRules
     private static readonly int[,] Middles={
         { -1,-1 }, { 1,0 }, { 0,0 }, { 1,0 }, { 0,1 }, { 1,1 }, { 0,0 }
     };
+
+    public static int RegionalFormation(int region,int routeIndex,int wave,int slot,int regionalDefault)
+    {
+        if(region<=0 || region>3 || routeIndex<=0 || routeIndex>=7 || wave<1 || wave>2 || slot<0 || slot>1)
+            return Formation(routeIndex,wave,slot,regionalDefault);
+        int shifted=1+(routeIndex-1+region*2+(wave-1))%6;
+        int value=Formation(shifted,wave,slot,regionalDefault);
+        return region==2 && value>=0 && value<=1?1-value:value;
+    }
 
     public static int Formation(int routeIndex,int wave,int slot,int regionalDefault)
     {

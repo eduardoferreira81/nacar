@@ -43,6 +43,29 @@ public static class NacarRouteChecks
             }
             Check(NacarRouteRules.Formation(-1,1,0,2)==2,"Fallback");
             Check(NacarRouteRules.HealthFactor(0,1,0)==1f,"Rota inicial");
+            Check(NacarRouteRules.ArrivalTempo(1,0,1,0)==0 && NacarRouteRules.ArrivalTempo(1,2,3,0)==0 &&
+                  NacarRouteRules.ArrivalTempo(-1,2,1,0)==0,"Chegadas preservam a abertura e o chefe");
+            for(int region=0;region<4;region++)
+            {
+                var plans=new HashSet<string>();
+                bool hasTempo=false;
+                for(int route=1;route<7;route++)
+                    for(int wave=1;wave<=2;wave++)
+                    {
+                        int a=NacarRouteRules.RegionalFormation(region,route,wave,0,0);
+                        int b=NacarRouteRules.RegionalFormation(region,route,wave,1,1);
+                        Check(a>=0 && a<=1 && b>=0 && b<=1,"Patrulha regional válida");
+                        plans.Add(a+"/"+b);
+                        for(int slot=0;slot<2;slot++)
+                        {
+                            float tempo=NacarRouteRules.ArrivalTempo(region,route,wave,slot);
+                            Check(tempo>=0 && tempo<=20,"Ritmo de chegada limitado");
+                            hasTempo|=tempo>0;
+                        }
+                    }
+                Check(plans.Count>=3 && hasTempo,"Variedade de patrulhas e iniciativa");
+            }
+            Check(NacarRouteRules.RegionalFormation(2,1,3,1,2)==2,"Chefe regional preservado");
             Debug.Log("NACAR_ROUTE_CHECKS_PASSED regions="+regions.Length);
             EditorApplication.Exit(0);
         }
