@@ -604,6 +604,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private bool favoritesOnly;
     private readonly List<int>[] formationPresets={new List<int>(),new List<int>(),new List<int>()};
     private bool formationPresetsOpen;
+    private int comparisonCandidate=-1,comparisonSlot;
     private readonly List<int> crew = new List<int>();
     private readonly List<Relic> relics = new List<Relic>();
     private readonly Dictionary<int,int> equipmentResonanceCache=new Dictionary<int,int>();
@@ -3129,6 +3130,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         if(next!=Page.Crew) { pendingSkillUpgrade=-1; pendingPromotion=-1; }
         if(next!=Page.Crew) formationPresetsOpen=false;
+        if(next!=Page.Crew) comparisonCandidate=-1;
         if(next!=Page.Armory) pendingRelic=-1;
         if(next!=Page.Armory) pendingRelicUpgrade=-1;
         if(next!=Page.Armory) pendingRelicSalvage=-1;
@@ -3914,14 +3916,90 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var skill=MakeButton(info.transform,skillRanks[selected.id]>=5?"TÉCNICA\nMÁXIMO":"TÉCNICA +\n"+(skillRanks[selected.id]*2)+" SELOS · "+(skillRanks[selected.id]*90)+" C",new Color(.33f,.25f,.39f),Color.white,12,()=>{pendingSkillUpgrade=selected.id; RenderPage();});
         skill.interactable=skillRanks[selected.id]<5;
         Position(skill.GetComponent<RectTransform>(),new Vector2(.5f,0),new Vector2(1,0),new Vector2(0,0),new Vector2(4,65),new Vector2(-20,111));
-        var place=MakeButton(info.transform,crew.Contains(selected.id)?"NA TRIPULAÇÃO":"ADICIONAR À EQUIPE",new Color(.66f,.42f,.25f),Color.white,15,()=>ToggleCrew(selected.id));
+        var place=MakeButton(info.transform,crew.Contains(selected.id)?"REMOVER DA EQUIPE":"COMPARAR E ADICIONAR",new Color(.66f,.42f,.25f),Color.white,15,()=>
+        {
+            if(crew.Contains(selected.id)) ToggleCrew(selected.id);
+            else { comparisonCandidate=selected.id; comparisonSlot=Math.Min(crew.Count,NacarFormationComparison.Capacity-1); RenderPage(); }
+        });
         Position(place.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(20,12),new Vector2(-20,58));
+        if(comparisonCandidate>=0 && comparisonCandidate!=selected.id) comparisonCandidate=-1;
         int factionCount=FactionCount(selected.id); int resonance=FactionResonancePercent(selected.id);
         var mlabel=MakeText(content,"Collection note",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal); mlabel.text="RESSONÂNCIA  /  "+selected.faction.ToUpper()+"   ·   "+factionCount+" NA TRIPULAÇÃO   ·   "+(resonance>0?"+"+resonance+"% VIDA E ATAQUE":"ADICIONE 2 PARA +4%, 3 PARA +8%");
         Position(mlabel.rectTransform,new Vector2(.34f,.13f),new Vector2(.95f,.18f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         if(pendingSkillUpgrade==selected.id) RenderSkillUpgrade(selected.id);
         else if(pendingPromotion==selected.id) RenderPromotion(selected.id);
         else if(formationPresetsOpen) RenderFormationPresets();
+        else if(comparisonCandidate==selected.id) RenderFormationComparison();
+    }
+
+    private void RenderFormationComparison()
+    {
+        int candidate=comparisonCandidate;
+        var projected=NacarFormationComparison.Replace(crew,candidate,comparisonSlot,owned);
+        if(projected==null) { comparisonCandidate=-1; return; }
+        var veil=MakePanel(content,"Comparação de formação",new Color(.008f,.025f,.03f,.97f));
+        Stretch(veil.rectTransform,0,0,0,0);
+        var card=MakeFramedPanel(veil.transform,"Comparar formação");
+        Position(card.rectTransform,new Vector2(.15f,.12f),new Vector2(.85f,.90f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(card.transform,"Título da comparação",26,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+        title.text="Incluir "+Roster[candidate].name+" na formação";
+        Position(title.rectTransform,new Vector2(.05f,.86f),new Vector2(.95f,.97f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        for(int slot=0;slot<crew.Count;slot++)
+        {
+            int index=slot;
+            var button=MakeButton(card.transform,"VAGA "+(slot+1)+"\n"+Roster[crew[slot]].name,
+                comparisonSlot==slot?new Color(.45f,.32f,.19f):new Color(.09f,.22f,.23f),ink,15,
+                ()=>{comparisonSlot=index; RenderPage();});
+            float x=.06f+slot*.30f;
+            Position(button.GetComponent<RectTransform>(),new Vector2(x,.70f),new Vector2(x+.28f,.84f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
+        if(crew.Count<NacarFormationComparison.Capacity)
+        {
+            int index=crew.Count; float x=.06f+index*.30f;
+            var empty=MakeButton(card.transform,"VAGA "+(index+1)+"\nLIVRE",comparisonSlot==index?new Color(.45f,.32f,.19f):new Color(.09f,.22f,.23f),ink,15,
+                ()=>{comparisonSlot=index; RenderPage();});
+            Position(empty.GetComponent<RectTransform>(),new Vector2(x,.70f),new Vector2(x+.28f,.84f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
+        string Describe(int id,ICollection<int> formation)
+        {
+            int newFaction=NacarFormationComparison.FactionBonus(id,formation,n=>Roster[n].faction);
+            int baseHp=Roster[id].hp+NacarHeroProgression.HealthGrowth(levels[id],ranks[id],ascensions[id])+RelicHealthBonus()+HeroRelicHealthBonus(id);
+            int baseAtk=Roster[id].attack+NacarHeroProgression.AttackGrowth(levels[id],ranks[id],ascensions[id])+RelicAttackBonus()+HeroRelicAttackBonus(id);
+            int count=EquipmentResonanceCount(id);
+            int hp=NacarEquipmentRules.WithBonus(baseHp,newFaction,NacarEquipmentRules.VitalityResonance(count));
+            int atk=NacarEquipmentRules.WithBonus(baseAtk,newFaction,NacarEquipmentRules.AttackResonance(count));
+            int delta=newFaction-FactionResonancePercent(id);
+            return hp+"   ·   "+atk+"   ·   "+HeroSpeed(id)+"   ·   +"+newFaction+"%"+
+                (delta!=0?" ("+(delta>0?"+":"")+delta+" p.p.)":"");
+        }
+        var heading=MakeText(card.transform,"Resumo da troca",16,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+        heading.text=comparisonSlot<crew.Count?"FORMAÇÃO RESULTANTE  ·  SAI "+Roster[crew[comparisonSlot]].name.ToUpper():"FORMAÇÃO RESULTANTE  ·  VAGA LIVRE";
+        Position(heading.rectTransform,new Vector2(.08f,.59f),new Vector2(.92f,.68f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        for(int i=0;i<projected.Count;i++)
+        {
+            int id=projected[i]; float top=.58f-i*.105f;
+            var row=MakePanel(card.transform,"Navegante projetado",new Color(.07f,.18f,.19f,.96f));
+            Position(row.rectTransform,new Vector2(.08f,top-.095f),new Vector2(.92f,top),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            var who=MakeText(row.transform,"Nome projetado",16,id==candidate?gold:ink,TextAnchor.MiddleLeft,FontStyle.Bold);
+            who.text=Roster[id].name+(id==candidate?"  ·  ENTRA":"");
+            Position(who.rectTransform,new Vector2(.03f,0),new Vector2(.40f,1),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            var values=MakeText(row.transform,"Vida ataque velocidade facção",15,ink,TextAnchor.MiddleRight,FontStyle.Normal);
+            values.text=Describe(id,projected); values.resizeTextForBestFit=true; values.resizeTextMinSize=10; values.resizeTextMaxSize=15;
+            Position(values.rectTransform,new Vector2(.40f,0),new Vector2(.97f,1),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
+        var legend=MakeText(card.transform,"Legenda dos atributos",12,muted,TextAnchor.MiddleRight,FontStyle.Normal);
+        legend.text="VIDA  ·  ATAQUE  ·  VELOCIDADE  ·  FACÇÃO";
+        Position(legend.rectTransform,new Vector2(.08f,.23f),new Vector2(.92f,.28f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var confirm=MakeButton(card.transform,"CONFIRMAR FORMAÇÃO",new Color(.55f,.34f,.20f),ink,15,()=>
+        {
+            var valid=NacarFormationComparison.Replace(crew,candidate,comparisonSlot,owned);
+            if(valid==null) return;
+            crew.Clear(); crew.AddRange(valid); comparisonCandidate=-1; CreateHubCrewDisplay(); SaveGame();
+            notice="Formação atualizada com "+Roster[candidate].name+"."; RenderPage();
+        });
+        Position(confirm.GetComponent<RectTransform>(),new Vector2(.08f,.07f),new Vector2(.49f,.20f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var cancel=MakeButton(card.transform,"CANCELAR",new Color(.10f,.21f,.23f),ink,15,()=>{comparisonCandidate=-1;RenderPage();});
+        Position(cancel.GetComponent<RectTransform>(),new Vector2(.51f,.07f),new Vector2(.92f,.20f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
     }
 
     private void RenderFormationPresets()

@@ -1,5 +1,9 @@
 # Nácar: Ecos da Corrente
 
+## Comparação de formação
+
+Na coleção, selecione um navegante fora da equipe e use Comparar e adicionar. A tela permite escolher a vaga e consultar vida, ataque, velocidade e a mudança na ressonância de facção antes de confirmar. `NacarFormationComparisonChecks.RunFromCommandLine` verifica a projeção e os bônus.
+
 ## Intenções inimigas
 
 A interface de combate exibe a ação e o alvo previstos para cada inimigo conforme o estado atual. Vida, barreiras, Ritmo e recargas podem mudar a previsão antes do turno inimigo. O resolvedor e a previsão compartilham `NacarEnemyIntent`. `NacarEnemyIntentChecks.RunFromCommandLine` verifica decisões, alvos e recargas.
