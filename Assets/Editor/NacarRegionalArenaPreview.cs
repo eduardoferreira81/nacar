@@ -7,6 +7,34 @@ using UnityEngine;
 
 public static class NacarRegionalArenaPreview
 {
+    public static void RenderSaeluFromCommandLine()
+    {
+        RenderCharacterProof(6,"saelu-3d");
+    }
+
+    private static void RenderCharacterProof(int hero,string key)
+    {
+        RenderTexture target=null;
+        Texture2D pixels=null;
+        try
+        {
+            var root=Directory.GetParent(Application.dataPath).FullName;
+            var output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","RegionalArenas"));
+            Directory.CreateDirectory(output);
+            target=new RenderTexture(1440,810,24,RenderTextureFormat.ARGB32);
+            pixels=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
+            RenderRegion(1,key,new[]{hero,0,1},target,pixels,output,0,1);
+            Debug.Log("NACAR_CHARACTER_PROOF_READY "+key);
+        }
+        catch(Exception e){Debug.LogException(e); EditorApplication.Exit(1); return;}
+        finally
+        {
+            if(pixels!=null) UnityEngine.Object.DestroyImmediate(pixels);
+            if(target!=null) target.Release();
+        }
+        EditorApplication.Exit(0);
+    }
+
     public static void RenderKallunFromCommandLine()
     {
         RenderTexture target=null;

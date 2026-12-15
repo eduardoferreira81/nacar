@@ -190,7 +190,10 @@
       "portraitResource": "Portraits/saelu-wind-scout-v01",
       "battleArtResource": "Characters/Battle/saelu-fullbody-v01",
       "skillProfile": "double-strike",
-      "barrierBonus": 0
+      "barrierBonus": 0,
+      "riggedModelResource": "Characters/Models/SaeluRigged",
+      "skillAnimationTrigger": "Attack",
+      "riggedModelScale": 1.5
     },
     {
       "id": 7,

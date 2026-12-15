@@ -232,3 +232,5 @@ O Códice exibe o elenco em uma grade rolável, com filtros por função e estad
 Kallun possui uma primeira malha 3D com esqueleto, animações Idle e Cast e farol próprio. A fonte editável está em `Assets/Art/Characters/Kallun` e o gerador em `Tools/GenerateKallunRigged.py`. O modelo ainda é uma primeira passagem estilizada e precisa de acabamento artístico para atingir a qualidade visual final. Para renderizar a interface em lote, use `NacarCodexPreview.RenderFromCommandLine` no Unity.
 
 Os controles de navegação e ação usam uma moldura de latão e detalhes de vidro-marinho gerada por `Tools/GenerateNacarControlTrim.py`. A moldura se adapta às dimensões do botão e preserva as cores de estado. Os cartões com conteúdo próprio mantêm sua composição.
+
+Saelu possui modelo 3D com esqueleto, arco, aljava e animações Idle e Attack. A fonte Blender está em `Assets/Art/Characters/Saelu` e o gerador em `Tools/GenerateSaeluRigged.py`. A prévia pode ser renderizada com `NacarRegionalArenaPreview.RenderSaeluFromCommandLine`.
