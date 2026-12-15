@@ -30,6 +30,10 @@ public static class NacarAgulhasArenaAssetSetup
                 mat.color=Colors[i]; mat.SetFloat("_Metallic",key=="Brass"?.7f:.08f);
                 mat.SetFloat("_Glossiness",key=="Crystal"?.72f:.32f);
                 if(key=="Crystal"){mat.EnableKeyword("_EMISSION"); mat.SetColor("_EmissionColor",new Color(.05f,.28f,.31f));}
+                if(key=="Brass") NacarSurfaceMaterials.Configure(mat,"brass",.35f);
+                if(key=="Cloth") NacarSurfaceMaterials.Configure(mat,"cloth",.48f);
+                if(key=="Crystal") NacarSurfaceMaterials.Configure(mat,"enamel",.18f);
+                if(key=="Basalt") NacarSurfaceMaterials.Configure(mat,"basalt",.70f);
                 if(key=="Path")
                 {
                     NacarPavingMaterials.Configure(mat,"agulhas");

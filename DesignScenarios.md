@@ -18,3 +18,9 @@ Nos Terraços da Vigília, os encontros ficam nos pontos Z = 0, 7,2 e 14,4 do Un
 5. Validar o catálogo com `NacarTravelChecks` e gerar imagens das ondas com `NacarRegionalArenaPreview.RenderTravelProofFromCommandLine`. Conferir também a legibilidade e o desempenho na build Android.
 
 Os personagens e os cenários podem crescer por catálogos independentes. Cada cenário novo exige arte, materiais, iluminação e revisão de enquadramento próprios.
+
+## Superfícies
+
+`Tools/GenerateMaterialSurfaces.py` gera mapas repetíveis de cor e normal para latão, esmalte, tecido, basalto e couro. Os mapas dos cenários são associados aos materiais no editor. Os personagens com UV recebem cópias compartilhadas dos materiais em tempo de execução. Pele, olhos e cabelo preservam seus materiais autorais. Modelos sem UV mantêm os materiais importados até receberem um mapeamento próprio.
+
+`NacarSurfaceChecks.RunFromCommandLine` verifica os mapas, materiais das arenas e aplicação em um personagem. Os mapas são uma base reutilizável. Desgaste localizado, pinturas e detalhes específicos de cada personagem ainda exigem texturas próprias.

@@ -166,6 +166,14 @@ public static class NacarVigiliaArenaAssetSetup
 
     private static void ConfigureSurfaceAndSky(Material[] materials)
     {
+        void Surface(string key,string surface,float strength) => NacarSurfaceMaterials.Configure(
+            materials.First(material=>material.name=="Vigilia • "+key),surface,strength);
+        Surface("AgedBrass","brass",.35f);
+        Surface("GlazedNacre","enamel",.32f);
+        Surface("SeaGlass","enamel",.18f);
+        Surface("SailCloth","cloth",.48f);
+        Surface("Basalt","basalt",.70f);
+        Surface("BasaltLight","basalt",.58f);
         const string folder="Assets/Resources/Environments/Vigilia/";
         Texture2D color=AssetDatabase.LoadAssetAtPath<Texture2D>(folder+"vigilia-pearlstone-color.png");
         Texture2D normal=AssetDatabase.LoadAssetAtPath<Texture2D>(folder+"vigilia-pearlstone-normal.png");

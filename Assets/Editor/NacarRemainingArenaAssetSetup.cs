@@ -41,6 +41,10 @@ public static class NacarRemainingArenaAssetSetup
             if(key=="Paving")
                 NacarPavingMaterials.Configure(m,region.ToLowerInvariant());
             if(key=="Energy"){m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor",colors[i]*.3f);}
+            if(key=="Metal") NacarSurfaceMaterials.Configure(m,"brass",.35f);
+            if(key=="Cloth") NacarSurfaceMaterials.Configure(m,"cloth",.48f);
+            if(key=="Glass") NacarSurfaceMaterials.Configure(m,"enamel",.18f);
+            if(key=="Rock") NacarSurfaceMaterials.Configure(m,"basalt",.70f);
             EditorUtility.SetDirty(m); return m;
         }).ToArray();
         var source=AssetDatabase.LoadAssetAtPath<GameObject>(fbx);

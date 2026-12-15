@@ -5321,6 +5321,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 model.localPosition=position;
                 model.localRotation=Quaternion.identity;
                 model.localScale=Vector3.one*h.riggedModelScale*displayScale;
+                NacarCharacterSurfaces.Apply(model);
                 Animator animator=model.GetComponentInChildren<Animator>(true);
                 if(animator!=null) animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
                 AddIllustratedGroundShadow(model,false,true);
@@ -5543,6 +5544,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 model.localRotation=Quaternion.identity;
                 float modelScale=archetype==0?region.enemy0ModelScale:boss?region.bossModelScale:region.enemy1ModelScale;
                 model.localScale=Vector3.one*modelScale;
+                NacarCharacterSurfaces.Apply(model);
                 var animator=model.GetComponentInChildren<Animator>(true);
                 if(animator!=null) animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
                 AddIllustratedGroundShadow(model,true,true);
