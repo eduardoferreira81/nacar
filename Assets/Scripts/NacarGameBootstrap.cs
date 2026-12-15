@@ -647,6 +647,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private Texture2D loadedBattleBackdrop;
     private Camera gameCamera;
     private Light sun;
+    private Light actorRimLight;
     private bool orthographicCameraPreview;
     private Font displayFont;
     private Font bodyFont;
@@ -1724,6 +1725,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         sun.shadows = LightShadows.Soft;
         sun.shadowStrength = .48f;
         sun.transform.rotation = Quaternion.Euler(44,-28,0);
+        actorRimLight=new GameObject("Battle actor rim light").AddComponent<Light>();
+        actorRimLight.transform.SetParent(transform,false);
+        NacarRegionalLighting.ApplyActorLight(actorRimLight,false,null);
 
         hubWorld = new GameObject("Bastion - floating harbor");
         BuildHub();
@@ -2541,6 +2545,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         CampaignRegionRecord activeRegion=CurrentBattleRegion();
         NacarRegionalLighting.Apply(sun,battle && page!=Page.Summon,activeRegion==null?null:activeRegion.key);
+        NacarRegionalLighting.ApplyActorLight(actorRimLight,battle && page!=Page.Summon,activeRegion==null?null:activeRegion.key);
         if(gameCamera!=null)
         {
             var grade=gameCamera.GetComponent<NacarBattleGrade>();
@@ -4864,6 +4869,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 actor.baseRotation=Quaternion.Slerp(facing,towardCamera,.22f);
                 actor.root.rotation=actor.baseRotation;
             }
+            NacarRegionalLighting.SetActorLayer(actor.root);
             actors.Add(actor);
         }
         for(int i=0;i<2;i++)
@@ -4883,6 +4889,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 actor.baseRotation=BattleFacing(target-pos);
                 actor.root.rotation=actor.baseRotation;
             }
+            NacarRegionalLighting.SetActorLayer(actor.root);
             actors.Add(actor);
         }
         foreach(var actor in actors) if(actor.root!=null)

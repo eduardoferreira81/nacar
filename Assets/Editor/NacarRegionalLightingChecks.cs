@@ -11,6 +11,20 @@ public static class NacarRegionalLightingChecks
         try
         {
             var sun=go.GetComponent<Light>();
+            var child=new GameObject("Actor mesh");
+            child.transform.SetParent(go.transform,false);
+            NacarRegionalLighting.SetActorLayer(go.transform);
+            if(go.layer!=NacarRegionalLighting.ActorLayer || child.layer!=NacarRegionalLighting.ActorLayer)
+                throw new Exception("Camada dos navegantes incompleta.");
+            NacarRegionalLighting.ApplyActorLight(sun,true,"agulhas");
+            Color rimCool=sun.color;
+            if(!sun.enabled || sun.cullingMask!=(1<<NacarRegionalLighting.ActorLayer) || sun.shadows!=LightShadows.None)
+                throw new Exception("Luz de recorte inválida.");
+            NacarRegionalLighting.ApplyActorLight(sun,true,"vigilia");
+            if(sun.color==rimCool) throw new Exception("Recorte regional não mudou.");
+            NacarRegionalLighting.ApplyActorLight(sun,false,null);
+            if(sun.enabled) throw new Exception("Recorte permaneceu ativo fora da batalha.");
+            sun.cullingMask=-1;
             foreach(string region in new[]{"vigilia","agulhas","tormentas","espiral"})
             {
                 NacarRegionalLighting.Apply(sun,true,region);

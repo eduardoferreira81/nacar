@@ -3,6 +3,28 @@ using UnityEngine.Rendering;
 
 public static class NacarRegionalLighting
 {
+    // Runtime-only layer reserved for battle actors. Camera renders it normally.
+    public const int ActorLayer=8;
+
+    public static void SetActorLayer(Transform root)
+    {
+        if(root==null) return;
+        foreach(Transform item in root.GetComponentsInChildren<Transform>(true)) item.gameObject.layer=ActorLayer;
+    }
+
+    public static void ApplyActorLight(Light light,bool battle,string region)
+    {
+        if(light==null) return;
+        light.enabled=battle;
+        light.type=LightType.Directional;
+        light.shadows=LightShadows.None;
+        light.cullingMask=1<<ActorLayer;
+        light.transform.rotation=Quaternion.Euler(32f,145f,0f);
+        light.color=region=="tormentas"?new Color(.58f,.72f,1f):
+            region=="agulhas"?new Color(.58f,.88f,1f):new Color(1f,.77f,.48f);
+        light.intensity=.48f;
+    }
+
     // Distance fog separates the physical horizon from the playable foreground.
     public static void Apply(Light sun,bool battle,string region)
     {
