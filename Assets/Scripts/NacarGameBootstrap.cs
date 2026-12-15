@@ -585,6 +585,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private static Sprite revealRingSprite;
 
     private Canvas canvas;
+    private RectTransform uiSafeRoot;
+    private Rect lastSafeArea;
+    private Vector2Int lastScreenSize;
     private RectTransform content;
     private GameObject hubWorld;
     private Transform hubCrewRoot;
@@ -814,6 +817,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void Update()
     {
+        RefreshSafeArea();
         RestoreTravelLegs(actors);
         RestoreTravelLegs(hubActors);
         float t = Time.time;
@@ -2373,19 +2377,42 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         // development window while CanvasScaler continues adapting to mobile.
         scaler.referenceResolution = new Vector2(1280,720);
         scaler.matchWidthOrHeight = .48f;
+        uiSafeRoot=new GameObject("Área segura da interface",typeof(RectTransform)).GetComponent<RectTransform>();
+        uiSafeRoot.SetParent(canvas.transform,false);
+        RefreshSafeArea();
         var eventSystem = FindObjectOfType<EventSystem>();
         if (eventSystem == null)
         {
             var es = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
         }
         var root = new GameObject("Screen Content", typeof(RectTransform));
-        root.transform.SetParent(canvas.transform, false);
+        root.transform.SetParent(uiSafeRoot, false);
         content = root.GetComponent<RectTransform>();
         Stretch(content, 0, 0, 0, 0);
-        BuildHeader(canvas.transform);
-        BuildFooter(canvas.transform);
-        hintText = MakeText(canvas.transform, "Notice", 18, muted, TextAnchor.MiddleCenter, FontStyle.Normal);
+        BuildHeader(uiSafeRoot);
+        BuildFooter(uiSafeRoot);
+        hintText = MakeText(uiSafeRoot, "Notice", 18, muted, TextAnchor.MiddleCenter, FontStyle.Normal);
         Position(hintText.rectTransform, new Vector2(.22f,.095f), new Vector2(.78f,.14f), new Vector2(.5f,.5f), Vector2.zero, Vector2.zero);
+    }
+
+    public static Rect SafeAreaAnchors(Rect safe,int width,int height)
+    {
+        if(width<=0 || height<=0) return new Rect(0,0,1,1);
+        float x=Mathf.Clamp01(safe.xMin/width), y=Mathf.Clamp01(safe.yMin/height);
+        float right=Mathf.Clamp(safe.xMax/width,x,1f), top=Mathf.Clamp(safe.yMax/height,y,1f);
+        return new Rect(x,y,right-x,top-y);
+    }
+
+    private void RefreshSafeArea()
+    {
+        if(uiSafeRoot==null || Screen.width<=0 || Screen.height<=0) return;
+        Rect safe=Screen.safeArea;
+        var size=new Vector2Int(Screen.width,Screen.height);
+        if(safe==lastSafeArea && size==lastScreenSize) return;
+        lastSafeArea=safe; lastScreenSize=size;
+        Rect anchors=SafeAreaAnchors(safe,size.x,size.y);
+        uiSafeRoot.anchorMin=anchors.min; uiSafeRoot.anchorMax=anchors.max;
+        uiSafeRoot.offsetMin=Vector2.zero; uiSafeRoot.offsetMax=Vector2.zero;
     }
 
     private Font DefaultFont(int size,FontStyle style)
@@ -3205,7 +3232,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         int action=pendingSummonAction, cost=SummonCost(action);
         bool affordable=action==3?pearls>=cost:shells>=cost;
-        var veil=MakePanel(canvas.transform,"Summon confirmation",new Color(.008f,.025f,.03f,.94f));
+        var veil=MakePanel(uiSafeRoot,"Summon confirmation",new Color(.008f,.025f,.03f,.94f));
         summonDialog=veil.gameObject;
         Stretch(veil.rectTransform,0,0,0,0);
         var card=MakeFramedPanel(veil.transform,"Confirm route");
@@ -3244,7 +3271,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void RenderSummonOdds()
     {
-        var veil=MakePanel(canvas.transform,"Summon probabilities",new Color(.008f,.025f,.03f,.96f));
+        var veil=MakePanel(uiSafeRoot,"Summon probabilities",new Color(.008f,.025f,.03f,.96f));
         summonDialog=veil.gameObject;
         Stretch(veil.rectTransform,0,0,0,0);
         var card=MakeFramedPanel(veil.transform,"Recruitment odds");
@@ -3459,7 +3486,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(crewRevealRoot!=null) Destroy(crewRevealRoot);
         int newCount=revealBatchDuplicates.Count(isDuplicate=>!isDuplicate);
         int duplicateCount=revealBatchDuplicates.Count(isDuplicate=>isDuplicate);
-        var veil=MakePanel(canvas.transform,"Ten route reveal veil",new Color(.008f,.022f,.028f,.96f));
+        var veil=MakePanel(uiSafeRoot,"Ten route reveal veil",new Color(.008f,.022f,.028f,.96f));
         crewRevealRoot=veil.gameObject;
         Stretch(veil.rectTransform,0,0,0,0);
         var eyebrow=MakeText(veil.transform,"Batch reveal eyebrow",13,gold,TextAnchor.MiddleCenter,FontStyle.Bold);
@@ -3530,7 +3557,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(crewRevealRoot!=null) Destroy(crewRevealRoot);
         Hero hero=Roster[revealHeroId];
         Color accent=RarityColor(hero.rarity);
-        var veil=MakePanel(canvas.transform,"Crew reveal veil",new Color(.008f,.022f,.028f,.91f));
+        var veil=MakePanel(uiSafeRoot,"Crew reveal veil",new Color(.008f,.022f,.028f,.91f));
         crewRevealRoot=veil.gameObject;
         Stretch(veil.rectTransform,0,0,0,0);
         var card=MakePanel(veil.transform,"Nacre recruitment card",new Color(.035f,.105f,.12f,.985f));
@@ -3601,7 +3628,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(crewRevealRoot!=null) Destroy(crewRevealRoot);
         Relic relic=relics[revealRelicId];
         Color accent=RarityColor(relic.rarity);
-        var veil=MakePanel(canvas.transform,"Relic reveal veil",new Color(.008f,.022f,.028f,.93f));
+        var veil=MakePanel(uiSafeRoot,"Relic reveal veil",new Color(.008f,.022f,.028f,.93f));
         crewRevealRoot=veil.gameObject;
         Stretch(veil.rectTransform,0,0,0,0);
         var card=MakePanel(veil.transform,"Nacre equipment reveal card",new Color(.035f,.105f,.12f,.985f));
@@ -4482,7 +4509,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(tactical.GetComponent<RectTransform>(),new Vector2(.68f,0),new Vector2(1,0),new Vector2(1,0),new Vector2(3,15),new Vector2(-12,68));
         basic.interactable=!enemyPhase; special.interactable=!enemyPhase && (!skillCooldown.ContainsKey(active) || skillCooldown[active]==0);
         tactical.interactable=!enemyPhase && tacticalCd==0;
-        var targetButtons=MakeButton(content,"TROCAR ALVO   ↻",new Color(.035f,.10f,.12f,.9f),gold,13,()=>{selectedTarget=1-selectedTarget;RenderPage();});
+        var targetButtons=MakeButton(content,"TROCAR ALVO   ↻",new Color(.035f,.10f,.12f,.9f),gold,13,()=>
+        {
+            int other=1-selectedTarget;
+            if(other>=0 && other<enemyHp.Length && enemyHp[other]>0) selectedTarget=other;
+            RenderPage();
+        });
+        targetButtons.interactable=!enemyPhase && enemyHp.Count(hp=>hp>0)>1;
         Position(targetButtons.GetComponent<RectTransform>(),new Vector2(.76f,.48f),new Vector2(.96f,.48f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,42));
         var auto=MakeButton(content,autoBattle?"AUTO   /   LIGADO":"AUTO   /   DESLIGADO",autoBattle?new Color(.20f,.36f,.30f,.96f):new Color(.035f,.10f,.12f,.9f),autoBattle?new Color(.72f,.92f,.68f):gold,12,ToggleAutoBattle);
         Position(auto.GetComponent<RectTransform>(),new Vector2(.55f,.48f),new Vector2(.74f,.48f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,42));
@@ -5868,7 +5901,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void RenderVictory()
     {
         if(victoryRoot!=null) Destroy(victoryRoot);
-        var veil=MakePanel(canvas.transform,"Expedition victory veil",new Color(.006f,.018f,.022f,.88f));
+        var veil=MakePanel(uiSafeRoot,"Expedition victory veil",new Color(.006f,.018f,.022f,.88f));
         victoryRoot=veil.gameObject;
         Stretch(veil.rectTransform,0,0,0,0);
         var card=MakePanel(veil.transform,"Expedition reward card",new Color(.035f,.105f,.12f,.99f));
