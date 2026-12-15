@@ -6,6 +6,10 @@ Protótipo Unity de um RPG de coleção e batalhas por turnos, para PC e celular
 
 ## Estado atual
 
+### Equipamento
+
+Relíquias ocupam os espaços Lente, Casco e Selo. Selos concedem velocidade conforme a raridade, influenciando a iniciativa. Duas peças da mesma raridade concedem 3% de vida e três concedem também 6% de ataque. O save v4 preserva velocidade e lê equipamentos v3 com velocidade zero. As regras e a migração têm verificação em `NacarEquipmentChecks.RunFromCommandLine`.
+
 ### Cenários de campanha
 
 Cada região pode usar um cenário 3D contínuo ou uma arena fixa. Nas regiões com avanço, a câmera e a formação percorrem o mesmo mundo entre as ondas. O Observatório Espiral permanece no mesmo lugar.

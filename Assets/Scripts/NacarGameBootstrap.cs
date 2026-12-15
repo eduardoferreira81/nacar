@@ -188,6 +188,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public string detail;
         public int attack;
         public int health;
+        public int speed;
         public string slot;
         // -1 means bag, -2 preserves account-wide bonuses from older saves.
         public int equippedHero = -1;
@@ -563,6 +564,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private readonly List<int> owned = new List<int>();
     private readonly List<int> crew = new List<int>();
     private readonly List<Relic> relics = new List<Relic>();
+    private readonly Dictionary<int,int> equipmentResonanceCache=new Dictionary<int,int>();
     private readonly Dictionary<int,int> levels = new Dictionary<int,int>();
     private readonly Dictionary<int,int> xp = new Dictionary<int,int>();
     private readonly Dictionary<int,int> ranks = new Dictionary<int,int>();
@@ -1001,6 +1003,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void LoadGame()
     {
+        equipmentResonanceCache.Clear();
         if(!armoryPreviewMode) RestoreProgressSnapshot();
         bool firstLaunch=PlayerPrefs.GetInt("nacar_initialized",0)==0;
         automaticTargetPolicy=(AutomaticTargetPolicy)Mathf.Clamp(PlayerPrefs.GetInt("nacar_auto_target_policy",0),0,2);
@@ -1058,20 +1061,18 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             skillCooldown[h.id] = 0;
             wardPoints[h.id] = 0;
         }
-        string savedRelicsV3 = PlayerPrefs.GetString("nacar_relics_v3", "");
+        string savedRelicsV4 = PlayerPrefs.GetString("nacar_relics_v4", "");
+        string savedRelicsV3 = string.IsNullOrEmpty(savedRelicsV4)?PlayerPrefs.GetString("nacar_relics_v3", ""):savedRelicsV4;
         string savedRelics = PlayerPrefs.GetString("nacar_relics_v2", "");
         if (!string.IsNullOrEmpty(savedRelicsV3))
         {
             foreach (string entry in savedRelicsV3.Split('|'))
             {
-                string[] fields = entry.Split(':'); int atk, hp, owner;
-                if (fields.Length == 7 && int.TryParse(fields[3], out atk) && int.TryParse(fields[4], out hp) && int.TryParse(fields[6], out owner) &&
-                    !string.IsNullOrWhiteSpace(fields[1]) && rarityRates.Any(r=>r.name==fields[2]) && atk>=0 && hp>=0 && (atk>0 || hp>0))
+                if (NacarEquipmentRules.TryDecode(entry,out string relicName,out string rarity,out int atk,
+                    out int hp,out string slot,out int owner,out int speed) && rarityRates.Any(r=>r.name==rarity))
                 {
-                    string slot=fields[5];
-                    if(slot!="Lente" && slot!="Casco" && slot!="Selo" && slot!="Legado") slot=atk>0 && hp>0?"Selo":atk>0?"Lente":"Casco";
                     if(owner!=-2 && (!owned.Contains(owner) || relics.Any(r=>r.equippedHero==owner && r.slot==slot))) owner=-1;
-                    relics.Add(new Relic { id = relics.Count, name = fields[1], rarity = fields[2], attack = atk, health = hp, slot = slot, equippedHero = owner, detail = RelicDetail(atk, hp) });
+                    relics.Add(new Relic { id = relics.Count, name = relicName, rarity = rarity, attack = atk, health = hp, speed=speed, slot = slot, equippedHero = owner, detail = RelicDetail(atk, hp,speed) });
                 }
             }
         }
@@ -1207,7 +1208,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         foreach(Hero h in Roster)
             foreach(string prefix in new[]{"nacar_level_","nacar_xp_","nacar_rank_","nacar_ascension_","nacar_skill_"}) integerKeys.Add(prefix+h.id);
         for(int i=1;i<=CampaignStageCount;i++) integerKeys.Add("nacar_stage_stars_"+i.ToString("D4"));
-        string[] stringKeys={"nacar_energy_tick","nacar_owned","nacar_crew","nacar_relic_attack","nacar_relics_v2","nacar_relics_v3"};
+        string[] stringKeys={"nacar_energy_tick","nacar_owned","nacar_crew","nacar_relic_attack","nacar_relics_v2","nacar_relics_v3","nacar_relics_v4"};
         var keys=integerKeys.Where(PlayerPrefs.HasKey).Concat(stringKeys.Where(PlayerPrefs.HasKey)).ToArray();
         var stringSet=new HashSet<string>(stringKeys);
         var snapshot=new ProgressSnapshot{keys=keys,strings=keys.Select(stringSet.Contains).ToArray(),
@@ -1250,6 +1251,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PlayerPrefs.SetString("nacar_relic_attack", string.Join(",", relics.Select(x => x.attack.ToString()).ToArray()));
         PlayerPrefs.SetString("nacar_relics_v2", string.Join("|", relics.Select(x => x.name + ":" + x.rarity + ":" + x.attack + ":" + x.health).ToArray()));
         PlayerPrefs.SetString("nacar_relics_v3", string.Join("|", relics.Select(x => x.id + ":" + x.name + ":" + x.rarity + ":" + x.attack + ":" + x.health + ":" + (x.slot ?? "Legado") + ":" + x.equippedHero).ToArray()));
+        PlayerPrefs.SetString("nacar_relics_v4", string.Join("|", relics.Select(x => NacarEquipmentRules.Encode(x.id,x.name,x.rarity,x.attack,x.health,x.slot,x.equippedHero,x.speed)).ToArray()));
         foreach (var pair in levels) PlayerPrefs.SetInt("nacar_level_" + pair.Key, pair.Value);
         foreach (var pair in xp) PlayerPrefs.SetInt("nacar_xp_" + pair.Key, pair.Value);
         foreach (var pair in ranks) PlayerPrefs.SetInt("nacar_rank_" + pair.Key, pair.Value);
@@ -1341,12 +1343,20 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int RelicHealthBonus() { return relics.Where(x => x.equippedHero == -2).Sum(x => x.health); }
     private int HeroRelicAttackBonus(int id) { return relics.Where(x => x.equippedHero == id).Sum(x => x.attack); }
     private int HeroRelicHealthBonus(int id) { return relics.Where(x => x.equippedHero == id).Sum(x => x.health); }
-    private int HeroSpeed(int id) { return Roster[id].speed; }
+    private int EquipmentResonanceCount(int id)
+    {
+        if(equipmentResonanceCache.TryGetValue(id,out int count)) return count;
+        count=relics.Where(x=>x.equippedHero==id && x.slot!="Legado")
+            .GroupBy(x=>x.rarity).Select(group=>group.Select(x=>x.slot).Distinct().Count()).DefaultIfEmpty(0).Max();
+        equipmentResonanceCache[id]=count;
+        return count;
+    }
+    private int HeroSpeed(int id) { return Roster[id].speed+relics.Where(x=>x.equippedHero==id).Sum(x=>x.speed); }
     private int FactionCount(int id) { string faction=Roster[id].faction; return crew.Count(member=>member>=0 && member<Roster.Length && Roster[member].faction==faction); }
     private int FactionResonancePercent(int id) { if(!crew.Contains(id)) return 0; int allies=FactionCount(id); return allies<2?0:Math.Min(8,(allies-1)*4); }
     private int CrewResonancePercent() { return crew.Count==0?0:crew.Max(id=>FactionResonancePercent(id)); }
-    private int HeroMaxHp(int id) { Hero h=Roster[id]; int baseValue=h.hp+(levels[id]-1)*8+(ranks[id]-1)*14+ascensions[id]*4+RelicHealthBonus()+HeroRelicHealthBonus(id); return Mathf.RoundToInt(baseValue*(100+FactionResonancePercent(id))/100f); }
-    private int HeroAttack(int id) { Hero h=Roster[id]; int baseValue=h.attack+(levels[id]-1)*2+(ranks[id]-1)*3+ascensions[id]+RelicAttackBonus()+HeroRelicAttackBonus(id); return Mathf.RoundToInt(baseValue*(100+FactionResonancePercent(id))/100f); }
+    private int HeroMaxHp(int id) { Hero h=Roster[id]; int baseValue=h.hp+(levels[id]-1)*8+(ranks[id]-1)*14+ascensions[id]*4+RelicHealthBonus()+HeroRelicHealthBonus(id); return Mathf.RoundToInt(baseValue*(100+FactionResonancePercent(id)+NacarEquipmentRules.VitalityResonance(EquipmentResonanceCount(id)))/100f); }
+    private int HeroAttack(int id) { Hero h=Roster[id]; int baseValue=h.attack+(levels[id]-1)*2+(ranks[id]-1)*3+ascensions[id]+RelicAttackBonus()+HeroRelicAttackBonus(id); return Mathf.RoundToInt(baseValue*(100+FactionResonancePercent(id)+NacarEquipmentRules.AttackResonance(EquipmentResonanceCount(id)))/100f); }
     private int BattleRegionIndex() { return CampaignRegions.Length==0?0:Mathf.Clamp((stage-1)/StagesPerRegion,0,CampaignRegions.Length-1); }
     private string BattleRegionName() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null?"Corrente desconhecida":region.name; }
     private string BattleRegionShortName() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null?BattleRegionName():region.shortName; }
@@ -3936,7 +3946,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int hp=effect==1||effect==2?UnityEngine.Random.Range(10,19)*multiplier:0;
         string relicName=effect==0?attackNames[UnityEngine.Random.Range(0,attackNames.Length)]:effect==1?healthNames[UnityEngine.Random.Range(0,healthNames.Length)]:hybridNames[UnityEngine.Random.Range(0,hybridNames.Length)];
         string slot=effect==0?"Lente":effect==1?"Casco":"Selo";
-        return new Relic { id=relics.Count,name=relicName,rarity=rarity,detail=RelicDetail(atk,hp),attack=atk,health=hp,slot=slot,equippedHero=-1 };
+        int speed=effect==2?NacarEquipmentRules.SailingSpeedBonus(tier):0;
+        return new Relic { id=relics.Count,name=relicName,rarity=rarity,detail=RelicDetail(atk,hp,speed),attack=atk,health=hp,speed=speed,slot=slot,equippedHero=-1 };
     }
 
     private string PickRelicRarity()
@@ -3950,10 +3961,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         return rarityRates[rarityRates.Length-1].name;
     }
 
-    private string RelicDetail(int attack,int health)
+    private string RelicDetail(int attack,int health,int speed=0)
     {
         string detail=attack>0?"ATQ +"+attack:"";
         if(health>0) detail+=(detail.Length>0?"  ·  ":"")+"VIDA +"+health;
+        if(speed>0) detail+=(detail.Length>0?"  ·  ":"")+"VEL +"+speed;
         return detail;
     }
 
@@ -3967,6 +3979,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             foreach(Relic old in relics.Where(x=>x.equippedHero==selectedHero && x.slot==target.slot).ToArray()) old.equippedHero=-1;
             target.equippedHero=selectedHero;
         }
+        equipmentResonanceCache.Clear();
         SaveGame();
         notice=target.equippedHero==selectedHero?target.name+" equipado em "+Roster[selectedHero].name+".":target.name+" voltou à bolsa.";
         RenderPage();
@@ -3978,8 +3991,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(panel.rectTransform,new Vector2(.12f,.15f),new Vector2(.88f,.87f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var title=MakeText(panel.transform,"Armory title",32,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text="Arsenal das Correntes";
         Position(title.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(28,-68),new Vector2(-28,-24));
-        var sub=MakeText(panel.transform,"Armory sub",15,muted,TextAnchor.MiddleLeft,FontStyle.Normal); sub.text="Equipamento de "+Roster[selectedHero].name+" · ATQ +"+HeroRelicAttackBonus(selectedHero)+" · VIDA +"+HeroRelicHealthBonus(selectedHero)+". Uma peça por espaço.";
+        var sub=MakeText(panel.transform,"Armory sub",15,muted,TextAnchor.MiddleLeft,FontStyle.Normal); sub.text="Equipamento de "+Roster[selectedHero].name+" · ATQ +"+HeroRelicAttackBonus(selectedHero)+" · VIDA +"+HeroRelicHealthBonus(selectedHero)+" · VEL +"+(HeroSpeed(selectedHero)-Roster[selectedHero].speed)+". Uma peça por espaço.";
         Position(sub.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(28,-112),new Vector2(-28,-72));
+        int matching=EquipmentResonanceCount(selectedHero);
+        var resonance=MakeText(panel.transform,"Equipment resonance",14,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+        resonance.text="RESSONÂNCIA  "+matching+"/3  ·  2 peças da mesma raridade: VIDA +3%  ·  3 peças: ATQ +6%";
+        Position(resonance.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(28,-147),new Vector2(-28,-115));
         var heroButton=MakeButton(panel.transform,"TROCAR NAVEGANTE",new Color(.12f,.27f,.29f),ink,13,()=>ChangePage(Page.Crew));
         Position(heroButton.GetComponent<RectTransform>(),new Vector2(.72f,1),new Vector2(.96f,1),new Vector2(.5f,1),new Vector2(0,-72),new Vector2(0,-36));
         Transform relicList=panel.transform;
