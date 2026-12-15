@@ -2752,7 +2752,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         subtitle.text="FASE "+highestUnlockedStage+" / "+CampaignStageCount+" DESBLOQUEADA  ·  Selecione uma rota para iniciar ou repetir.";
         Position(subtitle.rectTransform,new Vector2(.05f,.73f),new Vector2(.92f,.80f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var viewport=MakePanel(content,"Campaign atlas viewport",new Color(.01f,.04f,.045f,.02f));
-        Position(viewport.rectTransform,new Vector2(.05f,.17f),new Vector2(.95f,.72f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        Position(viewport.rectTransform,new Vector2(.05f,.17f),new Vector2(.95f,.60f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var mask=viewport.gameObject.AddComponent<Mask>(); mask.showMaskGraphic=false;
         var scroll=viewport.gameObject.AddComponent<ScrollRect>();
         scroll.viewport=viewport.rectTransform; scroll.horizontal=false; scroll.vertical=true;
@@ -2790,11 +2790,35 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         RouteCondition condition=RouteConditions[(previewRoute-1)%StagesPerRegion];
         var detail=MakeText(content,"Route conditions",15,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
         CampaignRegionRecord previewRegion=CampaignRegions.Length==0?null:CampaignRegions[Mathf.Clamp((previewRoute-1)/StagesPerRegion,0,CampaignRegions.Length-1)];
+        var briefing=MakeFramedPanel(content,"Resumo da expedição");
+        Position(briefing.rectTransform,new Vector2(.05f,.61f),new Vector2(.95f,.72f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        string[] waveLines=CampaignBriefing(previewRegion);
+        for(int i=0;i<waveLines.Length;i++)
+        {
+            var briefingText=MakeText(briefing.transform,"Onda prevista "+(i+1),13,ink,TextAnchor.MiddleLeft,FontStyle.Normal);
+            briefingText.text=waveLines[i];
+            float x=.025f+i*.32f;
+            Position(briefingText.rectTransform,new Vector2(x,.10f),new Vector2(x+.31f,.90f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        }
         detail.text="FASE "+previewRoute.ToString("00")+"  ·  "+condition.name+"\n"+condition.description+
             (previewRegion!=null && previewRegion.arenaAdvancesBetweenWaves?"  Percurso contínuo.":"  Arena fixa.");
         Position(detail.rectTransform,new Vector2(.32f,.045f),new Vector2(.75f,.13f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var enter=MakeButton(content,"INICIAR  ·  "+ExpeditionEnergyCost+" ⚡",new Color(.66f,.42f,.25f),ink,14,()=>SelectCampaignStage(previewRoute));
         Position(enter.GetComponent<RectTransform>(),new Vector2(.76f,.055f),new Vector2(.95f,.12f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+    }
+
+    private static string[] CampaignBriefing(CampaignRegionRecord region)
+    {
+        if(region==null || region.waves==null) return new[]{"Sem informações de encontros."};
+        var lines=new List<string>();
+        for(int i=0;i<region.waves.Length;i++)
+        {
+            var wave=region.waves[i];
+            if(wave==null) continue;
+            string Enemy(int type) { return type==0?region.enemy0Name:type==2?region.enemy1BossName:region.enemy1Name; }
+            lines.Add("ONDA "+(i+1)+"  ·  "+wave.name+"\n"+Enemy(wave.firstArchetype)+" / "+Enemy(wave.secondArchetype));
+        }
+        return lines.ToArray();
     }
 
     private void RenderShop()
