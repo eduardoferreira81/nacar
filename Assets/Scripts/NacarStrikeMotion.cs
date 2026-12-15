@@ -2,6 +2,8 @@ using UnityEngine;
 
 public static class NacarStrikeMotion
 {
+    public const float ImpactDelay=.12f;
+
     public static Vector3 GroundDirection(Vector3 from,Vector3 to,bool enemy)
     {
         Vector3 direction=to-from;

@@ -802,6 +802,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private Transform bossChargeOuter;
     private Transform bossChargeInner;
     private bool enemyPhase;
+    private bool playerResolving;
     private bool autoBattle;
     private Coroutine autoBattleRoutine;
     private int battleSession;
@@ -924,7 +925,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void HandleBattleTargetInput()
     {
-        if(page!=Page.Expedition || !battleStarted || victoryPending || enemyPhase || gameCamera==null) return;
+        if(page!=Page.Expedition || !battleStarted || victoryPending || enemyPhase || playerResolving || gameCamera==null) return;
         Vector2 point;
         if(Input.touchCount>0)
         {
@@ -2903,6 +2904,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void EndBattleSession()
     {
         battleSession++;
+        playerResolving=false;
         battleStarted=false;
         enemyPhase=false;
         autoBattle=false;
@@ -4842,6 +4844,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         energy-=ExpeditionEnergyCost;
         SaveGame();
         battleSession++;
+        playerResolving=false;
         battleStarted=true;
         round=1; campaignWave=1; enemiesAlive=2; roundTurnOrder.Clear();
         combatTurnMeters.Clear(); actorsThisRound.Clear(); activeTurnActor=int.MinValue; enemyPhase=false;
@@ -5291,7 +5294,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(target.rectTransform,new Vector2(compact?.32f:0f,1),new Vector2(1,1),new Vector2(0,1),new Vector2(18,compact?-53:-103),new Vector2(-16,-14));
         if(!compact) Position(target.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(18,-103),new Vector2(-16,-48));
         string basicDamage="";
-        bool validTarget=!enemyPhase && selectedTarget>=0 && selectedTarget<enemyHp.Length && enemyHp[selectedTarget]>0;
+        bool validTarget=!enemyPhase && !playerResolving && selectedTarget>=0 && selectedTarget<enemyHp.Length && enemyHp[selectedTarget]>0;
         if(validTarget)
             basicDamage="\n"+PreviewHitDamage(active,selectedTarget,Mathf.Max(8,HeroAttack(active)))+" DE DANO";
         var basic=MakeButton(action.transform,"GOLPE"+basicDamage,new Color(.20f,.36f,.35f),Color.white,12,()=>PlayerAction(false));
@@ -5312,15 +5315,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int tacticalCd=tacticalCooldown.ContainsKey(active)?tacticalCooldown[active]:0;
         var tactical=MakeButton(action.transform,TacticalName(hero.role).ToUpper()+(tacticalCd>0?" · "+tacticalCd:""),new Color(.31f,.27f,.46f),Color.white,12,()=>UseTacticalAction());
         Position(tactical.GetComponent<RectTransform>(),new Vector2(.68f,0),new Vector2(1,0),new Vector2(1,0),new Vector2(3,15),new Vector2(-12,68));
-        basic.interactable=!enemyPhase; special.interactable=!enemyPhase && (!skillCooldown.ContainsKey(active) || skillCooldown[active]==0);
-        tactical.interactable=!enemyPhase && tacticalCd==0;
+        basic.interactable=!enemyPhase && !playerResolving; special.interactable=!enemyPhase && !playerResolving && (!skillCooldown.ContainsKey(active) || skillCooldown[active]==0);
+        tactical.interactable=!enemyPhase && !playerResolving && tacticalCd==0;
         var targetButtons=MakeButton(content,"TROCAR ALVO   ↻",new Color(.035f,.10f,.12f,.9f),gold,13,()=>
         {
             int other=1-selectedTarget;
             if(other>=0 && other<enemyHp.Length && enemyHp[other]>0) selectedTarget=other;
             RenderPage();
         });
-        targetButtons.interactable=!enemyPhase && enemyHp.Count(hp=>hp>0)>1;
+        targetButtons.interactable=!enemyPhase && !playerResolving && enemyHp.Count(hp=>hp>0)>1;
         Position(targetButtons.GetComponent<RectTransform>(),compact?new Vector2(.73f,.50f):new Vector2(.76f,.48f),new Vector2(.96f,compact?.50f:.48f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,compact?40:42));
         var auto=MakeButton(content,autoBattle?"AUTO   /   LIGADO":"AUTO   /   DESLIGADO",autoBattle?new Color(.20f,.36f,.30f,.96f):new Color(.035f,.10f,.12f,.9f),autoBattle?new Color(.72f,.92f,.68f):gold,12,ToggleAutoBattle);
         Position(auto.GetComponent<RectTransform>(),compact?new Vector2(.25f,.50f):new Vector2(.55f,.48f),compact?new Vector2(.48f,.50f):new Vector2(.74f,.48f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,compact?40:42));
@@ -5407,7 +5410,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void UseTacticalAction()
     {
-        if(enemyPhase || enemiesAlive<=0 || victoryPending) return;
+        if(enemyPhase || playerResolving || enemiesAlive<=0 || victoryPending) return;
         int id=CurrentHero(); Hero hero=Roster[id];
         if(tacticalCooldown.ContainsKey(id) && tacticalCooldown[id]>0) return;
         tacticalCooldown[id]=3;
@@ -5456,12 +5459,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             result="barreira de "+amount+" para a tripulação";
         }
         notice=hero.name+" usa "+TacticalName(hero.role)+" · "+result+".";
-        AdvanceTurn(); RenderPage(); QueueAutoBattleAction();
+        FinishPlayerAction();
     }
 
     private void PlayerAction(bool special)
     {
-        if(enemyPhase || enemiesAlive<=0) return;
+        if(enemyPhase || playerResolving || enemiesAlive<=0) return;
         int heroId=CurrentHero(); Hero hero=Roster[heroId];
         if(special && skillCooldown.ContainsKey(heroId) && skillCooldown[heroId]>0)
         {
@@ -5659,6 +5662,22 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 else notice=special?hero.name+" ativa "+hero.skill+" · "+total+" de dano!":hero.name+" ataca · "+total+" de dano.";
             }
         }
+        FinishPlayerAction();
+    }
+
+    private void FinishPlayerAction()
+    {
+        playerResolving=true;
+        RenderPage();
+        StartCoroutine(CompletePlayerAction(battleSession));
+    }
+
+    private IEnumerator CompletePlayerAction(int session)
+    {
+        yield return new WaitForSeconds(NacarStrikeMotion.ImpactDelay+.12f);
+        while(IsBattleSession(session) && page==Page.Settings) yield return null;
+        if(!IsBattleSession(session)) yield break;
+        playerResolving=false;
         AdvanceTurn();
         RenderPage();
         QueueAutoBattleAction();
@@ -5818,7 +5837,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         if(charged) SpawnStrikeAccent(from,to,tint,style);
         SpawnGroundRipple(to,tint,charged?1.5f:1f);
-        yield return new WaitForSeconds(.12f);
+        yield return new WaitForSeconds(NacarStrikeMotion.ImpactDelay);
         if(!IsBattleSession(session))
         {
             Destroy(beamObject); Destroy(beamMaterial); yield break;
@@ -5950,7 +5969,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private IEnumerator IncomingImpactEffect(Vector3 point,VisualActor target,int damage,int attacker)
     {
         int session=battleSession;
-        yield return new WaitForSeconds(.16f);
+        yield return new WaitForSeconds(NacarStrikeMotion.ImpactDelay);
         if(!IsBattleSession(session)) yield break;
         if(target!=null && target.root!=null)
         {
@@ -6373,22 +6392,27 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         VisualActor hitActor=actors.FirstOrDefault(x=>x.id==target && x.enemy);
         if(hitActor!=null && hitActor.root!=null)
         {
-            SpawnCombatNumber(hitActor.root.position+Vector3.up*(hitActor.billboard?1.65f:1.9f),applied,new Color(1f,.83f,.48f));
-            if(enemyHp[target]>0) StartCoroutine(ReactToHit(hitActor,damage>=35,attacker));
+            StartCoroutine(ResolveEnemyImpact(hitActor,target,attacker,applied,damage>=35,enemyHp[target]<=0,battleSession));
         }
         if(enemyHp[target]<=0)
         {
             enemiesAlive=Mathf.Max(0,enemiesAlive-1);
             enemyDragTurns[target]=0; enemyFractureTurns[target]=0;
             if(markedEnemy==target) markedEnemy=-1;
-            if(hitActor!=null && hitActor.root!=null)
-            {
-                BeginFall(hitActor,attacker);
-            }
             int next=NacarCombatRules.SecondStrikeTarget(target,enemyHp);
             selectedTarget=next>=0?next:target;
         }
         return applied;
+    }
+
+    private IEnumerator ResolveEnemyImpact(VisualActor actor,int target,int attacker,int damage,bool heavy,bool fatal,int session)
+    {
+        yield return new WaitForSeconds(NacarStrikeMotion.ImpactDelay);
+        if(!IsBattleSession(session) || actor==null || actor.root==null || !actors.Contains(actor)) yield break;
+        SpawnCombatNumber(actor.root.position+Vector3.up*(actor.billboard?1.65f:1.9f),damage,new Color(1f,.83f,.48f));
+        if(fatal) BeginFall(actor,attacker);
+        else if(target>=0 && target<enemyHp.Length && enemyHp[target]>0)
+            StartCoroutine(ReactToHit(actor,heavy,attacker));
     }
 
     private int PreviewHitDamage(int attacker,int target,int damage)
@@ -6547,7 +6571,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         int session=battleSession;
         enemyPhase=true;
-        yield return new WaitForSeconds(NacarFallMotion.Duration);
+        yield return new WaitForSeconds(NacarStrikeMotion.ImpactDelay+NacarFallMotion.Duration);
         if(!IsBattleSession(session)) yield break;
         while(page==Page.Settings) yield return null;
         if(!IsBattleSession(session)) yield break;

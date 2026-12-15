@@ -9,6 +9,8 @@ public static class NacarStrikeChecks
         try
         {
             Vector3 from=new Vector3(-3,1,-2),to=new Vector3(2,1,4);
+            if(NacarStrikeMotion.ImpactDelay<=0f || NacarStrikeMotion.ImpactDelay>=NacarFallMotion.Duration)
+                throw new Exception("Tempo de impacto inválido.");
             Vector3 direction=NacarStrikeMotion.GroundDirection(from,to,false);
             Vector3 reverse=NacarStrikeMotion.GroundDirection(to,from,true);
             Quaternion fall=NacarFallMotion.Rotation(direction,1f);
