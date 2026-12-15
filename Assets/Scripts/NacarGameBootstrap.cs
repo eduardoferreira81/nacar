@@ -884,6 +884,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int battleSpeed=1;
     private Coroutine autoBattleRoutine;
     private int battleSession;
+    private NacarBattlePerformance performance=new NacarBattlePerformance();
     private readonly List<string> combatHistory=new List<string>();
     private bool combatHistoryOpen;
     private int combatHistoryPage;
@@ -895,6 +896,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public int[] crew,heroHealth,wards,wardOwners,skills,tactics,enemies,enemySkills,drag,fracture,actorsDone,chargeNeeded,meterIds,guards;
         public float[] meters;
         public string[] history;
+        public NacarBattlePerformance performance;
     }
     private BattleCheckpoint checkpoint;
     private bool revivalUsed;
@@ -942,7 +944,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             skills=ids.Select(id=>skillCooldown[id]).ToArray(),tactics=ids.Select(id=>tacticalCooldown[id]).ToArray(),
             enemies=(int[])enemyHp.Clone(),enemySkills=(int[])enemySkillCooldown.Clone(),drag=(int[])enemyDragTurns.Clone(),
             fracture=(int[])enemyFractureTurns.Clone(),actorsDone=actorsThisRound.ToArray(),chargeNeeded=bossChargeActorsNeeded.ToArray(),
-            meterIds=meters.Select(p=>p.Key).ToArray(),meters=meters.Select(p=>p.Value).ToArray(),history=combatHistory.ToArray()};
+            meterIds=meters.Select(p=>p.Key).ToArray(),meters=meters.Select(p=>p.Value).ToArray(),history=combatHistory.ToArray(),performance=performance};
         PlayerPrefs.SetString("nacar_battle_checkpoint",NacarCheckpointCodec.Encode(JsonUtility.ToJson(checkpoint)));
         SaveGame();
     }
@@ -957,6 +959,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         var c=checkpoint;
         if(!ValidCheckpoint(c)) { ClearBattleCheckpoint(); return false; }
+        performance=c.performance ?? new NacarBattlePerformance();
+        if(performance.scores==null || performance.wards==null ||
+           performance.scores.Any(v=>v==null || !c.crew.Contains(v.id) || v.damage<0 || v.healing<0 || v.protection<0) ||
+           performance.wards.Any(v=>v==null || !c.crew.Contains(v.recipient) || !c.crew.Contains(v.source) || v.amount<=0))
+            performance=new NacarBattlePerformance();
         combatHistory.Clear(); combatHistoryOpen=false;
         if(c.history!=null) foreach(string entry in c.history.Skip(Math.Max(0,c.history.Length-NacarCombatRules.HistoryLimit)))
             NacarCombatRules.RecordHistory(combatHistory,entry);
@@ -5831,6 +5838,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         ClearBattleCheckpoint();
         energy-=ExpeditionEnergyCost;
         combatHistory.Clear(); combatHistoryOpen=false;
+        performance.Reset();
         battleSession++;
         playerResolving=false;
         battleStarted=true;
@@ -6652,7 +6660,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             PlaySfx("skill-heal-chime-v02");
             int amount=20+(skillRanks[id]-1)*3;
-            foreach(int ally in crew) RestoreHeroHealth(ally,amount);
+            foreach(int ally in crew) RestoreHeroHealth(ally,amount,id);
             PlayTeamSupportEffect(id,hero.color,false);
             result="cura de "+amount+" para a tripulação";
         }
@@ -6661,7 +6669,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             PlaySfx("skill-ward-ring-v02");
             int amount=18+(skillRanks[id]-1)*3;
             amount=NacarPassiveRules.Ward(hero.passive,amount);
-            foreach(int ally in crew) if(heroHp[ally]>0){wardPoints[ally]+=amount; wardSources[ally]=id; SyncWardVisual(ally);}
+            foreach(int ally in crew) if(heroHp[ally]>0){wardPoints[ally]+=amount; wardSources[ally]=id; performance.AddWard(ally,id,amount); SyncWardVisual(ally);}
             PlayTeamSupportEffect(id,hero.color,true);
             result="barreira de "+amount+" para a tripulação";
         }
@@ -6684,7 +6692,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         damage=NacarPassiveRules.Incoming(Roster[id].passive,damage,heroHp[id],HeroMaxHp(id));
         if(damage<=0 || !guarding.Remove(id)) return damage;
-        return NacarGuardRules.Damage(damage,true);
+        int reduced=NacarGuardRules.Damage(damage,true);
+        performance.Protect(id,damage-reduced);
+        return reduced;
     }
 
     private void PlayerAction(bool special)
@@ -6701,7 +6711,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             PlaySfx(SkillAudioKey(hero.skillProfile));
             int ward=NacarPassiveRules.Ward(hero.passive,24+(skillRanks[heroId]-1)*6+hero.barrierBonus);
-            foreach(int id in crew) if(heroHp[id]>0){wardPoints[id]+=ward;wardSources[id]=heroId;}
+            foreach(int id in crew) if(heroHp[id]>0){wardPoints[id]+=ward;wardSources[id]=heroId;performance.AddWard(id,heroId,ward);}
             PlayTeamSupportEffect(heroId,new Color(.44f,.76f,.96f),true);
             foreach(int id in crew) if(heroHp[id]>0) SyncWardVisual(id);
             notice=hero.name+" ergue "+hero.skill+"; a equipe recebe "+ward+" de proteção.";
@@ -6732,6 +6742,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             PlayTeamSupportEffect(heroId,new Color(.45f,.91f,.86f),false);
             int fallen=crew.Contains(supportTarget) && heroHp[supportTarget]<=0?supportTarget:crew.First(id=>heroHp[id]<=0);
             heroHp[fallen]=NacarCombatRules.RevivalHealth(HeroMaxHp(fallen),skillRanks[heroId]);
+            performance.Heal(heroId,heroHp[fallen]);
             revivalUsed=true;
             VisualActor rescued=actors.FirstOrDefault(a=>a.id==fallen && !a.enemy);
             if(rescued!=null && rescued.root!=null)
@@ -6860,7 +6871,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     int ally=NacarCombatRules.HealingTarget(crew,id=>heroHp[id],HeroMaxHp);
                     if(ally<0) ally=crew.Where(id=>heroHp[id]>0).OrderBy(id=>heroHp[id]/(float)HeroMaxHp(id)).ThenBy(id=>id).First();
                     int ward=NacarPassiveRules.Ward(hero.passive,16+(skillRanks[heroId]-1)*4);
-                    wardPoints[ally]+=ward; wardSources[ally]=heroId; SyncWardVisual(ally);
+                    wardPoints[ally]+=ward; wardSources[ally]=heroId; performance.AddWard(ally,heroId,ward); SyncWardVisual(ally);
                     notice=hero.name+" usa "+hero.skill+" · "+dealt+" de dano e protege "+Roster[ally].name+" com "+ward+" de barreira.";
                 }
                 skillCooldown[heroId]=3;
@@ -6871,7 +6882,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 QueueStrikeEffect(heroId,target,strikeColor,true);
                 int dealt=DealHeroDamage(target,Mathf.RoundToInt(damage*SkillDamageMultiplier(hero)));
                 int restored=Mathf.CeilToInt(dealt*(.28f+(skillRanks[heroId]-1)*.025f));
-                RestoreHeroHealth(heroId,restored);
+                RestoreHeroHealth(heroId,restored,heroId);
                 VisualActor actor=actors.FirstOrDefault(x=>x.id==heroId && !x.enemy);
                 if(actor!=null && actor.root!=null)
                 {
@@ -7322,6 +7333,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             amount=NacarPassiveRules.Healing(Roster[caster].passive,amount,heroHp[id],HeroMaxHp(id));
         int restored=Mathf.Min(amount,Mathf.Max(0,HeroMaxHp(id)-heroHp[id]));
         heroHp[id]+=restored;
+        performance.Heal(caster>=0?caster:id,restored);
         if(restored>0)
         {
             VisualActor actor=actors.FirstOrDefault(a=>a.id==id && !a.enemy);
@@ -7724,6 +7736,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(critical) damage=CriticalFor(attacker,damage);
         if(markedEnemy==target) markedEnemy=-1;
         int applied=Mathf.Min(enemyHp[target],damage);
+        performance.Damage(attacker,applied);
         enemyHp[target]=Mathf.Max(0,enemyHp[target]-damage);
         VisualActor hitActor=actors.FirstOrDefault(x=>x.id==target && x.enemy);
         if(hitActor!=null && hitActor.root!=null)
@@ -8162,7 +8175,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 int bossDamageToHero=AdjustAffinityDamage(bossBase,region.enemyBossAffinity,Roster[heroId].affinity);
                 bossDamageToHero=GuardIncoming(heroId,bossDamageToHero);
                 int barrierAbsorbed=Math.Min(wardPoints[heroId],bossDamageToHero);
-                wardPoints[heroId]-=barrierAbsorbed;
+                wardPoints[heroId]-=barrierAbsorbed; performance.Absorb(heroId,barrierAbsorbed);
                 bossDamageToHero-=barrierAbsorbed;
                 if(bossDamageToHero>0) QueueIncomingImpact(heroId,bossDamageToHero);
                 heroHp[heroId]=Mathf.Max(0,heroHp[heroId]-bossDamageToHero);
@@ -8171,6 +8184,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     if(combatTurnMeters.TryGetValue(heroId,out float meter))
                         combatTurnMeters[heroId]=NacarBossEffects.InitiativeAfter(region.key,meter);
                     wardPoints[heroId]=NacarBossEffects.WardAfter(region.key,wardPoints[heroId]);
+                    performance.TrimWard(heroId,wardPoints[heroId]);
                     skillCooldown[heroId]=NacarBossEffects.CooldownAfter(region.key,skillCooldown[heroId]);
                 }
                 totalDamage+=bossDamageToHero;
@@ -8219,7 +8233,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         string protector=wardSources.TryGetValue(target,out sourceId) && sourceId>=0 && sourceId<Roster.Length?Roster[sourceId].name:"tripulação";
         damage=GuardIncoming(target,damage);
         int absorbed=Math.Min(wardPoints[target],damage);
-        wardPoints[target]-=absorbed;
+        wardPoints[target]-=absorbed; performance.Absorb(target,absorbed);
         damage-=absorbed;
         if(damage>0) QueueIncomingImpact(target,damage);
         heroHp[target]=Mathf.Max(0,heroHp[target]-damage);
@@ -8244,7 +8258,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int damage=AdjustAffinityDamage(RouteEnemyDamage(12+campaignWave*2+Mathf.Max(0,CombatStage-1)/3),affinity,Roster[target].affinity);
         damage=GuardIncoming(target,damage);
         int absorbed=Math.Min(wardPoints[target],damage);
-        wardPoints[target]-=absorbed;
+        wardPoints[target]-=absorbed; performance.Absorb(target,absorbed);
         int lifeDamage=damage-absorbed;
         if(lifeDamage>0) QueueIncomingImpact(target,lifeDamage);
         heroHp[target]=Mathf.Max(0,heroHp[target]-lifeDamage);
@@ -8283,7 +8297,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int skillDamage=AdjustAffinityDamage(RouteEnemyDamage(region.enemy0SkillDamage+Mathf.Max(0,CombatStage-1)/3),region.enemy0Affinity,Roster[target].affinity);
             skillDamage=GuardIncoming(target,skillDamage);
             int wardAbsorbed=Math.Min(wardPoints[target],skillDamage);
-            wardPoints[target]-=wardAbsorbed;
+            wardPoints[target]-=wardAbsorbed; performance.Absorb(target,wardAbsorbed);
             int lifeDamage=skillDamage-wardAbsorbed;
             if(lifeDamage>0) QueueIncomingImpact(target,lifeDamage);
             heroHp[target]=Mathf.Max(0,heroHp[target]-lifeDamage);
@@ -8306,7 +8320,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int skillDamage=AdjustAffinityDamage(RouteEnemyDamage(region.enemy0SkillDamage+Mathf.Max(0,CombatStage-1)/3),region.enemy0Affinity,Roster[target].affinity);
             skillDamage=GuardIncoming(target,skillDamage);
             int wardAbsorbed=Math.Min(wardPoints[target],Mathf.CeilToInt(skillDamage*.35f));
-            wardPoints[target]-=wardAbsorbed;
+            wardPoints[target]-=wardAbsorbed; performance.Absorb(target,wardAbsorbed);
             int lifeDamage=skillDamage-wardAbsorbed;
             if(lifeDamage>0) QueueIncomingImpact(target,lifeDamage);
             heroHp[target]=Mathf.Max(0,heroHp[target]-lifeDamage);
@@ -8329,7 +8343,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 int skillDamage=AdjustAffinityDamage(RouteEnemyDamage(region.enemy0SkillDamage+Mathf.Max(0,CombatStage-1)/3),region.enemy0Affinity,Roster[heroId].affinity);
                 skillDamage=GuardIncoming(heroId,skillDamage);
                 int wardAbsorbed=Math.Min(wardPoints[heroId],skillDamage);
-                wardPoints[heroId]-=wardAbsorbed;
+                wardPoints[heroId]-=wardAbsorbed; performance.Absorb(heroId,wardAbsorbed);
                 int lifeDamage=skillDamage-wardAbsorbed;
                 if(lifeDamage>0) QueueIncomingImpact(heroId,lifeDamage);
                 heroHp[heroId]=Mathf.Max(0,heroHp[heroId]-lifeDamage);
@@ -8365,6 +8379,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     health=12,equippedHero=-1,detail=RelicDetail(4,12)});
             }
         }
+        if(instant) performance.Reset();
         victoryBatchCount=instant?Mathf.Clamp(batchCount,1,NacarCampaignRewards.MaxInstantBatch):1;
         ClearBattleCheckpoint();
         RefreshMusicForPage();
@@ -8498,24 +8513,38 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             var label=MakeText(reward.transform,"Reward label",11,muted,TextAnchor.MiddleCenter,FontStyle.Bold); label.text=labels[i];
             Position(label.rectTransform,new Vector2(.03f,.08f),new Vector2(.97f,.43f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         }
+        if(victoryRounds>0)
+        {
+            var heading=MakeText(card.transform,"Performance heading",11,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+            heading.text="DESEMPENHO  /  DANO · CURA · PROTEÇÃO";
+            Position(heading.rectTransform,new Vector2(.06f,.305f),new Vector2(.94f,.35f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            for(int i=0;i<crew.Count;i++)
+            {
+                int id=crew[i]; var score=performance.For(id);
+                var row=MakeText(card.transform,"Navigator performance",12,ink,TextAnchor.MiddleCenter,FontStyle.Normal);
+                row.text=Roster[id].name+"  ·  "+score.damage+" / "+score.healing+" / "+score.protection;
+                row.resizeTextForBestFit=true; row.resizeTextMinSize=9; row.resizeTextMaxSize=12;
+                Position(row.rectTransform,new Vector2(.05f+i*.30f,.255f),new Vector2(.05f+(i+1)*.30f,.305f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            }
+        }
         var xpDetail=MakeText(card.transform,"Experience per navigator",12,muted,TextAnchor.MiddleCenter,FontStyle.Normal);
         xpDetail.text=string.Join("   ·   ",crew.Where(victoryExperience.ContainsKey).Select(id=>Roster[id].name+" +"+victoryExperience[id]+" XP").ToArray());
-        Position(xpDetail.rectTransform,new Vector2(.05f,.235f),new Vector2(.95f,.285f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        Position(xpDetail.rectTransform,new Vector2(.05f,.22f),new Vector2(.95f,.255f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         RefreshEnergy();
         var energyStatus=MakeText(card.transform,"Victory energy status",12,muted,TextAnchor.MiddleCenter,FontStyle.Normal);
         energyStatus.text="ENERGIA  "+energy+" / "+MaxEnergy+"     ·     CADA NOVA EXPEDIÇÃO CUSTA "+ExpeditionEnergyCost+"     ·     +1 A CADA 10 MIN";
-        Position(energyStatus.rectTransform,new Vector2(.05f,.29f),new Vector2(.95f,.35f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        Position(energyStatus.rectTransform,new Vector2(.05f,.18f),new Vector2(.95f,.22f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
 
         string nextLabel=huntActive?(huntTier>=NacarExpeditionRules.MaxTier?"VOLTAR ÀS CAÇADAS":energy>=ExpeditionEnergyCost?"PRÓXIMO GRAU  ·  "+ExpeditionEnergyCost+" ⚡":"PRÓXIMO GRAU  ·  AGUARDE ENERGIA"):stage>=CampaignStageCount?"VOLTAR AO ATLAS":energy>=ExpeditionEnergyCost?"PRÓXIMA FASE   ·   "+ExpeditionEnergyCost+" ⚡":"PRÓXIMA FASE   ·   AGUARDE ENERGIA";
         var next=MakeButton(card.transform,nextLabel,new Color(.66f,.42f,.25f),Color.white,14,()=>ContinueVictory(true));
-        Position(next.GetComponent<RectTransform>(),new Vector2(.04f,.14f),new Vector2(.49f,.23f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        Position(next.GetComponent<RectTransform>(),new Vector2(.04f,.09f),new Vector2(.49f,.17f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         string repeatLabel=energy>=ExpeditionEnergyCost?"REPETIR FASE   ·   "+ExpeditionEnergyCost+" ⚡":"REPETIR FASE   ·   AGUARDE ENERGIA";
         var repeat=MakeButton(card.transform,repeatLabel,new Color(.12f,.31f,.32f),Color.white,14,()=>ContinueVictory(false));
-        Position(repeat.GetComponent<RectTransform>(),new Vector2(.51f,.14f),new Vector2(.96f,.23f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        Position(repeat.GetComponent<RectTransform>(),new Vector2(.51f,.09f),new Vector2(.96f,.17f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var changeCrew=MakeButton(card.transform,"TROCAR TRIPULAÇÃO",new Color(.10f,.21f,.24f),ink,13,VictoryChangeCrew);
-        Position(changeCrew.GetComponent<RectTransform>(),new Vector2(.04f,.04f),new Vector2(.49f,.15f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        Position(changeCrew.GetComponent<RectTransform>(),new Vector2(.04f,.005f),new Vector2(.49f,.085f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var bastion=MakeButton(card.transform,"VOLTAR AO BASTIÃO",new Color(.07f,.15f,.17f),muted,13,VictoryReturnToBastion);
-        Position(bastion.GetComponent<RectTransform>(),new Vector2(.51f,.04f),new Vector2(.96f,.15f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        Position(bastion.GetComponent<RectTransform>(),new Vector2(.51f,.005f),new Vector2(.96f,.085f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
     }
 
     private void ContinueVictory(bool advanceStage)
