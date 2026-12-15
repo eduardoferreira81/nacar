@@ -108,6 +108,9 @@
       "speed": 34,
       "portraitResource": "Portraits/eloa-skyglass-v01",
       "battleArtResource": "Characters/Battle/eloa-fullbody-v01",
+      "riggedModelResource": "Characters/Models/EloaRigged",
+      "skillAnimationTrigger": "Attack",
+      "riggedModelScale": 1.5,
       "skillProfile": "drag-strike",
       "barrierBonus": 0
     },
@@ -132,6 +135,9 @@
       "speed": 25,
       "portraitResource": "Portraits/veyra-mistweaver-v01",
       "battleArtResource": "Characters/Battle/veyra-fullbody-v01",
+      "riggedModelResource": "Characters/Models/VeyraRigged",
+      "skillAnimationTrigger": "Cast",
+      "riggedModelScale": 1.5,
       "skillProfile": "heal-single",
       "barrierBonus": 0
     },

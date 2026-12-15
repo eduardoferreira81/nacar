@@ -33,6 +33,22 @@ public static class NacarEshiraAssetSetup
         PrepareCharacterFromCommandLine("Tavi","tavi","Attack");
     }
 
+    public static void PrepareVeyraFromCommandLine()
+    {
+        PrepareCharacterFromCommandLine("Veyra","veyra","Cast");
+    }
+
+    public static void PrepareEloaFromCommandLine()
+    {
+        PrepareCharacterFromCommandLine("Eloa","eloa","Attack");
+    }
+
+    public static void PrepareVeyraEloaFromCommandLine()
+    {
+        PrepareVeyraFromCommandLine();
+        PrepareEloaFromCommandLine();
+    }
+
     private static void PrepareCharacterFromCommandLine(string name,string fileName,string action)
     {
         const string folder="Assets/Resources/Characters/Models/";

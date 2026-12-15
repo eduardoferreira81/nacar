@@ -206,3 +206,9 @@ O Editor valida as composições e pode renderizar as doze combinações com `Na
 As opções de convocação e relíquias exibem custo e saldo antes da confirmação. A tela de chances mostra a distribuição normal ou garantida e a chance individual conforme a coleção atual. A prioridade de inéditos pode reduzir a zero a chance de navegantes já descobertos naquela raridade.
 
 As trocas usam moedas obtidas no jogo. Compras com dinheiro real permanecem desativadas.
+
+## Veyra e Eloa em 3D
+
+Veyra e Eloa usam modelos rigados próprios, com animações de repouso e de técnica. As fontes Blender e os FBX estão no projeto. O gerador é `Tools/GenerateVeyraEloaRigged.py`.
+
+Os modelos são estilizados e usam pesos rígidos por peça. O acabamento de rostos, roupas e deformações ainda requer refinamento artístico.
