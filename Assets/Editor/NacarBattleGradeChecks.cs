@@ -34,6 +34,13 @@ public static class NacarBattleGradeChecks
             Color off=Read();
             grade.Configure(true,"vigilia"); grade.Apply(source,destination);
             Color warm=Read();
+            grade.SetFocus(12f,2f);
+            var focusFlags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+            if((float)typeof(NacarBattleGrade).GetField("focusDistance",focusFlags).GetValue(grade)!=12f ||
+               (float)typeof(NacarBattleGrade).GetField("focusStrength",focusFlags).GetValue(grade)!=1f ||
+               (cameraObject.GetComponent<Camera>().depthTextureMode & DepthTextureMode.Depth)==0)
+                throw new Exception("Foco de combate inválido.");
+            grade.SetFocus(12f,0f);
             grade.Configure(true,"tormentas"); grade.Apply(source,destination);
             Color cool=Read();
             if(!grade.enabled || Mathf.Abs(warm.r-off.r)<.002f || Mathf.Abs(warm.r-cool.r)<.002f)

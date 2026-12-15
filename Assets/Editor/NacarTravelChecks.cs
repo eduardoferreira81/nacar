@@ -87,6 +87,11 @@ public static class NacarTravelChecks
             if(NacarTravelCamera.TravelHeading(Vector3.zero,0,.5f)!=Vector3.zero)
                 throw new Exception("Percurso parado não deve orientar a caminhada.");
             Quaternion framing=Quaternion.Euler(24,12,0);
+            Quaternion straightLead=NacarTravelCamera.Rotation(framing,Vector3.forward*8f,0f,.5f);
+            if(Vector3.Dot(straightLead*Vector3.forward,Vector3.forward)<=
+               Vector3.Dot(framing*Vector3.forward,Vector3.forward) ||
+               Quaternion.Angle(framing,NacarTravelCamera.Rotation(framing,Vector3.forward*8f,0f,1f))>.01f)
+                throw new Exception("A câmera precisa antecipar a próxima área e retornar ao enquadramento.");
             if(Quaternion.Angle(framing,NacarTravelCamera.Rotation(framing,displacement,-.4f,0))>.01f ||
                Quaternion.Angle(framing,NacarTravelCamera.Rotation(framing,displacement,-.4f,1))>.01f ||
                Quaternion.Angle(framing,NacarTravelCamera.Rotation(framing,Vector3.zero,0,.5f))>.01f ||

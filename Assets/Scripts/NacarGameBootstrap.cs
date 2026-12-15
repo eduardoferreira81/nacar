@@ -686,6 +686,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private Font bodyBoldFont;
     private Sprite uiPanelFrame;
     private Coroutine cameraShakeRoutine;
+    private Coroutine cameraFocusRoutine;
     private float bossLetterbox;
 
     private void OnGUI()
@@ -2947,6 +2948,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void SetWorldMode(bool battle,bool harborVisible=true)
     {
         RemoveCameraImpact();
+        ClearBattleFocus();
         CampaignRegionRecord activeRegion=CurrentBattleRegion();
         NacarRegionalLighting.Apply(sun,battle && page!=Page.Summon,activeRegion==null?null:activeRegion.key);
         NacarRegionalLighting.ApplyActorLight(actorRimLight,battle && page!=Page.Summon,activeRegion==null?null:activeRegion.key);
@@ -3587,6 +3589,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         reducedCameraMotion=!reducedCameraMotion;
         if(reducedCameraMotion)
         {
+            ClearBattleFocus();
             if(cameraShakeRoutine!=null) { StopCoroutine(cameraShakeRoutine); cameraShakeRoutine=null; }
             cameraImpactOffset=Vector3.zero;
             RemoveCameraImpact();
@@ -7328,6 +7331,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             Destroy(beamObject); Destroy(beamMaterial); yield break;
         }
         TriggerCameraShake(charged?.14f:.07f);
+        if(charged) TriggerBattleFocus(to);
         PlaySfx(charged?"combat-glass-hit-v02":"combat-heavy-hit-v02");
         SpawnOrbitHalo(to,tint,charged?1.08f:.78f);
         SpawnImpactShards(to,to-from,tint,style,charged);
@@ -7853,6 +7857,42 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(shader==null) shader=Shader.Find("Sprites/Default");
         if(shader==null) shader=Shader.Find("Legacy Shaders/Particles/Additive");
         return new Material(shader);
+    }
+
+    private void ClearBattleFocus()
+    {
+        if(cameraFocusRoutine!=null) { StopCoroutine(cameraFocusRoutine); cameraFocusRoutine=null; }
+        if(gameCamera!=null)
+        {
+            var grade=gameCamera.GetComponent<NacarBattleGrade>();
+            if(grade!=null) grade.SetFocus(10f,0f);
+        }
+    }
+
+    private void TriggerBattleFocus(Vector3 point)
+    {
+        if(gameCamera==null || page!=Page.Expedition || reducedCameraMotion || batteryRendering || !battleColorEnabled) return;
+        var grade=gameCamera.GetComponent<NacarBattleGrade>();
+        if(grade==null || !grade.enabled || !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.Depth)) return;
+        ClearBattleFocus();
+        float distance=Vector3.Dot(point-gameCamera.transform.position,gameCamera.transform.forward);
+        if(distance<=.1f) return;
+        cameraFocusRoutine=StartCoroutine(AnimateBattleFocus(grade,distance));
+    }
+
+    private IEnumerator AnimateBattleFocus(NacarBattleGrade grade,float distance)
+    {
+        float elapsed=0f;
+        const float duration=.65f;
+        while(elapsed<duration && grade!=null && grade.enabled && !reducedCameraMotion && !batteryRendering)
+        {
+            elapsed+=Time.deltaTime;
+            float t=Mathf.Clamp01(elapsed/duration);
+            grade.SetFocus(distance,Mathf.Sin(t*Mathf.PI)*.72f);
+            yield return null;
+        }
+        if(grade!=null) grade.SetFocus(distance,0f);
+        cameraFocusRoutine=null;
     }
 
     private void TriggerCameraShake(float strength)

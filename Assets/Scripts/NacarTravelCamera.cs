@@ -60,15 +60,25 @@ public static class NacarTravelCamera
         return start+RouteOffset(displacement,bend,progress);
     }
 
-    // A small look-ahead reveals the route while preserving the encounter framing.
+    // Lead the view into the next area, then settle back on the formation.
     public static Quaternion Rotation(Quaternion encounterRotation, Vector3 displacement, float bend, float progress)
     {
         float t = Mathf.Clamp01(progress);
         if (t <= 0f || t >= 1f || displacement.sqrMagnitude < .0001f) return encounterRotation;
         float lateralTangent = displacement.x * (6f * t * (1f - t)) +
                                bend * Mathf.PI * Mathf.Cos(t * Mathf.PI);
-        float yaw = Mathf.Clamp(lateralTangent * 2.5f, -6f, 6f) * Mathf.Sin(t * Mathf.PI);
-        float pitch = -1.5f * Mathf.Sin(t * Mathf.PI) * Mathf.Clamp01(displacement.magnitude / 4f);
-        return Quaternion.AngleAxis(yaw, Vector3.up) * encounterRotation * Quaternion.AngleAxis(pitch, Vector3.right);
+        float envelope = Mathf.Sin(t * Mathf.PI);
+        float yaw = Mathf.Clamp(lateralTangent * 2.5f, -6f, 6f) * envelope;
+        float pitch = -1.5f * envelope * Mathf.Clamp01(displacement.magnitude / 4f);
+        Quaternion turn = Quaternion.AngleAxis(yaw, Vector3.up) * encounterRotation * Quaternion.AngleAxis(pitch, Vector3.right);
+        Vector3 forward = turn * Vector3.forward;
+        Vector3 route = displacement;
+        route.y = 0f;
+        if (route.sqrMagnitude < .0001f) return turn;
+        // The virtual focus is ahead of the moving group. Its distance is fixed so
+        // long routes cannot produce an abrupt pan near the end of the move.
+        float lead = Mathf.Min(route.magnitude * .16f, 1.15f) * envelope;
+        Vector3 aim = forward * 14f + route.normalized * lead;
+        return Quaternion.LookRotation(aim, Vector3.up);
     }
 }

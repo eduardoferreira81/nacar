@@ -11,14 +11,32 @@ Shader "Hidden/Nacar/BattleGrade"
             #pragma fragment frag
             #include "UnityCG.cginc"
             sampler2D _MainTex;
+            UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
             float4 _MainTex_TexelSize;
             float _Strength;
             float _Warmth;
+            float _FocusDistance;
+            float _FocusStrength;
             float luminance(float3 c) { return dot(c, float3(.299,.587,.114)); }
             fixed4 frag(v2f_img i) : SV_Target
             {
                 float2 uv=i.uv;
                 float3 c=tex2D(_MainTex,uv).rgb;
+                // Only the world camera is processed. Keep the focal plane sharp.
+                if(_FocusStrength>0.001)
+                {
+                    float2 depthUV=uv;
+                    #if UNITY_UV_STARTS_AT_TOP
+                    if(_MainTex_TexelSize.y<0) depthUV.y=1-depthUV.y;
+                    #endif
+                    float depth=LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture,depthUV));
+                    float blur=saturate((abs(depth-_FocusDistance)-1.8)/7.0)*_FocusStrength;
+                    float2 radius=abs(_MainTex_TexelSize.xy)*3.5*blur;
+                    float3 soft=tex2D(_MainTex,uv+radius).rgb+tex2D(_MainTex,uv-radius).rgb+
+                        tex2D(_MainTex,uv+float2(radius.x,-radius.y)).rgb+
+                        tex2D(_MainTex,uv+float2(-radius.x,radius.y)).rgb;
+                    c=lerp(c,soft*.25,blur*.7);
+                }
                 // Limit edge smoothing to high-contrast boundaries.
                 float2 px=abs(_MainTex_TexelSize.xy);
                 float3 n=tex2D(_MainTex,uv+float2(0,px.y)).rgb;
