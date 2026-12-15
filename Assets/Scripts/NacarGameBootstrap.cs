@@ -5661,15 +5661,41 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(clip!=null) musicCueSource.PlayOneShot(clip);
     }
 
+    private Sprite controlTrim;
+
+    private Sprite ControlTrim()
+    {
+        if(controlTrim==null)
+        {
+            var texture=Resources.Load<Texture2D>("UI/nacar-control-trim-v01");
+            if(texture!=null)
+                controlTrim=Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),
+                    new Vector2(.5f,.5f),100f,0,SpriteMeshType.FullRect,new Vector4(16,16,16,16));
+        }
+        return controlTrim;
+    }
+
     private Button MakeButton(Transform parent,string text,Color bg,Color fg,int size,Action action)
     {
         var go=new GameObject("Button - "+text.Replace("\n"," "),typeof(RectTransform),typeof(Image),typeof(Button));
         go.transform.SetParent(parent,false);
-        var img=go.GetComponent<Image>(); img.color=bg;
+        var img=go.GetComponent<Image>(); img.color=Color.white;
         var button=go.GetComponent<Button>(); button.targetGraphic=img; button.onClick.AddListener(()=>{PlaySfx("ui-shell-click-v01");action();});
+        // Cards with custom contents retain their own artwork.
+        if(!string.IsNullOrEmpty(text))
+        {
+            Sprite trim=ControlTrim();
+            if(trim!=null)
+            {
+                var frame=MakePanel(go.transform,"Brass and sea-glass trim",Color.white);
+                frame.sprite=trim; frame.type=Image.Type.Sliced; frame.raycastTarget=false;
+                Stretch(frame.rectTransform,0,0,0,0);
+            }
+        }
         var label=MakeText(go.transform,"Label",size,fg,TextAnchor.MiddleCenter,FontStyle.Bold); label.text=text;
-        Stretch(label.rectTransform,4,4,5,5);
-        ColorBlock cb=button.colors; cb.highlightedColor=Color.Lerp(bg,Color.white,.14f); cb.pressedColor=Color.Lerp(bg,Color.black,.16f); cb.selectedColor=cb.highlightedColor; button.colors=cb;
+        Stretch(label.rectTransform,12,4,12,4);
+        ColorBlock cb=button.colors; cb.normalColor=bg; cb.disabledColor=new Color(.09f,.13f,.14f,.7f);
+        cb.highlightedColor=Color.Lerp(bg,Color.white,.14f); cb.pressedColor=Color.Lerp(bg,Color.black,.16f); cb.selectedColor=cb.highlightedColor; button.colors=cb;
         return button;
     }
 
