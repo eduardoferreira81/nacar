@@ -30,6 +30,7 @@ public static class NacarCodexPreview
             Set(game,"revealHeroId",0); Set(game,"revealBatchSelected",1);
             Set(game,"revealBatchAnimated",true); Set(game,"revealBatchDetail",true);
             Invoke("RenderPage"); Invoke("UpdateFooterSelection");
+
             target=new RenderTexture(1440,810,24); camera.targetTexture=target; camera.aspect=16f/9f;
             pixels=new Texture2D(1440,810,TextureFormat.RGB24,false);
             Canvas.ForceUpdateCanvases(); camera.Render(); RenderTexture.active=target;
@@ -111,6 +112,15 @@ public static class NacarCodexPreview
             var page=typeof(NacarGameBootstrap).GetField("page",Flags);
             page.SetValue(game,Enum.Parse(page.FieldType,"Crew"));
             Invoke("RenderPage"); Invoke("UpdateFooterSelection");
+            var studio=typeof(NacarGameBootstrap).GetField("showcaseCamera",Flags).GetValue(game) as Camera;
+            if(studio==null || studio.targetTexture==null || studio.cullingMask!=(1<<31))
+                throw new InvalidOperationException("A coleção precisa de uma câmera isolada para o modelo 3D.");
+            var orbit=studio.GetComponent<NacarShowcaseOrbit>();
+            Vector3 initial=studio.transform.position;
+            orbit.Rotate(new Vector2(80,20));
+            if(Vector3.Distance(initial,studio.transform.position)<.1f)
+                throw new InvalidOperationException("O arraste precisa girar a câmera da coleção.");
+            orbit.Rotate(new Vector2(-80,-20)); studio.Render();
             target=new RenderTexture(1440,810,24); camera.targetTexture=target; camera.aspect=16f/9f;
             pixels=new Texture2D(1440,810,TextureFormat.RGB24,false);
             Canvas.ForceUpdateCanvases(); camera.Render(); RenderTexture.active=target;
