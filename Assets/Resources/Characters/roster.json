@@ -30,7 +30,7 @@
       "riggedModelResource": "Characters/Models/NemiRigged",
       "skillAnimationTrigger": "Cast",
       "riggedModelScale": 1.5,
-      "skillProfile": "heal-single",
+      "skillProfile": "heal-single", "passive": "field-care",
       "barrierBonus": 0
     },
     {
@@ -57,7 +57,7 @@
       "riggedModelResource": "Characters/Models/OrunRigged",
       "skillAnimationTrigger": "Guard",
       "riggedModelScale": 1.5,
-      "skillProfile": "barrier",
+      "skillProfile": "barrier", "passive": "reinforced-ward",
       "barrierBonus": 0
     },
     {
@@ -84,7 +84,7 @@
       "riggedModelResource": "Characters/Models/TaviRigged",
       "skillAnimationTrigger": "Attack",
       "riggedModelScale": 1.5,
-      "skillProfile": "strike",
+      "skillProfile": "strike", "passive": "opening",
       "barrierBonus": 0
     },
     {
@@ -111,7 +111,7 @@
       "riggedModelResource": "Characters/Models/EloaRigged",
       "skillAnimationTrigger": "Attack",
       "riggedModelScale": 1.5,
-      "skillProfile": "drag-strike",
+      "skillProfile": "drag-strike", "passive": "fracture-hunter",
       "barrierBonus": 0
     },
     {
@@ -138,7 +138,7 @@
       "riggedModelResource": "Characters/Models/VeyraRigged",
       "skillAnimationTrigger": "Cast",
       "riggedModelScale": 1.5,
-      "skillProfile": "revive-heal",
+      "skillProfile": "revive-heal", "passive": "steady",
       "barrierBonus": 0
     },
     {
@@ -162,7 +162,7 @@
       "speed": 23,
       "portraitResource": "Portraits/kallun-wandering-beacon-v01",
       "battleArtResource": "Characters/Battle/kallun-fullbody-v01",
-      "skillProfile": "barrier",
+      "skillProfile": "barrier", "passive": "reinforced-ward",
       "barrierBonus": 0,
       "riggedModelResource": "Characters/Models/KallunRigged",
       "skillAnimationTrigger": "Cast",
@@ -189,7 +189,7 @@
       "speed": 35,
       "portraitResource": "Portraits/saelu-wind-scout-v01",
       "battleArtResource": "Characters/Battle/saelu-fullbody-v01",
-      "skillProfile": "double-strike",
+      "skillProfile": "double-strike", "passive": "critical",
       "barrierBonus": 0,
       "riggedModelResource": "Characters/Models/SaeluRigged",
       "skillAnimationTrigger": "Attack",
@@ -216,7 +216,7 @@
       "speed": 29,
       "portraitResource": "Portraits/maela-wake-lancer-v01",
       "battleArtResource": "Characters/Battle/maela-fullbody-v01",
-      "skillProfile": "sweep",
+      "skillProfile": "sweep", "passive": "opening",
       "barrierBonus": 0,
       "riggedModelResource": "Characters/Models/MaelaRigged",
       "skillAnimationTrigger": "Attack",
@@ -243,7 +243,7 @@
       "speed": 30,
       "portraitResource": "Portraits/yori-bellweaver-v01",
       "battleArtResource": "Characters/Battle/yori-fullbody-v01",
-      "skillProfile": "heal-team",
+      "skillProfile": "heal-team", "passive": "field-care",
       "barrierBonus": 0,
       "riggedModelResource": "Characters/Models/YoriRigged",
       "skillAnimationTrigger": "Cast",
@@ -270,7 +270,7 @@
       "speed": 18,
       "portraitResource": "Portraits/amaru-shellwarden-v01",
       "battleArtResource": "Characters/Battle/amaru-fullbody-v01",
-      "skillProfile": "barrier",
+      "skillProfile": "barrier", "passive": "steady",
       "barrierBonus": 12,
       "riggedModelResource": "Characters/Models/AmaruRigged",
       "skillAnimationTrigger": "Guard",
@@ -297,7 +297,7 @@
       "speed": 21,
       "portraitResource": "Portraits/ruun-skyforge-v01",
       "battleArtResource": "Characters/Battle/ruun-fullbody-v01",
-      "skillProfile": "fracture-strike",
+      "skillProfile": "fracture-strike", "passive": "last-stand",
       "barrierBonus": 0,
       "riggedModelResource": "Characters/Models/RuunRigged",
       "skillAnimationTrigger": "Attack",
@@ -324,7 +324,7 @@
       "speed": 36,
       "portraitResource": "Portraits/iara-glasswatch-v01",
       "battleArtResource": "Characters/Battle/iara-fullbody-v01",
-      "skillProfile": "mark-strike",
+      "skillProfile": "mark-strike", "passive": "fracture-hunter",
       "barrierBonus": 0,
       "riggedModelResource": "Characters/Models/IaraRigged",
       "skillAnimationTrigger": "Cast",
@@ -351,7 +351,7 @@
       "speed": 29,
       "portraitResource": "Portraits/sovel-wakecutter-v01",
       "battleArtResource": "Characters/Battle/sovel-fullbody-v01",
-      "skillProfile": "recoil-strike",
+      "skillProfile": "recoil-strike", "passive": "last-stand",
       "barrierBonus": 0,
       "riggedModelResource": "Characters/Models/SovelRigged",
       "skillAnimationTrigger": "Attack",
@@ -378,7 +378,7 @@
       "speed": 32,
       "portraitResource": "Portraits/vaelariq-route-resonant-v01",
       "battleArtResource": "Characters/Battle/vaelariq-fullbody-v01",
-      "skillProfile": "resonance-strike",
+      "skillProfile": "resonance-strike", "passive": "critical",
       "barrierBonus": 0,
       "riggedModelResource": "Characters/Models/VaelariqRigged",
       "skillAnimationTrigger": "Cast",
@@ -408,7 +408,7 @@
       "riggedModelResource": "Characters/Models/EshiraRigged",
       "skillAnimationTrigger": "Cast",
       "riggedModelScale": 1.5,
-      "skillProfile": "relay-heal",
+      "skillProfile": "relay-heal", "passive": "field-care",
       "barrierBonus": 0
     },
     {
@@ -428,7 +428,7 @@
       "riggedModelResource": "Characters/Models/LioraRigged",
       "skillAnimationTrigger": "Cast",
       "riggedModelScale": 1.5,
-      "skillProfile": "tempo-strike", "barrierBonus": 0
+      "skillProfile": "tempo-strike", "passive": "opening", "barrierBonus": 0
     },
     {
       "id": 16,
@@ -447,7 +447,7 @@
       "riggedModelResource": "Characters/Models/BrannRigged",
       "skillAnimationTrigger": "Attack",
       "riggedModelScale": 1.5,
-      "skillProfile": "ward-strike", "barrierBonus": 0
+      "skillProfile": "ward-strike", "passive": "last-stand", "barrierBonus": 0
     },
     {
       "id": 17,
@@ -466,7 +466,7 @@
       "riggedModelResource": "Characters/Models/SairaRigged",
       "skillAnimationTrigger": "Guard",
       "riggedModelScale": 1.5,
-      "skillProfile": "barrier", "barrierBonus": 5
+      "skillProfile": "barrier", "passive": "reinforced-ward", "barrierBonus": 5
     }
   ]
 }

@@ -1,5 +1,9 @@
 # Nácar: Ecos da Corrente
 
+## Passivas dos navegantes
+
+Cada navegante possui uma passiva descrita na ficha e no códice. As regras incluem bônus contra alvos com vida cheia ou casco rompido, dano com pouca vida, críticos ampliados, cura de aliados feridos, barreiras reforçadas e resistência com pouca vida. Os perfis ficam em `Assets/Resources/Characters/roster.json`. `NacarPassiveChecks.RunFromCommandLine` verifica os limites das regras.
+
 ## Seleção de aliados
 
 No combate manual, técnicas de cura individual permitem escolher um aliado ferido. Técnicas de resgate permitem escolher entre os aliados caídos enquanto o resgate estiver disponível. Cancelar mantém o turno. O combate automático continua escolhendo o alvo pelas regras de prioridade. `NacarSupportTargetChecks.RunFromCommandLine` verifica os critérios de seleção.
