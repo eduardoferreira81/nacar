@@ -30,6 +30,11 @@ public static class NacarRegionalArenaPreview
         EditorApplication.Exit(0);
     }
 
+    public static void RenderAmaruFromCommandLine()
+    {
+        RenderCharacterProof(9,"amaru-3d");
+    }
+
     public static void RenderYoriFromCommandLine()
     {
         RenderCharacterProof(8,"yori-3d");

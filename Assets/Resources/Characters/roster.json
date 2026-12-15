@@ -271,7 +271,10 @@
       "portraitResource": "Portraits/amaru-shellwarden-v01",
       "battleArtResource": "Characters/Battle/amaru-fullbody-v01",
       "skillProfile": "barrier",
-      "barrierBonus": 12
+      "barrierBonus": 12,
+      "riggedModelResource": "Characters/Models/AmaruRigged",
+      "skillAnimationTrigger": "Guard",
+      "riggedModelScale": 1.5
     },
     {
       "id": 10,
