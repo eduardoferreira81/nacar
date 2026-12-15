@@ -9,6 +9,23 @@ public static class NacarSummonRules
         return completedCalls>0 && completedCalls%10==0;
     }
 
+    public static int CallsUntilGuarantee(int completedCalls)
+    {
+        return 10-(Math.Max(0,completedCalls)%10);
+    }
+
+    public static int GuaranteesInBatch(int completedCalls,int count)
+    {
+        if(count<=0) return 0;
+        return (int)(((long)Math.Max(0,completedCalls)+count)/10-Math.Max(0,completedCalls)/10);
+    }
+
+    public static int GuaranteedPosition(int completedCalls,int count)
+    {
+        int next=CallsUntilGuarantee(completedCalls);
+        return next<=count?next:0;
+    }
+
     public static float RarityProbability(float weight,float eligibleWeight,bool eligible)
     {
         return eligible && weight>0f && eligibleWeight>0f?weight/eligibleWeight:0f;

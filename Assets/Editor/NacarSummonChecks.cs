@@ -17,6 +17,23 @@ public static class NacarSummonChecks
             checks=0;
             for(int i=1;i<=100;i++) Check(NacarSummonRules.IsGuaranteed(i)==(i%10==0),"Garantia "+i);
             Check(!NacarSummonRules.IsGuaranteed(0),"Contador inicial");
+            for(int completed=0;completed<100;completed++)
+            {
+                int next=NacarSummonRules.CallsUntilGuarantee(completed);
+                Check(next>=1 && next<=10 && NacarSummonRules.IsGuaranteed(completed+next),"Próxima garantia");
+                for(int count=0;count<=25;count++)
+                {
+                    int expected=0,first=0;
+                    for(int offset=1;offset<=count;offset++)
+                        if(NacarSummonRules.IsGuaranteed(completed+offset))
+                        { expected++; if(first==0) first=offset; }
+                    Check(NacarSummonRules.GuaranteesInBatch(completed,count)==expected,"Garantias no lote");
+                    Check(NacarSummonRules.GuaranteedPosition(completed,count)==first,"Posição no lote");
+                }
+            }
+            Check(NacarSummonRules.GuaranteedPosition(9,1)==1 &&
+                  NacarSummonRules.GuaranteedPosition(10,1)==0 &&
+                  NacarSummonRules.GuaranteedPosition(14,10)==6,"Limites de confirmação");
             Check(Mathf.Approximately(NacarSummonRules.RarityProbability(.12f,.14f,true),6f/7f),"Garantia Maré");
             Check(NacarSummonRules.RarityProbability(.56f,.14f,false)==0f,"Raridade inelegível");
             Check(NacarSummonRules.IndividualProbability(.3f,3,2,true)==0f,"Recrutado excluído");

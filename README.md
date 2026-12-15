@@ -302,3 +302,5 @@ A prévia dos efeitos de suporte pode ser gerada em lote com `NacarRegionalArena
 ## Regras de convocação
 
 A tela de chances abre na garantia quando a próxima chamada de Conchas é a décima. As probabilidades individuais usam o mesmo cálculo de prioridade para navegantes inéditos empregado na exibição. Execute `NacarSummonChecks.RunFromCommandLine` em lote para verificar os intervalos de garantia e os cálculos de chances. A troca por Pérolas mantém seu contador independente.
+
+A confirmação informa a posição da garantia no lote de dez e oferece acesso às chances. O teste cobre posições e quantidades de garantia em lotes de até 25 chamadas.

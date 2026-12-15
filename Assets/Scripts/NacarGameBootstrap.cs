@@ -3634,7 +3634,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var pearlPack=MakeButton(content,"GARANTIR "+GuaranteeRarityLabel+"   ·   60 PÉROLAS",new Color(.34f,.25f,.44f),Color.white,14,()=>RequestSummon(3));
         Position(pearlPack.GetComponent<RectTransform>(),new Vector2(.52f,.22f),new Vector2(.95f,.29f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         RenderAltar();
-        int callsUntilGuarantee=10-(summons%10);
+        int callsUntilGuarantee=NacarSummonRules.CallsUntilGuarantee(summons);
         var small=MakeText(content,"Summon guarantee counter",12,gold,TextAnchor.MiddleRight,FontStyle.Bold);
         small.text="PRÓXIMA GARANTIA "+GuaranteeRarityLabel+" EM "+callsUntilGuarantee+" "+(callsUntilGuarantee==1?"CHAMADA":"CHAMADAS")+"   ·   CONTADOR "+(summons%10)+" / 10";
         Position(small.rectTransform,new Vector2(.48f,.17f),new Vector2(.95f,.21f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
@@ -3668,11 +3668,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(title.rectTransform,new Vector2(.08f,.73f),new Vector2(.92f,.94f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var description=MakeText(card.transform,"Confirmation cost",16,muted,TextAnchor.MiddleCenter,FontStyle.Normal);
         string outcome=action==2?"Uma relíquia aleatória para o arsenal.":
-            action==3?"Uma raridade elegível à garantia.":
-            action==1?"Dez navegantes. Garantia a cada 10 chamadas.":"Um navegante aleatório.";
+            action==3?"Um navegante de raridade elegível. Não altera o contador de Conchas.":
+            action==1?BundleGuaranteeDescription() :
+            NacarSummonRules.CallsUntilGuarantee(summons)==1
+                ?"Esta chamada tem garantia de "+GuaranteeRarityLabel+"."
+                :"Um navegante aleatório. Garantia em "+NacarSummonRules.CallsUntilGuarantee(summons)+" chamadas.";
         description.text="Custo  ·  "+cost+" "+(action==3?"Pérolas":"Conchas")+"\nSaldo após a troca  ·  "+Mathf.Max(0,(action==3?pearls:shells)-cost)+
             "\n"+outcome+"\n"+(affordable?"Confirme para abrir.":"Saldo insuficiente.");
-        Position(description.rectTransform,new Vector2(.08f,action==2?.42f:.36f),new Vector2(.92f,.73f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        Position(description.rectTransform,new Vector2(.08f,.42f),new Vector2(.92f,.73f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var cancel=MakeButton(card.transform,"CANCELAR",new Color(.10f,.21f,.23f),ink,14,()=>{pendingSummonAction=-1;RenderPage();});
         Position(cancel.GetComponent<RectTransform>(),new Vector2(.08f,.10f),new Vector2(.47f,.30f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var confirm=MakeButton(card.transform,"CONFIRMAR",new Color(.58f,.37f,.22f),ink,14,()=>
@@ -3693,6 +3696,24 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             });
             Position(odds.GetComponent<RectTransform>(),new Vector2(.18f,.30f),new Vector2(.82f,.39f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         }
+        else
+        {
+            var odds=MakeButton(card.transform,"VER CHANCES",new Color(.12f,.25f,.28f),gold,12,()=>
+            {
+                pendingSummonAction=-1; summonRelicOdds=false;
+                summonOddsGuaranteed=action==3 || NacarSummonRules.CallsUntilGuarantee(summons)==1;
+                summonOddsScroll=1f; summonOddsOpen=true; RenderPage();
+            });
+            Position(odds.GetComponent<RectTransform>(),new Vector2(.28f,.30f),new Vector2(.72f,.39f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
+    }
+
+    private string BundleGuaranteeDescription()
+    {
+        int position=NacarSummonRules.GuaranteedPosition(summons,10);
+        int count=NacarSummonRules.GuaranteesInBatch(summons,10);
+        return "Dez navegantes. "+count+" chamada garantida"+(count==1?"":"s")+
+            (position>0?" · posição "+position+" do lote.":".");
     }
 
     private void RenderSummonOdds()
@@ -3717,7 +3738,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         explanation.text=summonRelicOdds?
             "Caixa de 120 Conchas. A raridade usa as chances base. Lente, Casco e Selo têm chances iguais dentro de cada raridade.":
             summonOddsGuaranteed?
-            "Na garantia, apenas raridades elegíveis participam, com pesos proporcionais às chances base.":
+            "Na garantia, apenas raridades elegíveis participam, com pesos proporcionais às chances base. A troca por Pérolas usa esta distribuição e não altera o contador.":
             (NacarSummonRules.IsGuaranteed(summons+1)
                 ?"A próxima chamada de Conchas tem garantia. Consulte GARANTIA para as chances desta chamada."
                 :"Chances de uma chamada comum. A cada 10 chamadas de Conchas há garantia. Inéditos têm prioridade.");
