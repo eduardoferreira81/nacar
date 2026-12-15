@@ -33,6 +33,18 @@ public static class NacarEquipmentChecks
             Check(NacarEquipmentRules.MatchingPieces(NacarEquipmentRules.AfterEquip(equipped,seal,true))==2,"Remoção");
             Check(NacarEquipmentRules.WithBonus(100,4,6)==110 &&
                   NacarEquipmentRules.WithBonus(100,4,0)==104,"Prévia com bônus");
+            var upgraded=NacarEquipmentRules.Upgrade(seal,0);
+            Check(upgraded.attack==5 && upgraded.health==14 && upgraded.speed==3,"Aprimoramento preserva velocidade");
+            Check(NacarEquipmentRules.UpgradeCost(0)==40 && NacarEquipmentRules.UpgradeCost(4)==200 &&
+                  NacarEquipmentRules.UpgradeCost(5)==0,"Custos e limite");
+            Check(NacarEquipmentRules.Upgrade(seal,5).attack==seal.attack,"Limite de aprimoramento");
+            string upgradedSave=NacarEquipmentRules.EncodeUpgraded(1,"Selo","Maré",upgraded,2,1);
+            Check(NacarEquipmentRules.TryDecodeUpgraded(upgradedSave,out string upgradedName,out string upgradedRarity,
+                out var decoded,out int upgradedOwner,out int level) && level==1 && upgradedOwner==2 &&
+                decoded.attack==5 && decoded.health==14 && decoded.speed==3,"Persistência v5");
+            Check(NacarEquipmentRules.TryDecodeUpgraded("0:Bússola:Vela:3:0:Lente:-1:0",
+                out _,out _,out _,out _,out level) && level==0,"Migração v4");
+            Check(!NacarEquipmentRules.TryDecodeUpgraded(upgradedSave+":99",out _,out _,out _,out _,out _),"Formato inválido");
             var meters=new Dictionary<int,float>();
             int winner=NacarCombatRules.AdvanceInitiative(new[]{0,1},meters,
                 id=>id==0?25+NacarEquipmentRules.SailingSpeedBonus(3):28);

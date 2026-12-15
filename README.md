@@ -187,6 +187,8 @@ Cada entrada em `Assets/Resources/Characters/roster.json` pode definir `riggedMo
 
 No Arsenal, a confirmação de equipamento mostra a variação efetiva de ataque, vida e velocidade, incluindo a ressonância. Ao transferir uma peça, a confirmação informa o navegante que a perderá. As regras são verificadas em `NacarEquipmentChecks.RunFromCommandLine`.
 
+Relíquias podem ser aprimoradas até +5 no Arsenal. Cada grau custa 40 vezes o número do próximo grau em Conchas e aumenta ataque e vida presentes na peça. Velocidade permanece constante. O save v5 conserva os graus e aceita itens de versões anteriores em +0. Peças legadas permanecem sem aprimoramento.
+
 ## Loja das Correntes
 
 A loja permite trocar Pérolas por energia, Núcleos de Eco, Bruma e Selos. Os preços e limites diários são exibidos antes da confirmação. As compras e a data de renovação são salvas localmente. As chances de relíquias seguem as raridades do catálogo. A loja usa moeda obtida no jogo e ainda não integra pagamentos reais.

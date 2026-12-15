@@ -11,6 +11,40 @@ public static class NacarEquipmentRules
         public int attack,health,speed;
     }
 
+    public const int MaxUpgrade=5;
+    public static int UpgradeCost(int level)
+    {
+        return level>=0 && level<MaxUpgrade?40*(level+1):0;
+    }
+
+    public static Piece Upgrade(Piece piece,int level)
+    {
+        if(UpgradeCost(level)==0 || piece.slot=="Legado") return piece;
+        if(piece.attack>0) piece.attack+=Math.Max(1,(int)Math.Ceiling(piece.attack*.15));
+        if(piece.health>0) piece.health+=Math.Max(2,(int)Math.Ceiling(piece.health*.15));
+        return piece;
+    }
+
+    public static string EncodeUpgraded(int id,string name,string rarity,Piece piece,int owner,int level)
+    {
+        return Encode(id,name,rarity,piece.attack,piece.health,piece.slot,owner,piece.speed)+":"+level.ToString(CultureInfo.InvariantCulture);
+    }
+
+    public static bool TryDecodeUpgraded(string entry,out string name,out string rarity,out Piece piece,out int owner,out int level)
+    {
+        name=rarity=null;piece=default(Piece);owner=level=0;
+        if(string.IsNullOrEmpty(entry)) return false;
+        string[] fields=entry.Split(':');
+        if(fields.Length==9)
+        {
+            if(!int.TryParse(fields[8],NumberStyles.Integer,CultureInfo.InvariantCulture,out level) || level<0 || level>MaxUpgrade) return false;
+            entry=string.Join(":",fields.Take(8).ToArray());
+        }
+        if(!TryDecode(entry,out name,out rarity,out int attack,out int health,out string slot,out owner,out int speed)) return false;
+        piece=new Piece{slot=slot,rarity=rarity,attack=attack,health=health,speed=speed};
+        return true;
+    }
+
     // The same rounding and resonance rules are used by combat and previews.
     public static int WithBonus(int value,int factionPercent,int equipmentPercent)
     {
