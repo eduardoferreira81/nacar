@@ -32,6 +32,44 @@ public static class NacarCheckpointChecks
                Valid(Read(json.Replace("\"active\":0","\"active\":999"))) ||
                Valid(Read(json.Replace("\"enemies\":[50,0]","\"enemies\":[0,0]"))) || Valid(null))
                 throw new Exception("Ponto de retomada inválido aceito.");
+            // Exercise capture and scene reconstruction without touching the progress files.
+            bool hadCheckpoint=PlayerPrefs.HasKey("nacar_battle_checkpoint");
+            string oldCheckpoint=PlayerPrefs.GetString("nacar_battle_checkpoint","");
+            try
+            {
+                void Set(string field,object value)=>type.GetField(field,flags).SetValue(game,value);
+                object Get(string field)=>type.GetField(field,flags).GetValue(game);
+                void Call(string method)=>type.GetMethod(method,flags).Invoke(game,null);
+                Set("armoryPreviewMode",true);
+                Call("LoadGame");
+                var cameraObject=new GameObject("Checkpoint camera",typeof(Camera));
+                cameraObject.transform.SetParent(host.transform);
+                cameraObject.tag="MainCamera";
+                Set("gameCamera",cameraObject.GetComponent<Camera>());
+                Call("CreateWorld");
+                Call("StartBattle");
+                Set("activeTurnActor",0);
+                var hp=(Dictionary<int,int>)Get("heroHp");
+                var wards=(Dictionary<int,int>)Get("wardPoints");
+                var cooldown=(Dictionary<int,int>)Get("skillCooldown");
+                int remaining=hp[0]-15;
+                hp[0]=remaining; wards[0]=9; cooldown[0]=2;
+                ((int[])Get("enemyHp"))[0]=37;
+                Call("SaveBattleCheckpoint");
+                hp[0]=1; wards[0]=0; cooldown[0]=0;
+                ((int[])Get("enemyHp"))[0]=1;
+                if(!(bool)type.GetMethod("RestoreBattleCheckpoint",flags).Invoke(game,null) ||
+                   hp[0]!=remaining || wards[0]!=9 || cooldown[0]!=2 || ((int[])Get("enemyHp"))[0]!=37 ||
+                   (int)Get("activeTurnActor")!=0 || ((System.Collections.IList)Get("actors")).Count!=5)
+                    throw new Exception("Reconstrução do combate divergente.");
+                Call("ClearBattleCheckpoint");
+                if(PlayerPrefs.HasKey("nacar_battle_checkpoint")) throw new Exception("Ponto de retomada não removido.");
+            }
+            finally
+            {
+                if(hadCheckpoint) PlayerPrefs.SetString("nacar_battle_checkpoint",oldCheckpoint);
+                else PlayerPrefs.DeleteKey("nacar_battle_checkpoint");
+            }
             Debug.Log("NACAR_CHECKPOINT_CHECKS_PASSED");
             EditorApplication.Exit(0);
         }
