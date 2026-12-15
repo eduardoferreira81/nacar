@@ -227,6 +227,8 @@ Para adicionar um cenário, modele a cena no Blender, exporte o FBX, configure m
 
 O jogo instancia a arena da região selecionada ao entrar na batalha e libera a anterior ao trocar de região. Um horizonte próprio pode ser registrado em `horizonPrefabResource` com o caminho do prefab em `Resources`, sem a extensão. O prefab deve usar as mesmas coordenadas da arena. Quando esse campo está vazio, `horizonStyle` pode selecionar um dos horizontes existentes ou ficar vazio se a arena já contém a distância. O céu continua sendo um recurso panorâmico. Para percursos novos, mantenha a origem do encontro em Z zero e confira o enquadramento nos três valores de `encounterOffsets`.
 
+Durante o avanço, os navegantes 3D giram na direção do percurso e alternam as pernas pelos ossos `thigh`, `shin` e `foot`. A pose anterior é restaurada antes da avaliação do Animator. O teste em lote é `NacarTravelChecks.RunFromCommandLine`. O movimento ainda usa uma caminhada procedural compartilhada, sem ajuste de contato dos pés com o terreno.
+
 ## Códice e Kallun
 
 O Códice exibe o elenco em uma grade rolável, com filtros por função e estado de recrutamento. Cada ficha mostra título, afinidade, facção, biografia e técnica, com acesso à tripulação ou convocação. Os filtros reiniciam a rolagem.

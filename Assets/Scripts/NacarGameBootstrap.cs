@@ -158,6 +158,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public Vector3 motionOffset;
         public int motionSequence;
         public float travelStride;
+        public Transform thighLeft,thighRight,shinLeft,shinRight,footLeft,footRight;
+        public bool checkedLegBones;
+        public Quaternion[] savedLegRotations;
+        public bool legsModified;
     }
 
     private sealed class Relic
@@ -764,6 +768,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void Update()
     {
+        RestoreTravelLegs(actors);
+        RestoreTravelLegs(hubActors);
         float t = Time.time;
         AnimateActors(actors,t);
         AnimateActors(hubActors,t);
@@ -799,8 +805,87 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 if(actor.focusAura!=null)
                     actor.focusAura.localRotation=Quaternion.Euler(0f,0f,time*.28f+actor.phase*.25f);
             }
-            else actor.root.Rotate(Vector3.up, Mathf.Sin(time * .45f + actor.phase) * .08f * Time.deltaTime);
+            else
+            {
+                float turn=TravelBlend(actor.travelStride);
+                actor.root.rotation=actor.baseRotation*Quaternion.Euler(0f,180f*turn,0f);
+            }
         }
+    }
+
+    private static float TravelBlend(float progress)
+    {
+        return Mathf.SmoothStep(0f,1f,Mathf.Clamp01(progress*7f))*
+               Mathf.SmoothStep(0f,1f,Mathf.Clamp01((1f-progress)*7f));
+    }
+
+    // Apply after Animator evaluation so the walk blends with the authored idle.
+    private void LateUpdate()
+    {
+        ApplyTravelLegs(actors);
+        ApplyTravelLegs(hubActors);
+    }
+
+    private static void ApplyTravelLegs(List<VisualActor> collection)
+    {
+        foreach(var actor in collection)
+        {
+            if(actor.billboard || actor.root==null || !actor.root.gameObject.activeInHierarchy) continue;
+            if(!actor.checkedLegBones)
+            {
+                actor.checkedLegBones=true;
+                foreach(Transform bone in actor.root.GetComponentsInChildren<Transform>(true))
+                {
+                    switch(bone.name)
+                    {
+                        case "thigh.L": actor.thighLeft=bone; break;
+                        case "thigh.R": actor.thighRight=bone; break;
+                        case "shin.L": actor.shinLeft=bone; break;
+                        case "shin.R": actor.shinRight=bone; break;
+                        case "foot.L": actor.footLeft=bone; break;
+                        case "foot.R": actor.footRight=bone; break;
+                    }
+                }
+            }
+            float blend=TravelBlend(actor.travelStride);
+            if(blend<=0f || actor.thighLeft==null || actor.thighRight==null ||
+               actor.shinLeft==null || actor.shinRight==null) continue;
+            if(actor.savedLegRotations==null) actor.savedLegRotations=new Quaternion[6];
+            var saved=actor.savedLegRotations;
+            saved[0]=actor.thighLeft.localRotation; saved[1]=actor.shinLeft.localRotation;
+            saved[2]=actor.footLeft!=null?actor.footLeft.localRotation:Quaternion.identity;
+            saved[3]=actor.thighRight.localRotation; saved[4]=actor.shinRight.localRotation;
+            saved[5]=actor.footRight!=null?actor.footRight.localRotation:Quaternion.identity;
+            actor.legsModified=true;
+            float phase=actor.home.z*5.6f+actor.phase*.25f;
+            ApplyWalkLeg(actor.thighLeft,actor.shinLeft,actor.footLeft,phase,blend,actor.root.right);
+            ApplyWalkLeg(actor.thighRight,actor.shinRight,actor.footRight,phase+Mathf.PI,blend,actor.root.right);
+        }
+    }
+
+    private static void RestoreTravelLegs(List<VisualActor> collection)
+    {
+        foreach(var actor in collection)
+        {
+            var saved=actor.savedLegRotations;
+            if(saved==null || !actor.legsModified) continue;
+            if(actor.thighLeft!=null) actor.thighLeft.localRotation=saved[0];
+            if(actor.shinLeft!=null) actor.shinLeft.localRotation=saved[1];
+            if(actor.footLeft!=null) actor.footLeft.localRotation=saved[2];
+            if(actor.thighRight!=null) actor.thighRight.localRotation=saved[3];
+            if(actor.shinRight!=null) actor.shinRight.localRotation=saved[4];
+            if(actor.footRight!=null) actor.footRight.localRotation=saved[5];
+            actor.legsModified=false;
+        }
+    }
+
+    private static void ApplyWalkLeg(Transform thigh,Transform shin,Transform foot,float phase,float blend,Vector3 axis)
+    {
+        float swing=Mathf.Sin(phase)*24f*blend;
+        float bend=Mathf.Max(0f,Mathf.Cos(phase))*30f*blend;
+        thigh.rotation=Quaternion.AngleAxis(swing,axis)*thigh.rotation;
+        shin.rotation=Quaternion.AngleAxis(-bend,axis)*shin.rotation;
+        if(foot!=null) foot.rotation=Quaternion.AngleAxis(bend-swing,axis)*foot.rotation;
     }
 
     private void LoadGame()
