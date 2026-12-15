@@ -448,6 +448,25 @@
       "skillAnimationTrigger": "Attack",
       "riggedModelScale": 1.5,
       "skillProfile": "ward-strike", "barrierBonus": 0
+    },
+    {
+      "id": 17,
+      "name": "Saira",
+      "title": "Sentinela dos Terraços de Sal",
+      "rarity": "Cardume",
+      "role": "Guardiao",
+      "faction": "Círculo da Vigília",
+      "affinity": "Nácar",
+      "color": { "r": 0.63, "g": 0.25, "b": 0.29, "a": 1 },
+      "skill": "Muralha de Sal",
+      "biography": "Protege as passagens dos terraços com um escudo moldado pelas conchas da antiga maré.",
+      "hp": 174, "attack": 14, "speed": 21,
+      "portraitResource": "Portraits/saira-saltwarden-v01",
+      "battleArtResource": "Characters/Battle/saira-fullbody-v01",
+      "riggedModelResource": "Characters/Models/SairaRigged",
+      "skillAnimationTrigger": "Guard",
+      "riggedModelScale": 1.5,
+      "skillProfile": "barrier", "barrierBonus": 5
     }
   ]
 }

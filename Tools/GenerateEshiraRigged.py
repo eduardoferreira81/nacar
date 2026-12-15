@@ -169,7 +169,7 @@ def segment(name, start, end, radius, material, bone, radius_end=None, sides=16)
     return mesh_object(name, verts, faces, material, bone)
 
 
-def torus(name, center, major, minor, material, bone, plane="front", steps=48, sides=10):
+def torus(name, center, major, minor, material, bone, plane="front", steps=48, sides=10, solid=False):
     cx, cy, cz = center
     verts, faces = [], []
     for i in range(steps):
@@ -183,11 +183,11 @@ def torus(name, center, major, minor, material, bone, plane="front", steps=48, s
         centerline = Vector((cx + major * ux, cy + major * uy, cz + major * uz))
         normal = Vector((ux, uy, uz))
         if plane == "front":
-            tangent = Vector((-math.sin(a), 0, math.cos(a)))
+            tangent = Vector((0, 1, 0)) if solid else Vector((-math.sin(a), 0, math.cos(a)))
         elif plane == "side":
-            tangent = Vector((0, -math.sin(a), math.cos(a)))
+            tangent = Vector((1, 0, 0)) if solid else Vector((0, -math.sin(a), math.cos(a)))
         else:
-            tangent = Vector((-math.sin(a), math.cos(a), 0))
+            tangent = Vector((0, 0, 1)) if solid else Vector((-math.sin(a), math.cos(a), 0))
         for j in range(sides):
             b = math.tau * j / sides
             point = centerline + minor * (math.cos(b) * normal + math.sin(b) * tangent)

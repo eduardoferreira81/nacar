@@ -5,6 +5,17 @@ using UnityEngine;
 
 public static class NacarEshiraAssetSetup
 {
+    public static void PrepareSairaFromCommandLine()
+    {
+        try
+        {
+            PrepareCharacterFromCommandLine("Saira","saira","Guard");
+            NacarGameBootstrap.ValidateRosterForProduction();
+            Debug.Log("SAIRA_PIPELINE_COMPLETE");
+            EditorApplication.Exit(0);
+        }
+        catch(System.Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+    }
     public static void PrepareSpiralKeeperFromCommandLine()
     {
         try
