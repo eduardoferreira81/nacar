@@ -614,6 +614,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void OnDestroy()
     {
+        foreach(Material sky in regionalSkies.Values) if(sky!=null) Destroy(sky);
         if(crewContactMaterial!=null) Destroy(crewContactMaterial);
         if(enemyContactMaterial!=null) Destroy(enemyContactMaterial);
         if(illustratedShadowTexture!=null) Destroy(illustratedShadowTexture);
@@ -2687,18 +2688,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             if(!regionalSkies.TryGetValue(activeRegion.key,out regionalSky))
             {
-                Material template=Resources.Load<Material>("Environments/Vigilia/VigiliaSky");
-                if(template!=null)
-                {
-                    regionalSky=new Material(template);
-                    Texture2D sky=string.IsNullOrWhiteSpace(activeRegion.skyResource)?null:Resources.Load<Texture2D>(activeRegion.skyResource);
-                    if(sky!=null) regionalSky.SetTexture("_MainTex",sky);
-                    regionalSkies[activeRegion.key]=regionalSky;
-                }
+                Texture2D sky=string.IsNullOrWhiteSpace(activeRegion.skyResource)?null:Resources.Load<Texture2D>(activeRegion.skyResource);
+                regionalSky=NacarRegionalSky.Create(sky);
+                if(regionalSky!=null) regionalSkies[activeRegion.key]=regionalSky;
             }
         }
         RenderSettings.skybox=regionalSky;
-        if(gameCamera!=null) gameCamera.clearFlags=regionalSky!=null?CameraClearFlags.Skybox:CameraClearFlags.SolidColor;
+        NacarRegionalSky.Apply(gameCamera,regionalSky);
         if (hubWorld != null) hubWorld.SetActive(!battle && harborVisible);
         if (arenaWorld != null) arenaWorld.SetActive(battle);
         if (summonAltarRoot != null) summonAltarRoot.SetActive(page==Page.Summon);

@@ -11,6 +11,22 @@ public static class NacarTravelChecks
         GameObject root=null;
         try
         {
+            var skyTexture=Resources.Load<Texture2D>("Environments/Vigilia/vigilia-sky-panorama");
+            Material sky=NacarRegionalSky.Create(skyTexture);
+            if(sky==null || sky.mainTexture!=skyTexture || !sky.shader.isSupported)
+                throw new Exception("O céu regional precisa de panorama e shader disponíveis.");
+            var skyCameraObject=new GameObject("Câmera de teste do céu",typeof(Camera));
+            try
+            {
+                var skyCamera=skyCameraObject.GetComponent<Camera>();
+                NacarRegionalSky.Apply(skyCamera,sky);
+                if(skyCamera.GetComponent<Skybox>().material!=sky || skyCamera.clearFlags!=CameraClearFlags.Skybox)
+                    throw new Exception("O céu precisa estar associado à câmera.");
+                NacarRegionalSky.Apply(skyCamera,null);
+                if(skyCamera.GetComponent<Skybox>().enabled || skyCamera.clearFlags!=CameraClearFlags.SolidColor)
+                    throw new Exception("O céu regional permaneceu ativo após a troca de cena.");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(skyCameraObject); UnityEngine.Object.DestroyImmediate(sky); }
             Vector3 start=new Vector3(2,7,-12), cameraRight=Vector3.right;
             for(int i=1;i<3;i++)
                 if(NacarFormation.Crew(i).z<=NacarFormation.Crew(i-1).z ||

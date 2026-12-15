@@ -52,14 +52,17 @@ u,v=np.meshgrid(np.arange(w)/w,np.arange(h)/h)
 alt=(.5-v)*2
 warm=np.maximum(0,np.cos((u-.72)*2*np.pi))**16
 haze=np.exp(-np.abs(alt)*3.8)
-top=np.array([.13,.29,.43]); horizon=np.array([.67,.72,.74]); low=np.array([.29,.43,.53])
+top=np.array([.10,.27,.43]); horizon=np.array([.53,.70,.75]); low=np.array([.18,.36,.48])
 t=np.clip(np.abs(alt)*1.5,0,1)[...,None]
 sky=horizon*(1-t)+np.where((alt>0)[...,None],top,low)*t
 sky+=warm[...,None]*haze[...,None]*np.array([.31,.13,.035])
-cloud=sum(noise(w,h,s,s//2)*a for s,a in [(12,.42),(24,.25),(48,.16),(96,.10),(192,.07)])
-band=np.exp(-((alt+.16)/.27)**4)
-opacity=np.clip((cloud-.42)*4.2,0,1)*band*.88
-cloudcolor=np.stack([.69+.20*cloud+.12*warm,.72+.17*cloud+.035*warm,.75+.15*cloud-.06*warm],axis=-1)
+cloud=sum(noise(w,h,s,s//2)*a for s,a in [(12,.34),(24,.24),(48,.18),(96,.12),(192,.075),(384,.045)])
+band=np.exp(-((alt+.20)/.24)**4)
+opacity=np.clip((cloud-.45)*7.5,0,1)*band*.92
+# Light the upper contours and retain cool shadow beneath the cloud banks.
+edge_light=np.clip((cloud-np.roll(cloud,5,axis=0))*9+.48,0,1)
+cloudcolor=np.stack([.46+.37*edge_light+.13*warm,.59+.29*edge_light+.045*warm,
+                     .67+.23*edge_light-.06*warm],axis=-1)
 sky=sky*(1-opacity[...,None])+cloudcolor*opacity[...,None]
 sun=np.exp(-(((u-.72)/.009)**2+((v-.47)/.018)**2)*2)
 sky=sky*(1-sun[...,None])+np.array([1.,.86,.60])*sun[...,None]
