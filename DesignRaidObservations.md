@@ -47,3 +47,13 @@ A aba de garantia indicava contadores independentes por tipo e raridade. Antigo 
 Um evento exibiu recompensas diárias na primeira fase e metas com pontos na segunda. A segunda fase mostrava prazo de 21 dias após desbloqueio. Uma oferta comercial mostrava BRL 54,90 para um pacote específico; nenhum pagamento foi realizado. Valores e ofertas podem variar por conta, região e período.
 
 Na fusão observada, a interface organizava os requisitos em árvore, com retratos, níveis e botões desabilitados enquanto faltavam unidades. Um evento indicava limite de uma fusão. A convocação por fragmentos apresentava personagens em estátuas cinzas e progresso de 0/100. Remanescentes exibiam fontes de obtenção, níveis de desbloqueio e distribuição de raridades. O Nácar já oferece recrutamento direto por Pérolas como alternativa determinística.
+
+## Sessão adicional em 15/12/2026
+
+A seleção de campanha abriu uma carta com marcadores, seguida de uma lista de fases com possíveis recompensas e custo. Na preparação, a equipe e os adversários apareceram em lados opostos, com aura, condições de estrelas e energia antes de iniciar.
+
+Na fase 1-3, a primeira área mostrou piso molhado, chuva, parapeitos, sombras e objetos de madeira. Entre a primeira e a segunda onda, a câmera passou perto de um arco de pedra e revelou uma área com iluminação e objetos diferentes. Durante uma habilidade houve desfoque do fundo e aproximação dos combatentes. A observação sugere uma sequência contínua de áreas 3D conectadas, com enquadramento variável. A implementação interna do RAID não foi verificada.
+
+A coleção exibiu a personagem 3D animada no centro, equipamento e atributos à direita e retratos à esquerda. Na aba de habilidades, cada ícone abriu descrição, recarga, escala de dano e melhorias por nível. O portal apresentou convocação, fusão em árvore e personagens por fragmentos. Uma oferta inicial exibiu R$ 169,90 por 12 fragmentos antigos, 3 vazios, quatro bônus de XP de três dias, 500 gemas, 50 fragmentos de mistério, 30 baús, 5 livros e 750 mil de prata. A oferta tinha limite de uma compra e prazo. Nenhuma compra foi realizada. Valores são específicos da oferta observada.
+
+Para Nácar, priorizar cenários conectados com geometria própria, percurso de câmera entre ondas, iluminação regional e foco temporário em habilidades. Manter a interface nas bordas e a ficha com modelo 3D em destaque. Os efeitos e preços devem ser definidos pela identidade e economia do projeto.
