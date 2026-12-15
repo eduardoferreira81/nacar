@@ -27,6 +27,25 @@ def build(region):
   o=bpy.context.object
   if vertical: o.rotation_euler[0]=math.pi/2
   assign(o,key)
+ def outcrop(x,y,z,r,h,key):
+  # Unequal layers and a leaning summit give the rock a weathered silhouette.
+  n=random.randint(9,14)
+  radial=[random.uniform(.76,1.18) for i in range(n)]
+  lean=random.uniform(-.35,.35)*r
+  verts=[]; faces=[]
+  for level,width in ((0,.72),(.18,1),(.44,.90),(.48,.95),(.76,.58),(1,.28)):
+   for i in range(n):
+    a=math.tau*i/n
+    verts.append((x+math.cos(a)*r*width*radial[i]+lean*level,
+                  y+math.sin(a)*r*.72*width*radial[i],
+                  z+h*(level-random.uniform(0,.035)*level)))
+  for row in range(5):
+   for i in range(n):
+    a=row*n+i; b=row*n+(i+1)%n
+    faces.append((a,b,b+n,a+n))
+  faces.append(tuple(range(5*n,6*n)))
+  mesh=bpy.data.meshes.new('Weathered basalt'); mesh.from_pydata(verts,[],faces); mesh.update()
+  o=bpy.data.objects.new('Weathered basalt',mesh); bpy.context.collection.objects.link(o); assign(o,key)
  def gate(y):
   for s in (-1,1):
    cone(s*5.7,y,2.1,.48,.26,4.2,'Stone',8)
@@ -50,8 +69,8 @@ def build(region):
   for s in (-1,1):
    for y in (20,29,38):
     x=s*random.uniform(10,18)
-    cone(x,y,-3,3.8,.15,13,'Rock',9)
-    cone(x,y,3.5,2.1,.2,6,'Stone',7)
+    outcrop(x,y,-9,random.uniform(3.5,6),random.uniform(12,19),'Rock')
+    outcrop(x+2,y+1,-7,2.6,random.uniform(8,13),'Stone')
     ring(x,y,4.1,2,'Energy')
  else:
   cone(0,0,-.65,13,13,1.2,'Rock',96)

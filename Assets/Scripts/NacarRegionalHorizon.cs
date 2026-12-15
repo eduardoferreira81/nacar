@@ -52,6 +52,39 @@ public static class NacarRegionalHorizon
                     triangles.Add(c);triangles.Add(b);triangles.Add(d);
                 }
         }
+        public void Mesa(Vector3 center,float radius,float depth,float height,float lean,float crown,System.Random random)
+        {
+            int sides=11+random.Next(5), start=vertices.Count;
+            float[] radial=new float[sides], erosion=new float[sides];
+            for(int i=0;i<sides;i++)
+            {
+                radial[i]=.72f+(float)random.NextDouble()*.45f;
+                erosion[i]=(float)random.NextDouble()*.12f;
+            }
+            float[] levels={0f,.25f,.48f,.52f,.79f,1f};
+            float[] widths={.72f,1f,.87f,.92f,.48f,crown};
+            for(int row=0;row<levels.Length;row++)
+                for(int i=0;i<sides;i++)
+                {
+                    float angle=i*Mathf.PI*2f/sides;
+                    float r=radial[i]*widths[row];
+                    float level=levels[row]-(row==0?0f:erosion[i]*levels[row]);
+                    vertices.Add(center+new Vector3(Mathf.Cos(angle)*radius*r+lean*levels[row],
+                        height*level,Mathf.Sin(angle)*depth*r));
+                }
+            for(int row=0;row<levels.Length-1;row++)
+                for(int i=0;i<sides;i++)
+                {
+                    int a=start+row*sides+i,b=start+row*sides+(i+1)%sides;
+                    triangles.Add(a);triangles.Add(a+sides);triangles.Add(b);
+                    triangles.Add(b);triangles.Add(a+sides);triangles.Add(b+sides);
+                }
+            int cap=vertices.Count;
+            vertices.Add(center+new Vector3(lean,height*.96f,0));
+            int last=start+(levels.Length-1)*sides;
+            for(int i=0;i<sides;i++)
+            { triangles.Add(last+i);triangles.Add(cap);triangles.Add(last+(i+1)%sides); }
+        }
         public void Attach(Transform parent,string name,Color color,float metallic,bool emission=false,bool faceted=false)
         {
             if(vertices.Count==0) return;
@@ -87,14 +120,26 @@ public static class NacarRegionalHorizon
         var random=new System.Random(seed);
         var stone=new Geometry();var detail=new Geometry();var rings=new Geometry();
         bool storm=style=="tormentas",spiral=style=="espiral",vigil=style=="vigilia";
-        for(int i=0;i<20;i++)
+        // Overlapping ridges at different depths leave gaps for the sky.
+        for(int i=0;i<13;i++)
         {
-            float x=-54+i*5.7f, z=48+(float)random.NextDouble()*13;
-            float y=-19+(float)random.NextDouble()*3;
-            float h=9+(float)random.NextDouble()*8;
-            stone.Rock(new Vector3(x,y,z),3.5f+(float)random.NextDouble()*2,h,spiral?.28f:.055f,random);
-            if(!vigil)
-                detail.Rock(new Vector3(x,y+h*.73f,z),.65f,h*.40f,.015f,random);
+            float x=-62+i*10.5f+(float)random.NextDouble()*3f;
+            float z=53+(float)random.NextDouble()*15;
+            float y=-20+(float)random.NextDouble()*3;
+            float h=8+(float)random.NextDouble()*13;
+            float radius=5+(float)random.NextDouble()*6;
+            float crown=spiral || vigil ? .32f+(float)random.NextDouble()*.22f : .08f+(float)random.NextDouble()*.20f;
+            stone.Mesa(new Vector3(x,y,z),radius,radius*.68f,h,
+                ((float)random.NextDouble()-.5f)*5f,crown,random);
+            if(!vigil && i%3==0)
+                detail.Rock(new Vector3(x,y+h*.78f,z),.65f,h*.26f,.025f,random);
+        }
+        for(int i=0;i<8;i++)
+        {
+            float x=-57+i*16+(float)random.NextDouble()*5;
+            stone.Mesa(new Vector3(x,-21,44+(float)random.NextDouble()*5),
+                4+(float)random.NextDouble()*5,4,6+(float)random.NextDouble()*6,
+                (float)random.NextDouble()*3,.36f,random);
         }
         if(spiral || storm)
         {
