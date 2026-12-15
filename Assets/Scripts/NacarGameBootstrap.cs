@@ -807,6 +807,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private bool enemyPhase;
     private bool playerResolving;
     private bool autoBattle;
+    private int battleSpeed=1;
     private Coroutine autoBattleRoutine;
     private int battleSession;
     private string notice = "A corrente está calma. Escolha seu próximo rumo.";
@@ -1222,6 +1223,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(!armoryPreviewMode) RestoreProgressSnapshot();
         bool firstLaunch=PlayerPrefs.GetInt("nacar_initialized",0)==0;
         automaticTargetPolicy=(AutomaticTargetPolicy)Mathf.Clamp(PlayerPrefs.GetInt("nacar_auto_target_policy",0),0,2);
+        battleSpeed=NacarBattleSpeed.Normalize(PlayerPrefs.GetInt("nacar_battle_speed",1));
         if (PlayerPrefs.GetInt("nacar_initialized", 0) == 0)
         {
             owned.AddRange(new[] { 0, 1, 2 });
@@ -1442,6 +1444,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private static void ProgressKeys(List<string> integerKeys,List<string> stringKeys)
     {
         integerKeys.AddRange(new[]{"nacar_initialized","nacar_shells","nacar_pearls","nacar_echo_cores","nacar_tide_mist","nacar_skill_seals","nacar_stage","nacar_unlocked_stage","nacar_relic_milestone_stage","nacar_energy","nacar_observed_day","nacar_journey_contract_day","nacar_daily_task_day","nacar_daily_summons","nacar_daily_improvements","nacar_daily_claimed","nacar_shop_day","nacar_shop_purchases","nacar_summons","nacar_auto_target_policy"});
+        integerKeys.Add("nacar_battle_speed");
         for(int region=0;region<CampaignRegions.Length;region++) integerKeys.Add("nacar_hunt_best_"+region);
         foreach(Hero h in Roster)
             foreach(string prefix in new[]{"nacar_level_","nacar_xp_","nacar_rank_","nacar_ascension_","nacar_skill_"}) integerKeys.Add(prefix+h.id);
@@ -1500,6 +1503,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PlayerPrefs.SetString("nacar_energy_tick", energyLastRechargeUnix.ToString());
         PlayerPrefs.SetInt("nacar_summons", summons);
         PlayerPrefs.SetInt("nacar_auto_target_policy",(int)automaticTargetPolicy);
+        PlayerPrefs.SetInt("nacar_battle_speed",battleSpeed);
         PlayerPrefs.SetString("nacar_owned", string.Join(",", owned.Select(x => x.ToString()).ToArray()));
         PlayerPrefs.SetString("nacar_crew", string.Join(",", crew.Select(x => x.ToString()).ToArray()));
         for(int i=0;i<formationPresets.Length;i++) PlayerPrefs.SetString("nacar_formation_"+i,NacarFormationPresets.Encode(formationPresets[i]));
@@ -2893,7 +2897,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(next!=Page.Codex) codexSelected=-1;
         if(next==Page.Campaign) previewRoute=stage;
         if(next!=Page.Shop) pendingShopOffer=-1;
-        Time.timeScale=next==Page.Settings?0f:1f;
+        Time.timeScale=NacarBattleSpeed.TimeScale(next==Page.Settings,next==Page.Expedition,battleSpeed);
         if(next!=Page.Expedition && next!=Page.Settings && victoryPending)
         {
             victoryPending=false;
@@ -5430,6 +5434,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(auto.GetComponent<RectTransform>(),compact?new Vector2(.25f,.50f):new Vector2(.55f,.48f),compact?new Vector2(.48f,.50f):new Vector2(.74f,.48f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,compact?40:42));
         var autoTarget=MakeButton(content,"ALVO AUTO  ·  "+AutomaticTargetPolicyLabel(),new Color(.035f,.10f,.12f,.91f),new Color(.74f,.84f,.78f),11,CycleAutomaticTargetPolicy);
         Position(autoTarget.GetComponent<RectTransform>(),compact?new Vector2(.49f,.50f):new Vector2(.55f,.55f),compact?new Vector2(.72f,.50f):new Vector2(.96f,.55f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,compact?40:40));
+        var speed=MakeButton(content,"VELOCIDADE  ×"+battleSpeed,new Color(.035f,.10f,.12f,.91f),gold,11,CycleBattleSpeed);
+        Position(speed.GetComponent<RectTransform>(),compact?new Vector2(.49f,.50f):new Vector2(.76f,.61f),compact?new Vector2(.72f,.50f):new Vector2(.96f,.61f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,40));
+        if(compact)
+        {
+            Position(autoTarget.GetComponent<RectTransform>(),new Vector2(.25f,.59f),new Vector2(.72f,.59f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,36));
+        }
         var guard=MakeButton(content,"RECUAR AO BASTIÃO",new Color(.035f,.10f,.12f,.82f),muted,12,()=>ChangePage(Page.Bastion));
         Position(guard.GetComponent<RectTransform>(),compact?new Vector2(.04f,.50f):new Vector2(.04f,.14f),compact?new Vector2(.24f,.50f):new Vector2(.24f,.14f),new Vector2(0,0),new Vector2(0,compact?0:12),new Vector2(0,compact?40:50));
     }
@@ -5813,6 +5823,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PlaySfx("ui-shell-click-v01");
         RenderPage();
         QueueAutoBattleAction();
+    }
+
+    private void CycleBattleSpeed()
+    {
+        battleSpeed=NacarBattleSpeed.Next(battleSpeed);
+        Time.timeScale=NacarBattleSpeed.TimeScale(page==Page.Settings,page==Page.Expedition,battleSpeed);
+        SaveGame(); PlaySfx("ui-shell-click-v01"); RenderPage();
     }
 
     private string AutomaticTargetPolicyLabel()
