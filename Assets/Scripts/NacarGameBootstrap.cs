@@ -1799,30 +1799,33 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         if(offer<0 || offer>=ShopOffers.Length) return false;
         ShopOffer item=ShopOffers[offer];
-        return NacarShopRules.CanBuy(shopPurchases,offer,item.limit,pearls,item.cost) && (offer!=0 || energy<MaxEnergy);
+        return NacarShopRules.CanBuy(shopPurchases,offer,item.limit,pearls,item.cost) &&
+            (offer!=0 || NacarShopRules.CanReceiveEnergyOnly(energy,MaxEnergy,item.amount));
     }
     private void ConfirmShopOffer(int offer)
     {
         RefreshShopDay(); RefreshEnergy();
         if(!CanBuyShopOffer(offer)) { pendingShopOffer=-1; notice="Oferta indisponível. Confira saldo e limite diário."; RenderPage(); return; }
         ShopOffer item=ShopOffers[offer];
+        int energyGain=NacarShopRules.EnergyGranted(energy,MaxEnergy,offer==0?item.amount:item.energyAmount);
         pearls-=item.cost;
         shopPurchases=NacarShopRules.Record(shopPurchases,offer,item.limit,pearls+item.cost,item.cost);
         switch(offer)
         {
-            case 0: energy=Mathf.Min(MaxEnergy,energy+item.amount); break;
+            case 0: energy+=energyGain; break;
             case 1: echoCores+=item.amount; break;
             case 2: tideMist+=item.amount; break;
             case 3: skillSeals+=item.amount; break;
             default:
-                energy=Mathf.Min(MaxEnergy,energy+item.energyAmount);
+                energy+=energyGain;
                 echoCores+=item.coreAmount; tideMist+=item.mistAmount; skillSeals+=item.sealAmount;
                 break;
         }
         pendingShopOffer=-1;
         SaveGame();
         PlaySfx("ui-recruit-reveal-v01");
-        notice="Compra concluída · "+item.name+" adicionada aos recursos.";
+        notice="Compra concluída · "+item.name+" adicionada aos recursos."+
+            ((offer==0?item.amount:item.energyAmount)>energyGain?" Energia recebida: "+energyGain+".":"");
         RenderPage();
     }
     private void ClaimDailyTaskReward(int taskId)
@@ -3640,10 +3643,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             var veil=MakePanel(content,"Shop confirmation",new Color(.01f,.025f,.03f,.98f));
             Stretch(veil.rectTransform,0,0,0,0);
             var prompt=MakeText(veil.transform,"Confirm offer",24,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+            int offeredEnergy=offer==0?item.amount:item.energyAmount;
+            int energyGain=NacarShopRules.EnergyGranted(energy,MaxEnergy,offeredEnergy);
             prompt.text="Comprar "+item.name+" por "+item.cost+" Pérolas?"+
-                (item.energyAmount>0?"\nEnergia limitada ao máximo de "+MaxEnergy+".":"");
+                "\nSaldo: "+pearls+" → "+(pearls-item.cost)+" Pérolas"+
+                (offeredEnergy>0?"\nEnergia recebida: "+energyGain+" / "+offeredEnergy+
+                    (energyGain<offeredEnergy?" · excesso descartado":""):"");
             Position(prompt.rectTransform,new Vector2(.12f,.53f),new Vector2(.88f,.68f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
             var confirm=MakeButton(veil.transform,"CONFIRMAR",new Color(.29f,.35f,.45f),ink,16,()=>ConfirmShopOffer(offer));
+            confirm.interactable=CanBuyShopOffer(offer);
             Position(confirm.GetComponent<RectTransform>(),new Vector2(.19f,.32f),new Vector2(.48f,.43f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
             var cancel=MakeButton(veil.transform,"CANCELAR",new Color(.10f,.18f,.20f),ink,16,()=>{pendingShopOffer=-1; RenderPage();});
             Position(cancel.GetComponent<RectTransform>(),new Vector2(.52f,.32f),new Vector2(.81f,.43f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);

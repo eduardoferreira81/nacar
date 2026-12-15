@@ -1,5 +1,9 @@
 # Nácar: Ecos da Corrente
 
+## Confirmação da Loja
+
+A confirmação mostra o saldo de Pérolas após a compra e a energia que será recebida. Quando a carga excede o limite, a tela informa o descarte. A compra de energia isolada fica indisponível com a reserva cheia. `NacarShopChecks.RunFromCommandLine` verifica esses limites.
+
 ## Filtros do Arsenal
 
 O Arsenal permite filtrar a bolsa, o navegante selecionado e os espaços Lente, Casco e Selo. A ordem pode usar aquisição, raridade, grau ou velocidade. Equipar, aprimorar e desmontar preservam o índice original da peça. `NacarRelicInventoryChecks.RunFromCommandLine` verifica a seleção e a ordenação.

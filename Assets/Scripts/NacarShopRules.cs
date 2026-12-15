@@ -2,6 +2,15 @@ using System;
 
 public static class NacarShopRules
 {
+    public static int EnergyGranted(int current,int maximum,int offered)
+    {
+        return Math.Max(0,Math.Min(Math.Max(0,maximum-current),Math.Max(0,offered)));
+    }
+
+    public static bool CanReceiveEnergyOnly(int current,int maximum,int offered)
+    {
+        return EnergyGranted(current,maximum,offered)>0;
+    }
     // Eight offers fit in the existing four-bit-per-offer save field.
     public static int Count(int purchases,int offer)
     {

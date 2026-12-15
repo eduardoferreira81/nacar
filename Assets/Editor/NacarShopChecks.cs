@@ -9,6 +9,10 @@ public static class NacarShopChecks
     {
         try
         {
+            if(NacarShopRules.EnergyGranted(20,20,10)!=0 || NacarShopRules.EnergyGranted(18,20,10)!=2 ||
+               NacarShopRules.EnergyGranted(0,20,10)!=10 || NacarShopRules.EnergyGranted(10,20,-1)!=0 ||
+               NacarShopRules.CanReceiveEnergyOnly(20,20,10) || !NacarShopRules.CanReceiveEnergyOnly(19,20,10))
+                throw new Exception("Limite de energia da compra inválido.");
             var offers=(Array)typeof(NacarGameBootstrap).GetField("ShopOffers",BindingFlags.NonPublic|BindingFlags.Static).GetValue(null);
             if(offers.Length!=8) throw new Exception("A loja deve conter oito ofertas.");
             int packed=0;
