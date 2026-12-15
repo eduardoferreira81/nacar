@@ -51,6 +51,11 @@ public static class NacarSummonChecks
             Check(NacarSummonRules.RelicSlotProbability(.3f,0f,3)==0f,"Peso vazio");
             Check(NacarSummonRules.RelicSlotProbability(.3f,1f,0)==0f,"Espaço vazio");
             bool Near(double a,double b) { return Math.Abs(a-b)<.000001; }
+            Check(Near(NacarSummonRules.AtLeastOneDiscovery(0,0,.5,.8),0),"Lote vazio");
+            Check(Near(NacarSummonRules.AtLeastOneDiscovery(9,2,.2,.75),1-.25*.8),"Garantia imediata no lote");
+            Check(Near(NacarSummonRules.AtLeastOneDiscovery(0,10,.2,.75),1-Math.Pow(.8,9)*.25),"Chance de inédito no lote");
+            Check(Near(NacarSummonRules.AtLeastOneDiscovery(0,10,0,0),0) &&
+                  Near(NacarSummonRules.AtLeastOneDiscovery(9,1,0,1),1),"Coleção completa ou garantia inédita");
             Check(Near(NacarSummonRules.ExpectedDiscoveries(0,0,10,.12,.8),0),"Sem inéditos");
             Check(Near(NacarSummonRules.ExpectedDiscoveries(1,9,1,.12,.8),.8),"Garantia imediata");
             Check(Near(NacarSummonRules.ExpectedDiscoveries(1,8,1,.12,.8),.12),"Chamada normal");

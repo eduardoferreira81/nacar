@@ -43,6 +43,19 @@ public static class NacarSummonRules
         return rarityChance>0f && totalWeight>0f && slotCount>0?rarityChance/totalWeight/slotCount:0f;
     }
 
+    // Until the first discovery, the set of exhausted rarities stays unchanged.
+    public static double AtLeastOneDiscovery(int completedCalls,int count,double normalFreshWeight,double guaranteedFreshWeight)
+    {
+        if(count<=0) return 0;
+        double none=1;
+        double normal=Math.Max(0,Math.Min(1,normalFreshWeight));
+        double guaranteed=Math.Max(0,Math.Min(1,guaranteedFreshWeight));
+        int next=CallsUntilGuarantee(completedCalls);
+        for(int draw=1;draw<=count;draw++)
+            none*=1-(((draw-1)%10)+1==next?guaranteed:normal);
+        return 1-none;
+    }
+
     // Each draw either discovers one member of this rarity or becomes a duplicate.
     // Rarity hits follow independent draws with the guarantee applied at its position.
     public static double ExpectedDiscoveries(int undiscovered,int completedCalls,int count,

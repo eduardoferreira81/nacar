@@ -4101,6 +4101,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var entries=new List<string>();
         float total=rarityRates.Where(r=>!summonOddsGuaranteed || summonRelicOdds || r.guaranteeEligible).Sum(r=>r.chance);
         float guaranteeTotal=rarityRates.Where(r=>r.guaranteeEligible).Sum(r=>r.chance);
+        if(summonBundleOdds)
+        {
+            var freshRates=rarityRates.Where(r=>Roster.Any(h=>h.rarity==r.name && !owned.Contains(h.id))).ToArray();
+            double normal=freshRates.Sum(r=>r.chance)/Math.Max(.000001f,rarityRates.Sum(r=>r.chance));
+            double guaranteed=freshRates.Where(r=>r.guaranteeEligible).Sum(r=>r.chance)/Math.Max(.000001f,guaranteeTotal);
+            double chance=NacarSummonRules.AtLeastOneDiscovery(summons,10,normal,guaranteed);
+            entries.Add("AO MENOS UM INÉDITO NO LOTE  ·  "+chance.ToString("0.##%",CultureInfo.GetCultureInfo("pt-BR")));
+            entries.Add("    Considera sua coleção e a próxima garantia.");
+        }
         foreach(var rate in rarityRates)
         {
             if(summonBundleOdds)
