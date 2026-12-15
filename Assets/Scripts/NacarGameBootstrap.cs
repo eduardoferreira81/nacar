@@ -346,7 +346,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     }
                 }
             }
-            else if(!string.IsNullOrWhiteSpace(hero.skillAnimationTrigger)) errors.Add(hero.name+": gatilho configurado sem modelo 3D.");
+            else errors.Add(hero.name+": modelo 3D obrigatório para a coleção jogável.");
         }
 
         if(rarityRates.Length==0) errors.Add("O catálogo de chances de raridade está ausente.");
@@ -843,14 +843,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 float sway=Mathf.Sin(time*(actor.enemy?.78f:.66f)+actor.phase)* (actor.enemy?1.55f:1.2f);
                 actor.root.localScale=actor.baseScale*breath;
                 actor.root.rotation=actor.baseRotation*Quaternion.Euler(0f,0f,sway);
-                if(actor.focusAura!=null)
-                    actor.focusAura.localRotation=Quaternion.Euler(0f,0f,time*.28f+actor.phase*.25f);
             }
             else
             {
                 float turn=TravelBlend(actor.travelStride);
                 actor.root.rotation=actor.baseRotation*Quaternion.Euler(0f,180f*turn,0f);
             }
+            if(actor.focusAura!=null)
+                actor.focusAura.localRotation=Quaternion.Euler(0f,0f,time*.28f+actor.phase*.25f);
         }
     }
 
@@ -1415,15 +1415,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             int id=crew[i];
             if(id<0 || id>=Roster.Length) continue;
-            Texture2D art=LoadHeroBattleArt(id);
-            if(art==null) continue;
             Vector3 position;
             float scale;
-            if(i==0){position=new Vector3(0f,.055f,-1.25f);scale=1.14f;}
-            else if(i==1){position=new Vector3(-2.65f,.045f,.12f);scale=.82f;}
-            else {position=new Vector3(2.65f,.045f,.32f);scale=.82f;}
-            float pixelsPerUnit=(id==3 || id==5 || id==10)?400f:320f;
-            VisualActor actor=BuildIllustratedActor(hubCrewRoot,"Bastião - "+Roster[id].name,id,position,art,false,scale,pixelsPerUnit);
+            if(i==0){position=new Vector3(0f,.055f,-3.0f);scale=.72f;}
+            else if(i==1){position=new Vector3(-2.8f,.045f,-2.1f);scale=.62f;}
+            else {position=new Vector3(2.8f,.045f,-2.1f);scale=.62f;}
+            VisualActor actor=BuildHeroModel(id,position,true,hubCrewRoot,scale);
+            if(actor==null) continue;
+            actor.root.name="Bastião - "+Roster[id].name;
             if(i==0) actor.focusAura=CreateHubFocusAura(actor.root,Roster[id]);
             hubActors.Add(actor);
         }
@@ -3997,9 +3996,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         foreach(int id in crew) if(wardPoints.ContainsKey(id) && wardPoints[id]>0 && heroHp.ContainsKey(id) && heroHp[id]>0) SyncWardVisual(id);
     }
 
-    private VisualActor BuildHeroModel(int id,Vector3 position,bool preview)
+    private VisualActor BuildHeroModel(int id,Vector3 position,bool preview,Transform parent=null,float displayScale=1f)
     {
         Hero h=Roster[id];
+        Transform modelParent=parent!=null?parent:arenaWorld.transform;
         if(!string.IsNullOrWhiteSpace(h.riggedModelResource))
         {
             GameObject prefab;
@@ -4010,11 +4010,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             }
             if(prefab!=null)
             {
-                Transform model=Instantiate(prefab,arenaWorld.transform,false).transform;
+                Transform model=Instantiate(prefab,modelParent,false).transform;
                 model.name="Navegante 3D - "+h.name;
                 model.localPosition=position;
                 model.localRotation=Quaternion.identity;
-                model.localScale=Vector3.one*h.riggedModelScale;
+                model.localScale=Vector3.one*h.riggedModelScale*displayScale;
                 Animator animator=model.GetComponentInChildren<Animator>(true);
                 if(animator!=null) animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
                 return new VisualActor{root=model,home=position,baseScale=model.localScale,baseRotation=model.rotation,phase=id*.85f,id=id,enemy=false,billboard=false};
@@ -4025,9 +4025,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         float pixelsPerUnit=(id==3 || id==5 || id==10)?400f:320f;
         // Keep the crew visually dominant against the arena without changing
         // the camera framing used by the mobile layout.
-        if(fullBody!=null) return BuildIllustratedActor("Navegante - "+h.name,id,position,fullBody,false,1.34f,pixelsPerUnit);
+        if(fullBody!=null) return BuildIllustratedActor(modelParent,"Navegante - "+h.name,id,position,fullBody,false,preview?displayScale:1.34f,pixelsPerUnit);
         var root=new GameObject("Navegante - "+h.name).transform;
-        root.SetParent(arenaWorld.transform,false); root.localPosition=position; root.localRotation=Quaternion.Euler(0,0,0); root.localScale=Vector3.one*1.14f;
+        root.SetParent(modelParent,false); root.localPosition=position; root.localRotation=Quaternion.Euler(0,0,0); root.localScale=Vector3.one*(preview?displayScale:1.14f);
         Color cloth=h.color;
         Color shadow=Color.Lerp(cloth,new Color(.035f,.10f,.12f),.42f);
         Color metal=Color.Lerp(new Color(.72f,.68f,.55f),h.color,.2f);

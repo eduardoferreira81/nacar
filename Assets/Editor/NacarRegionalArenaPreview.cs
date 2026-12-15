@@ -7,6 +7,63 @@ using UnityEngine;
 
 public static class NacarRegionalArenaPreview
 {
+    public static void RenderHubCrewFromCommandLine()
+    {
+        GameObject host=null;
+        RenderTexture target=null;
+        Texture2D pixels=null;
+        var previous=RenderTexture.active;
+        try
+        {
+            host=new GameObject("Bastion crew preview");
+            var cameraObject=new GameObject("Preview camera",typeof(Camera));
+            cameraObject.transform.SetParent(host.transform,false);
+            var camera=cameraObject.GetComponent<Camera>();
+            target=new RenderTexture(1440,810,24);
+            pixels=new Texture2D(1440,810,TextureFormat.RGB24,false);
+            camera.targetTexture=target;
+            var bootstrap=host.AddComponent<NacarGameBootstrap>();
+            SetField(bootstrap,"gameCamera",camera);
+            SetField(bootstrap,"armoryPreviewMode",true);
+            Invoke(bootstrap,"LoadGame");
+            var crew=(System.Collections.Generic.List<int>)GetField(bootstrap,"crew");
+            crew.Clear(); crew.AddRange(new[]{14,15,16});
+            Invoke(bootstrap,"CreateWorld");
+            var hub=(GameObject)GetField(bootstrap,"hubWorld");
+            var arena=(GameObject)GetField(bootstrap,"arenaWorld");
+            hub.transform.SetParent(host.transform,true);
+            arena.transform.SetParent(host.transform,true);
+            foreach(var light in UnityEngine.Object.FindObjectsOfType<Light>())
+                if(light.gameObject.name.StartsWith("Sun -")) light.transform.SetParent(host.transform,true);
+            Invoke(bootstrap,"SetWorldMode",false,true);
+            var root=(Transform)GetField(bootstrap,"hubCrewRoot");
+            var models=root.GetComponentsInChildren<Animator>(true);
+            if(models.Length!=3 || models.Any(a=>a.runtimeAnimatorController==null))
+                throw new InvalidOperationException("O Bastião precisa exibir três navegantes rigados.");
+            camera.transform.position=new Vector3(5f,4.4f,-8.5f);
+            camera.transform.LookAt(new Vector3(0f,1.25f,-.15f));
+            camera.fieldOfView=38f;
+            camera.Render();
+            RenderTexture.active=target;
+            pixels.ReadPixels(new Rect(0,0,1440,810),0,0);
+            pixels.Apply();
+            string project=Directory.GetParent(Application.dataPath).FullName;
+            string output=Path.GetFullPath(Path.Combine(project,"..","..","work","ArtProof","Characters"));
+            Directory.CreateDirectory(output);
+            File.WriteAllBytes(Path.Combine(output,"nacar-bastion-crew-3d.png"),pixels.EncodeToPNG());
+            Debug.Log("NACAR_HUB_CREW_3D_READY");
+        }
+        catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }
+        finally
+        {
+            RenderTexture.active=previous;
+            if(host!=null) UnityEngine.Object.DestroyImmediate(host);
+            if(pixels!=null) UnityEngine.Object.DestroyImmediate(pixels);
+            if(target!=null) { target.Release(); UnityEngine.Object.DestroyImmediate(target); }
+        }
+        EditorApplication.Exit(0);
+    }
+
     public static void RenderIonMantaFromCommandLine()
     {
         RenderTexture target=null;
