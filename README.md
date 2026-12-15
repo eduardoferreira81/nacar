@@ -234,3 +234,5 @@ Kallun possui uma primeira malha 3D com esqueleto, animações Idle e Cast e far
 Os controles de navegação e ação usam uma moldura de latão e detalhes de vidro-marinho gerada por `Tools/GenerateNacarControlTrim.py`. A moldura se adapta às dimensões do botão e preserva as cores de estado. Os cartões com conteúdo próprio mantêm sua composição.
 
 Saelu possui modelo 3D com esqueleto, arco, aljava e animações Idle e Attack. A fonte Blender está em `Assets/Art/Characters/Saelu` e o gerador em `Tools/GenerateSaeluRigged.py`. A prévia pode ser renderizada com `NacarRegionalArenaPreview.RenderSaeluFromCommandLine`.
+
+Maela possui modelo 3D com esqueleto, lança de lâmina dupla e animações Idle e Attack. A fonte está em `Assets/Art/Characters/Maela` e o gerador em `Tools/GenerateMaelaRigged.py`. A prévia pode ser renderizada com `NacarRegionalArenaPreview.RenderMaelaFromCommandLine`.

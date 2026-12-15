@@ -217,7 +217,10 @@
       "portraitResource": "Portraits/maela-wake-lancer-v01",
       "battleArtResource": "Characters/Battle/maela-fullbody-v01",
       "skillProfile": "sweep",
-      "barrierBonus": 0
+      "barrierBonus": 0,
+      "riggedModelResource": "Characters/Models/MaelaRigged",
+      "skillAnimationTrigger": "Attack",
+      "riggedModelScale": 1.5
     },
     {
       "id": 8,
