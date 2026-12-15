@@ -43,6 +43,14 @@ public static class NacarSummonChecks
             Check(Mathf.Approximately(NacarSummonRules.RelicSlotProbability(.3f,1f,3),.1f),"Relíquia por espaço");
             Check(NacarSummonRules.RelicSlotProbability(.3f,0f,3)==0f,"Peso vazio");
             Check(NacarSummonRules.RelicSlotProbability(.3f,1f,0)==0f,"Espaço vazio");
+            bool Near(double a,double b) { return Math.Abs(a-b)<.000001; }
+            Check(Near(NacarSummonRules.ExpectedDiscoveries(0,0,10,.12,.8),0),"Sem inéditos");
+            Check(Near(NacarSummonRules.ExpectedDiscoveries(1,9,1,.12,.8),.8),"Garantia imediata");
+            Check(Near(NacarSummonRules.ExpectedDiscoveries(1,8,1,.12,.8),.12),"Chamada normal");
+            Check(Near(NacarSummonRules.ExpectedDiscoveries(1,8,2,.12,.8),1-.88*.2),"Inédito único no lote");
+            Check(Near(NacarSummonRules.ExpectedDiscoveries(10,0,10,.12,.8),9*.12+.8),"Média sem esgotamento");
+            Check(Near(NacarSummonRules.ExpectedDiscoveries(2,0,10,1,1),2),"Esgotamento");
+            Check(Near(NacarSummonRules.ExpectedDiscoveries(4,9,20,0,1),2),"Garantias sucessivas");
             Debug.Log("NACAR_SUMMON_CHECKS_PASSED "+checks);
             EditorApplication.Exit(0);
         }

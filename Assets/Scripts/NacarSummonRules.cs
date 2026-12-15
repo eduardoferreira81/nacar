@@ -42,4 +42,28 @@ public static class NacarSummonRules
     {
         return rarityChance>0f && totalWeight>0f && slotCount>0?rarityChance/totalWeight/slotCount:0f;
     }
+
+    // Each draw either discovers one member of this rarity or becomes a duplicate.
+    // Rarity hits follow independent draws with the guarantee applied at its position.
+    public static double ExpectedDiscoveries(int undiscovered,int completedCalls,int count,
+        double normalChance,double guaranteedChance)
+    {
+        if(undiscovered<=0 || count<=0) return 0;
+        int cap=Math.Min(undiscovered,count);
+        var probabilities=new double[cap+1];
+        probabilities[0]=1;
+        for(int draw=1;draw<=count;draw++)
+        {
+            bool guarantee=CallsUntilGuarantee(completedCalls)==((draw-1)%10)+1;
+            double chance=Math.Max(0,Math.Min(1,guarantee?guaranteedChance:normalChance));
+            for(int found=cap;found>=1;found--)
+                probabilities[found]=found==cap
+                    ?probabilities[found]+probabilities[found-1]*chance
+                    :probabilities[found]*(1-chance)+probabilities[found-1]*chance;
+            probabilities[0]*=1-chance;
+        }
+        double expected=0;
+        for(int found=1;found<=cap;found++) expected+=found*probabilities[found];
+        return expected;
+    }
 }

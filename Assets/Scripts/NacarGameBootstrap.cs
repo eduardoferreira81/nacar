@@ -756,6 +756,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private bool summonOddsOpen;
     private bool summonOddsGuaranteed;
     private bool summonRelicOdds;
+    private bool summonBundleOdds;
     private float summonOddsScroll=1f;
     private GameObject summonDialog;
     private sealed class ShopOffer
@@ -3710,7 +3711,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(purchaseNote.rectTransform,new Vector2(.48f,.13f),new Vector2(.95f,.17f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
         var shop=MakeButton(content,"LOJA DAS CORRENTES  ›",new Color(.20f,.22f,.34f),gold,13,()=>ChangePage(Page.Shop));
         Position(shop.GetComponent<RectTransform>(),new Vector2(.52f,.055f),new Vector2(.95f,.12f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
-        var details=MakeButton(left.transform,"VER CHANCES E ELENCO",new Color(.10f,.23f,.26f),gold,12,()=>{summonRelicOdds=false;summonOddsOpen=true;summonOddsGuaranteed=NacarSummonRules.IsGuaranteed(summons+1);summonOddsScroll=1f;RenderPage();});
+        var details=MakeButton(left.transform,"VER CHANCES E ELENCO",new Color(.10f,.23f,.26f),gold,12,()=>{summonRelicOdds=false;summonBundleOdds=false;summonOddsOpen=true;summonOddsGuaranteed=NacarSummonRules.IsGuaranteed(summons+1);summonOddsScroll=1f;RenderPage();});
         Position(details.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(22,-412),new Vector2(-22,-370));
     }
 
@@ -3759,7 +3760,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             var odds=MakeButton(card.transform,"VER CHANCES DAS RELÍQUIAS",new Color(.12f,.25f,.28f),gold,12,()=>
             {
                 pendingSummonAction=-1;
-                summonRelicOdds=true; summonOddsGuaranteed=false; summonOddsScroll=1f; summonOddsOpen=true;
+                summonRelicOdds=true; summonBundleOdds=false; summonOddsGuaranteed=false; summonOddsScroll=1f; summonOddsOpen=true;
                 RenderPage();
             });
             Position(odds.GetComponent<RectTransform>(),new Vector2(.18f,.30f),new Vector2(.82f,.39f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
@@ -3768,8 +3769,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             var odds=MakeButton(card.transform,"VER CHANCES",new Color(.12f,.25f,.28f),gold,12,()=>
             {
-                pendingSummonAction=-1; summonRelicOdds=false;
-                summonOddsGuaranteed=action==3 || NacarSummonRules.CallsUntilGuarantee(summons)==1;
+                pendingSummonAction=-1; summonRelicOdds=false; summonBundleOdds=action==1;
+                summonOddsGuaranteed=action==3 || (action==0 && NacarSummonRules.CallsUntilGuarantee(summons)==1);
                 summonOddsScroll=1f; summonOddsOpen=true; RenderPage();
             });
             Position(odds.GetComponent<RectTransform>(),new Vector2(.28f,.30f),new Vector2(.72f,.39f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
@@ -3794,10 +3795,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var title=MakeText(card.transform,"Odds title",25,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
         title.text=summonRelicOdds?"Chances das relíquias":"Chances de convocação";
         Position(title.rectTransform,new Vector2(.06f,.86f),new Vector2(.73f,.96f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-        var mode=MakeButton(card.transform,summonRelicOdds?"RELÍQUIAS":summonOddsGuaranteed?"GARANTIA":"NORMAL",new Color(.20f,.30f,.33f),gold,13,()=>
+        var mode=MakeButton(card.transform,summonRelicOdds?"RELÍQUIAS":summonBundleOdds?"LOTE DE 10":summonOddsGuaranteed?"GARANTIA":"NORMAL",new Color(.20f,.30f,.33f),gold,13,()=>
         {
-            if(summonRelicOdds) { summonRelicOdds=false; summonOddsGuaranteed=false; }
-            else if(summonOddsGuaranteed) { summonRelicOdds=true; }
+            if(summonRelicOdds) { summonRelicOdds=false; summonOddsGuaranteed=false; summonBundleOdds=false; }
+            else if(summonBundleOdds) { summonBundleOdds=false; summonRelicOdds=true; }
+            else if(summonOddsGuaranteed) { summonOddsGuaranteed=false; summonBundleOdds=true; }
             else summonOddsGuaranteed=true;
             summonOddsScroll=1f; RenderPage();
         });
@@ -3805,6 +3807,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var explanation=MakeText(card.transform,"Odds explanation",13,muted,TextAnchor.UpperLeft,FontStyle.Normal);
         explanation.text=summonRelicOdds?
             "Caixa de 120 Conchas. A raridade usa as chances base. Lente, Casco e Selo têm chances iguais dentro de cada raridade.":
+            summonBundleOdds?
+            "Lote de dez chamadas com uma garantia. A porcentagem individual indica a chance de descobrir o navegante no lote. Inéditos têm prioridade a cada chamada.":
             summonOddsGuaranteed?
             "Na garantia, apenas raridades elegíveis participam, com pesos proporcionais às chances base. A troca por Pérolas usa esta distribuição e não altera o contador.":
             (NacarSummonRules.IsGuaranteed(summons+1)
@@ -3820,8 +3824,20 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var listRect=list.GetComponent<RectTransform>();
         var entries=new List<string>();
         float total=rarityRates.Where(r=>!summonOddsGuaranteed || summonRelicOdds || r.guaranteeEligible).Sum(r=>r.chance);
+        float guaranteeTotal=rarityRates.Where(r=>r.guaranteeEligible).Sum(r=>r.chance);
         foreach(var rate in rarityRates)
         {
+            if(summonBundleOdds)
+            {
+                var bundlePool=Roster.Where(h=>h.rarity==rate.name).ToArray();
+                var freshPool=bundlePool.Where(h=>!owned.Contains(h.id)).ToArray();
+                double guaranteed=rate.guaranteeEligible && guaranteeTotal>0?rate.chance/guaranteeTotal:0;
+                double expected=NacarSummonRules.ExpectedDiscoveries(freshPool.Length,summons,10,rate.chance,guaranteed);
+                entries.Add(rate.name.ToUpper()+"  ·  "+expected.ToString("0.##",CultureInfo.GetCultureInfo("pt-BR"))+" inéditos em média");
+                foreach(var hero in bundlePool)
+                    entries.Add("    "+hero.name+"  ·  "+(owned.Contains(hero.id)?0:expected/Math.Max(1,freshPool.Length)).ToString("0.##%",CultureInfo.GetCultureInfo("pt-BR"))+" no lote");
+                continue;
+            }
             if(!summonRelicOdds && summonOddsGuaranteed && !rate.guaranteeEligible) continue;
             if(summonRelicOdds)
             {

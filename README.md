@@ -345,6 +345,8 @@ A prévia dos efeitos de suporte pode ser gerada em lote com `NacarRegionalArena
 
 ## Regras de convocação
 
+O painel de chances inclui o lote de dez. A probabilidade individual de descoberta considera a garantia e o esgotamento dos inéditos de cada raridade durante o lote. Os testes de convocação cobrem essas situações.
+
 As tarefas, a loja e o contrato diário usam a maior data local observada e salva. Retroceder o relógio não reabre os limites já registrados. A recarga de energia preserva a referência anterior durante retrocessos. O funcionamento offline não oferece proteção contra alteração do save ou avanço manual da data. `NacarDailyClockChecks.RunFromCommandLine` verifica as transições e os limites de energia.
 
 A tela de chances abre na garantia quando a próxima chamada de Conchas é a décima. As probabilidades individuais usam o mesmo cálculo de prioridade para navegantes inéditos empregado na exibição. Execute `NacarSummonChecks.RunFromCommandLine` em lote para verificar os intervalos de garantia e os cálculos de chances. A troca por Pérolas mantém seu contador independente.
