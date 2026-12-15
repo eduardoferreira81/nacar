@@ -202,9 +202,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public float fallStarted=-1f;
         public Vector3 fallDirection;
         public float attackWeight;
+        public NacarAttackPose.Style attackStyle;
         public Vector3 attackDirection;
         public bool attackBonesChecked,attackModified;
-        public Transform attackChest,attackSpine,attackHead,attackArm,attackForearm,attackCounterArm;
+        public Transform attackChest,attackSpine,attackHead,attackArm,attackForearm,attackCounterArm,attackCounterForearm;
         public Quaternion[] savedAttackRotations;
     }
 
@@ -1418,19 +1419,24 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                         case "upper_arm.R": actor.attackArm=bone; break;
                         case "forearm.R": actor.attackForearm=bone; break;
                         case "upper_arm.L": actor.attackCounterArm=bone; break;
+                        case "forearm.L": actor.attackCounterForearm=bone; break;
                     }
                 }
             }
             if(actor.attackChest==null || actor.attackArm==null) continue;
-            Transform[] bones={actor.attackSpine,actor.attackChest,actor.attackHead,actor.attackArm,actor.attackForearm,actor.attackCounterArm};
+            Transform[] bones={actor.attackSpine,actor.attackChest,actor.attackHead,actor.attackArm,actor.attackForearm,actor.attackCounterArm,actor.attackCounterForearm};
             if(actor.savedAttackRotations==null) actor.savedAttackRotations=new Quaternion[bones.Length];
             for(int i=0;i<bones.Length;i++) if(bones[i]!=null) actor.savedAttackRotations[i]=bones[i].localRotation;
             actor.attackModified=true;
             Vector3 axis=NacarAttackPose.Axis(actor.attackDirection);
             float weight=actor.attackWeight;
-            float[] angles={10f,16f,-7f,25f,12f,-13f};
+            var style=actor.attackStyle;
+            float[] angles={10f,16f,-7f,NacarAttackPose.ArmDegrees(style,false),12f,NacarAttackPose.ArmDegrees(style,true),style==NacarAttackPose.Style.Bow?24f:0f};
             for(int i=0;i<bones.Length;i++) if(bones[i]!=null)
                 bones[i].rotation=Quaternion.AngleAxis(angles[i]*weight,axis)*bones[i].rotation;
+            float twist=NacarAttackPose.Twist(style,weight);
+            if(actor.attackSpine!=null) actor.attackSpine.rotation=Quaternion.AngleAxis(twist*.35f,Vector3.up)*actor.attackSpine.rotation;
+            if(actor.attackChest!=null) actor.attackChest.rotation=Quaternion.AngleAxis(twist*.65f,Vector3.up)*actor.attackChest.rotation;
         }
     }
 
@@ -1439,7 +1445,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         foreach(var actor in collection)
         {
             if(!actor.attackModified || actor.savedAttackRotations==null) continue;
-            Transform[] bones={actor.attackSpine,actor.attackChest,actor.attackHead,actor.attackArm,actor.attackForearm,actor.attackCounterArm};
+            Transform[] bones={actor.attackSpine,actor.attackChest,actor.attackHead,actor.attackArm,actor.attackForearm,actor.attackCounterArm,actor.attackCounterForearm};
             for(int i=0;i<bones.Length;i++) if(bones[i]!=null) bones[i].localRotation=actor.savedAttackRotations[i];
             actor.attackModified=false;
         }
@@ -6998,7 +7004,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int target=Mathf.Clamp(selectedTarget,0,1);
             int damage=Mathf.Max(8,HeroAttack(heroId)+(special?(skillRanks[heroId]-1)*2:0));
             Color strikeColor=Color.Lerp(hero.color,new Color(1f,.84f,.52f),special?.42f:.12f);
-            StartCoroutine(LungeActor(heroId,false,target));
+            StartCoroutine(LungeActor(heroId,false,target,special?NacarAttackPose.ForProfile(hero.skillProfile):NacarAttackPose.Style.Strike));
             if(special && hero.skillProfile=="sweep")
             {
                 int total=0;
@@ -8021,7 +8027,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         actor.impactWeight=0f;
     }
 
-    private IEnumerator LungeActor(int id,bool enemy,int targetId=-1)
+    private IEnumerator LungeActor(int id,bool enemy,int targetId=-1,NacarAttackPose.Style style=NacarAttackPose.Style.Strike)
     {
         VisualActor actor=actors.FirstOrDefault(x=>x.id==id && x.enemy==enemy);
         if(actor==null || actor.root==null) yield break;
@@ -8029,6 +8035,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         actor.impactWeight=0f;
         Vector3 direction=ActorStrikeDirection(actor,targetId);
         actor.attackDirection=direction;
+        actor.attackStyle=style;
         Vector3 start=actor.motionOffset;
         Vector3 anticipation=-direction*.18f;
         Vector3 strike=direction*.68f;

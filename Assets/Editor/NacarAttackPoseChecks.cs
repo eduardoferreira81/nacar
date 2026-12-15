@@ -43,13 +43,15 @@ public static class NacarAttackPoseChecks
             var list=(IList)Activator.CreateInstance(typeof(System.Collections.Generic.List<>).MakeGenericType(actorType)); list.Add(actor);
             string project=Directory.GetParent(Application.dataPath).FullName;
             string output=Path.GetFullPath(Path.Combine(project,"..","..","work","ArtProof","Attack")); Directory.CreateDirectory(output);
+            foreach(var style in new[]{NacarAttackPose.Style.Strike,NacarAttackPose.Style.Sweep,NacarAttackPose.Style.Bow,NacarAttackPose.Style.Cast})
             foreach(float time in new[]{0f,.20f,.32f,.70f})
             {
+                Set("attackStyle",style);
                 Set("attackWeight",NacarAttackPose.Weight(time));
                 type.GetMethod("ApplyAttackPose",Static).Invoke(null,new object[]{list});
                 camera.Render(); RenderTexture.active=target;
                 pixels.ReadPixels(new Rect(0,0,800,800),0,0); pixels.Apply();
-                File.WriteAllBytes(Path.Combine(output,"brann-attack-"+time.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)+".png"),pixels.EncodeToPNG());
+                File.WriteAllBytes(Path.Combine(output,"brann-"+style+"-"+time.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)+".png"),pixels.EncodeToPNG());
                 type.GetMethod("RestoreAttackPose",Static).Invoke(null,new object[]{list});
             }
             Debug.Log("NACAR_ATTACK_PREVIEWS_READY");
@@ -74,6 +76,13 @@ public static class NacarAttackPoseChecks
                NacarAttackPose.Weight(.20f)>=0 || NacarAttackPose.Weight(.32f)<.99f ||
                Mathf.Abs(Vector3.Dot(NacarAttackPose.Axis(Vector3.forward),Vector3.forward))>.001f)
                 throw new Exception("Curva de ataque inválida.");
+            if(NacarAttackPose.ForProfile("sweep")!=NacarAttackPose.Style.Sweep ||
+               NacarAttackPose.ForProfile("double-strike")!=NacarAttackPose.Style.Bow ||
+               NacarAttackPose.ForProfile("mark-strike")!=NacarAttackPose.Style.Cast ||
+               NacarAttackPose.ForProfile(null)!=NacarAttackPose.Style.Strike ||
+               NacarAttackPose.Twist(NacarAttackPose.Style.Sweep,1)<=NacarAttackPose.Twist(NacarAttackPose.Style.Strike,1) ||
+               NacarAttackPose.ArmDegrees(NacarAttackPose.Style.Bow,true)<=NacarAttackPose.ArmDegrees(NacarAttackPose.Style.Strike,true))
+                throw new Exception("Estilos de ataque inválidos.");
             root=UnityEngine.Object.Instantiate(Resources.Load<GameObject>("Characters/Models/BrannRigged"));
             var type=typeof(NacarGameBootstrap);
             var actorType=type.GetNestedType("VisualActor",BindingFlags.NonPublic);

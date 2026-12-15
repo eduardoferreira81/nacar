@@ -2,6 +2,36 @@ using UnityEngine;
 
 public static class NacarAttackPose
 {
+    public enum Style { Strike, Sweep, Bow, Cast }
+
+    public static Style ForProfile(string profile)
+    {
+        switch(profile)
+        {
+            case "double-strike": return Style.Bow;
+            case "sweep": return Style.Sweep;
+            case "fracture-strike": case "resonance-strike": case "mark-strike": return Style.Cast;
+            default: return Style.Strike;
+        }
+    }
+
+    // Positive and negative weights represent the strike and its anticipation.
+    public static float Twist(Style style,float weight)
+    {
+        float degrees=style==Style.Sweep?34f:style==Style.Bow?-22f:style==Style.Cast?9f:17f;
+        return degrees*weight;
+    }
+
+    public static float ArmDegrees(Style style,bool left)
+    {
+        switch(style)
+        {
+            case Style.Bow: return left?48f:18f;
+            case Style.Sweep: return left?-22f:39f;
+            case Style.Cast: return left?14f:32f;
+            default: return left?-13f:25f;
+        }
+    }
     public const float Duration=.46f;
     public static float Weight(float progress)
     {

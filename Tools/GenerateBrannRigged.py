@@ -21,7 +21,9 @@ def build():
         ("gold",(.72,.43,.16),.76,.28),("edge",(.93,.69,.31),.72,.24),
         ("leather",(.14,.055,.045),.12,.58),("cloth",(.28,.10,.39),.15,.53),
         ("skin",(.48,.25,.15),0,.48),("hair",(.15,.075,.065),.12,.62),
-        ("violet",(.44,.19,.75),.35,.22),("eye",(.88,.76,.56),.05,.38)]:
+        ("violet",(.44,.19,.75),.35,.22),("eye",(.61,.48,.34),.05,.38),
+        ("iris",(.09,.22,.24),.12,.27),("pupil",(.018,.014,.025),0,.3),
+        ("hairlight",(.25,.12,.085),.10,.52),("lip",(.32,.13,.095),0,.55)]:
         geo.MATS[key]=geo.make_material("Brann / "+key,color,metal,rough,
             (.29,.09,.65) if key=="violet" else None)
     arm=geo.build_armature()
@@ -61,22 +63,32 @@ def build():
         geo.segment("Greave "+suffix,knee,ankle,.105,"iron","shin."+suffix,.075)
         geo.sphere("Boot "+suffix,(side*.18,.08,.11),(.115,.23,.11),"steel","foot."+suffix)
     geo.segment("Neck",(0,0,1.59),(0,0,1.79),.11,"skin","neck")
-    geo.sphere("Head",(0,0,1.95),(.20,.17,.24),"skin","head")
-    geo.sphere("Hair crown",(0,-.03,2.11),(.22,.18,.15),"hair","head")
-    geo.sphere("Beard",(0,.13,1.80),(.15,.095,.18),"hair","head")
-    geo.sphere("Nose",(0,.174,1.94),(.047,.064,.069),"skin","head",20,14)
+    geo.sculpted_head("Carved face",(0,.012,1.99),"skin","head")
+    geo.sphere("Hair crown",(0,-.035,2.105),(.175,.163,.115),"hair","head")
+    for strand in range(-5,6):
+        x=strand*.026
+        geo.curved_tube("Swept hair strand",[(x,.087,2.115),(x*.90,.035,2.19),(x*.85,-.065,2.205),(x*.8,-.16,2.12)],.009,"hairlight","head",[.2,.9,.8,.1])
+    geo.sphere("Beard",(0,.12,1.855),(.133,.076,.115),"hair","head")
+    geo.curved_tube("Central beard braid",[(0,.175,1.87),(0,.19,1.79),(0,.18,1.71),(0,.16,1.66)],.058,"hair","head",[1,1,.65,.12])
+    geo.sphere("Nose bridge",(0,.154,1.995),(.025,.032,.068),"skin","head",20,14)
+    geo.sphere("Nose",(0,.175,1.958),(.039,.047,.032),"skin","head",20,14)
     geo.sphere("Moustache left",(-.067,.17,1.88),(.085,.043,.037),"hair","head")
     geo.sphere("Moustache right",(.067,.17,1.88),(.085,.043,.037),"hair","head")
     for strand in range(-3,4):
         x=strand*.035
-        geo.curved_tube("Carved beard braid",[(x,.203,1.86),(x*1.04,.218,1.80),(x*.7,.193,1.73),(x*.35,.16,1.67)],.015,"hair","head",[.7,1,.8,.15])
-    geo.torus("Beard clasp",(0,.17,1.70),.039,.012,"gold","head","horizontal",20,7)
+        geo.curved_tube("Carved beard braid",[(x,.19,1.87),(x*1.04,.20,1.81),(x*.65,.19,1.74),(x*.22,.17,1.68)],.010,"hairlight","head",[.2,1,.8,.1])
+    geo.torus("Beard clasp",(0,.17,1.705),.032,.009,"gold","head","horizontal",20,7)
     geo.torus("Hair band",(0,-.02,2.12),.19,.018,"gold","head","horizontal",36,8)
     for side in (-1,1):
-        geo.sphere("Eye",(side*.075,.154,1.99),(.044,.021,.023),"eye","head",16,10)
-        geo.sphere("Iris",(side*.075,.173,1.99),(.018,.009,.019),"violet","head",12,8)
-        geo.segment("Brow",(side*.12,.15,2.035),(side*.03,.17,2.04),.016,"hair","head")
-        geo.sphere("Ear",(side*.20,0,1.95),(.05,.07,.085),"skin","head",16,10)
+        geo.sphere("Nose wing",(side*.033,.164,1.946),(.021,.025,.017),"skin","head",14,10)
+        geo.sphere("Eye",(side*.067,.147,2.005),(.036,.019,.017),"eye","head",20,12)
+        geo.sphere("Iris",(side*.065,.164,2.005),(.012,.007,.014),"iris","head",16,10)
+        geo.sphere("Pupil",(side*.065,.17,2.005),(.005,.003,.009),"pupil","head",12,8)
+        geo.curved_tube("Upper eyelid",[(side*.032,.15,2.006),(side*.064,.165,2.022),(side*.094,.15,2.019),(side*.105,.14,2.004)],.006,"hair","head",[.2,1,.8,.1])
+        geo.curved_tube("Lower eyelid",[(side*.033,.15,2.001),(side*.067,.163,1.988),(side*.10,.144,2.001)],.006,"skin","head",[.2,1,.2])
+        geo.curved_tube("Brow",[(side*.025,.158,2.038),(side*.061,.16,2.048),(side*.099,.148,2.044),(side*.126,.128,2.03)],.014,"hair","head",[.7,1,.7,.1])
+        geo.sphere("Ear",(side*.157,.005,1.975),(.036,.047,.069),"skin","head",16,10)
+        geo.torus("Ear cuff",(side*.17,.022,1.938),.024,.006,"gold","head","front",20,7)
     # The hammer follows the forearm, preserving a rigid grip during the swing.
     bone="hand.R"
     geo.segment("Hammer haft",(.61,.13,.71),(.61,.13,1.93),.043,"leather",bone,.035)
