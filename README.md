@@ -162,3 +162,7 @@ A ficha compara o efeito atual e o próximo grau antes de gastar Selos e Conchas
 ## Navegação durante expedições
 
 Sair para outro menu encerra a sessão de combate. Turnos e efeitos pendentes verificam a sessão antes de continuar. As configurações de áudio pausam a expedição e permitem voltar ao mesmo combate, inclusive durante a transição de ondas.
+
+## Recuperação local do progresso
+
+Ao salvar, o jogo mantém duas versões de uma cópia local do progresso com verificação de integridade. A leitura recupera a versão válida mais recente e mantém compatibilidade com os dados antigos. A carga limita níveis e recursos e corrige referências inválidas na equipe e nas relíquias. A cópia usa as preferências locais da plataforma e não oferece sincronização entre dispositivos.

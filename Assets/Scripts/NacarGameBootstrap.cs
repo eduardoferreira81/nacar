@@ -691,6 +691,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void LoadGame()
     {
+        if(!armoryPreviewMode) RestoreProgressSnapshot();
         automaticTargetPolicy=(AutomaticTargetPolicy)Mathf.Clamp(PlayerPrefs.GetInt("nacar_auto_target_policy",0),0,2);
         if (PlayerPrefs.GetInt("nacar_initialized", 0) == 0)
         {
@@ -705,19 +706,21 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         else
         {
-            shells = PlayerPrefs.GetInt("nacar_shells", 420);
-            pearls = PlayerPrefs.GetInt("nacar_pearls", 8);
-            echoCores = PlayerPrefs.GetInt("nacar_echo_cores", 2);
-            tideMist = PlayerPrefs.GetInt("nacar_tide_mist", 3);
-            skillSeals = PlayerPrefs.GetInt("nacar_skill_seals", 4);
+            shells = Mathf.Max(0,PlayerPrefs.GetInt("nacar_shells", 420));
+            pearls = Mathf.Max(0,PlayerPrefs.GetInt("nacar_pearls", 8));
+            echoCores = Mathf.Max(0,PlayerPrefs.GetInt("nacar_echo_cores", 2));
+            tideMist = Mathf.Max(0,PlayerPrefs.GetInt("nacar_tide_mist", 3));
+            skillSeals = Mathf.Max(0,PlayerPrefs.GetInt("nacar_skill_seals", 4));
             stage = Mathf.Clamp(PlayerPrefs.GetInt("nacar_stage",1),1,Mathf.Max(1,CampaignStageCount));
-            highestUnlockedStage=Mathf.Clamp(PlayerPrefs.GetInt("nacar_unlocked_stage",stage),1,Mathf.Max(1,CampaignStageCount));
-            summons = PlayerPrefs.GetInt("nacar_summons", 0);
+            highestUnlockedStage=Mathf.Clamp(PlayerPrefs.GetInt("nacar_unlocked_stage",stage),stage,Mathf.Max(1,CampaignStageCount));
+            summons = Mathf.Max(0,PlayerPrefs.GetInt("nacar_summons", 0));
             ParseIds(PlayerPrefs.GetString("nacar_owned", "0,1,2"), owned);
             ParseIds(PlayerPrefs.GetString("nacar_crew", "0,1,2"), crew);
         }
-        if (crew.Count == 0) crew.AddRange(owned.Take(3));
         if (owned.Count == 0) owned.AddRange(new[] { 0, 1, 2 });
+        crew.RemoveAll(id=>!owned.Contains(id));
+        if(crew.Count>3) crew.RemoveRange(3,crew.Count-3);
+        if (crew.Count == 0) crew.AddRange(owned.Take(3));
         energy=PlayerPrefs.GetInt("nacar_energy",18);
         journeyContractClaimedDay=PlayerPrefs.GetInt("nacar_journey_contract_day",0);
         dailyTaskDayStamp=PlayerPrefs.GetInt("nacar_daily_task_day",CurrentLocalDayStamp());
@@ -734,11 +737,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         selectedHero = owned[0];
         foreach (var h in Roster)
         {
-            levels[h.id] = PlayerPrefs.GetInt("nacar_level_" + h.id, 1);
-            xp[h.id] = PlayerPrefs.GetInt("nacar_xp_" + h.id, 0);
-            ranks[h.id] = PlayerPrefs.GetInt("nacar_rank_" + h.id, Mathf.Clamp(Mathf.CeilToInt(levels[h.id] / 10f), 1, 6));
-            ascensions[h.id] = PlayerPrefs.GetInt("nacar_ascension_" + h.id, 0);
-            skillRanks[h.id] = PlayerPrefs.GetInt("nacar_skill_" + h.id, 1);
+            levels[h.id] = Mathf.Clamp(PlayerPrefs.GetInt("nacar_level_" + h.id, 1),1,60);
+            xp[h.id] = Mathf.Clamp(PlayerPrefs.GetInt("nacar_xp_" + h.id, 0),0,99);
+            ranks[h.id] = Mathf.Clamp(PlayerPrefs.GetInt("nacar_rank_" + h.id, Mathf.CeilToInt(levels[h.id] / 10f)),1,6);
+            ascensions[h.id] = Mathf.Clamp(PlayerPrefs.GetInt("nacar_ascension_" + h.id, 0),0,ranks[h.id]);
+            skillRanks[h.id] = Mathf.Clamp(PlayerPrefs.GetInt("nacar_skill_" + h.id, 1),1,5);
             levels[h.id] = Mathf.Clamp(levels[h.id], 1, ranks[h.id] * 10);
             heroHp[h.id] = h.hp;
             skillCooldown[h.id] = 0;
@@ -751,8 +754,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             foreach (string entry in savedRelicsV3.Split('|'))
             {
                 string[] fields = entry.Split(':'); int atk, hp, owner;
-                if (fields.Length == 7 && int.TryParse(fields[3], out atk) && int.TryParse(fields[4], out hp) && int.TryParse(fields[6], out owner))
-                    relics.Add(new Relic { id = relics.Count, name = fields[1], rarity = fields[2], attack = atk, health = hp, slot = fields[5], equippedHero = owner, detail = RelicDetail(atk, hp) });
+                if (fields.Length == 7 && int.TryParse(fields[3], out atk) && int.TryParse(fields[4], out hp) && int.TryParse(fields[6], out owner) &&
+                    !string.IsNullOrWhiteSpace(fields[1]) && rarityRates.Any(r=>r.name==fields[2]) && atk>=0 && hp>=0 && (atk>0 || hp>0))
+                {
+                    string slot=fields[5];
+                    if(slot!="Lente" && slot!="Casco" && slot!="Selo" && slot!="Legado") slot=atk>0 && hp>0?"Selo":atk>0?"Lente":"Casco";
+                    if(owner!=-2 && (!owned.Contains(owner) || relics.Any(r=>r.equippedHero==owner && r.slot==slot))) owner=-1;
+                    relics.Add(new Relic { id = relics.Count, name = fields[1], rarity = fields[2], attack = atk, health = hp, slot = slot, equippedHero = owner, detail = RelicDetail(atk, hp) });
+                }
             }
         }
         else if (!string.IsNullOrEmpty(savedRelics))
@@ -815,6 +824,70 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
     }
 
+    [Serializable]
+    private sealed class ProgressSnapshot
+    {
+        public string[] keys;
+        public string[] values;
+        public bool[] strings;
+    }
+
+    private static string ProgressChecksum(string value)
+    {
+        unchecked
+        {
+            uint hash=2166136261;
+            foreach(char c in value) { hash^=c; hash*=16777619; }
+            return hash.ToString("X8",CultureInfo.InvariantCulture);
+        }
+    }
+
+    private static bool TryReadSnapshot(string key,out ProgressSnapshot snapshot)
+    {
+        snapshot=null;
+        string envelope=PlayerPrefs.GetString(key,"");
+        if(envelope.Length<10 || envelope[8]!=':') return false;
+        string json=envelope.Substring(9);
+        if(envelope.Substring(0,8)!=ProgressChecksum(json)) return false;
+        try { snapshot=JsonUtility.FromJson<ProgressSnapshot>(json); }
+        catch(ArgumentException) { return false; }
+        return snapshot!=null && snapshot.keys!=null && snapshot.values!=null && snapshot.strings!=null &&
+            snapshot.keys.Length>0 && snapshot.keys.Length==snapshot.values.Length && snapshot.keys.Length==snapshot.strings.Length &&
+            snapshot.keys.All(k=>k!=null && k.StartsWith("nacar_",StringComparison.Ordinal));
+    }
+
+    private void RestoreProgressSnapshot()
+    {
+        ProgressSnapshot snapshot;
+        if(!TryReadSnapshot("nacar_progress_snapshot",out snapshot) && !TryReadSnapshot("nacar_progress_backup",out snapshot)) return;
+        for(int i=0;i<snapshot.keys.Length;i++)
+        {
+            if(snapshot.strings[i]) PlayerPrefs.SetString(snapshot.keys[i],snapshot.values[i]);
+            else
+            {
+                int value;
+                if(int.TryParse(snapshot.values[i],NumberStyles.Integer,CultureInfo.InvariantCulture,out value)) PlayerPrefs.SetInt(snapshot.keys[i],value);
+            }
+        }
+    }
+
+    private void WriteProgressSnapshot()
+    {
+        var integerKeys=new List<string>{"nacar_initialized","nacar_shells","nacar_pearls","nacar_echo_cores","nacar_tide_mist","nacar_skill_seals","nacar_stage","nacar_unlocked_stage","nacar_relic_milestone_stage","nacar_energy","nacar_journey_contract_day","nacar_daily_task_day","nacar_daily_summons","nacar_daily_improvements","nacar_daily_claimed","nacar_shop_day","nacar_shop_purchases","nacar_summons","nacar_auto_target_policy"};
+        foreach(Hero h in Roster)
+            foreach(string prefix in new[]{"nacar_level_","nacar_xp_","nacar_rank_","nacar_ascension_","nacar_skill_"}) integerKeys.Add(prefix+h.id);
+        for(int i=1;i<=CampaignStageCount;i++) integerKeys.Add("nacar_stage_stars_"+i.ToString("D4"));
+        string[] stringKeys={"nacar_energy_tick","nacar_owned","nacar_crew","nacar_relic_attack","nacar_relics_v2","nacar_relics_v3"};
+        var keys=integerKeys.Where(PlayerPrefs.HasKey).Concat(stringKeys.Where(PlayerPrefs.HasKey)).ToArray();
+        var stringSet=new HashSet<string>(stringKeys);
+        var snapshot=new ProgressSnapshot{keys=keys,strings=keys.Select(stringSet.Contains).ToArray(),
+            values=keys.Select(k=>stringSet.Contains(k)?PlayerPrefs.GetString(k,""):PlayerPrefs.GetInt(k,0).ToString(CultureInfo.InvariantCulture)).ToArray()};
+        string json=JsonUtility.ToJson(snapshot);
+        ProgressSnapshot previous;
+        if(TryReadSnapshot("nacar_progress_snapshot",out previous)) PlayerPrefs.SetString("nacar_progress_backup",PlayerPrefs.GetString("nacar_progress_snapshot"));
+        PlayerPrefs.SetString("nacar_progress_snapshot",ProgressChecksum(json)+":"+json);
+    }
+
     private void SaveGame()
     {
         if(armoryPreviewMode) return;
@@ -837,6 +910,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PlayerPrefs.SetInt("nacar_shop_purchases",shopPurchases);
         PlayerPrefs.SetString("nacar_energy_tick", energyLastRechargeUnix.ToString());
         PlayerPrefs.SetInt("nacar_summons", summons);
+        PlayerPrefs.SetInt("nacar_auto_target_policy",(int)automaticTargetPolicy);
         PlayerPrefs.SetString("nacar_owned", string.Join(",", owned.Select(x => x.ToString()).ToArray()));
         PlayerPrefs.SetString("nacar_crew", string.Join(",", crew.Select(x => x.ToString()).ToArray()));
         PlayerPrefs.SetString("nacar_relic_attack", string.Join(",", relics.Select(x => x.attack.ToString()).ToArray()));
@@ -847,6 +921,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         foreach (var pair in ranks) PlayerPrefs.SetInt("nacar_rank_" + pair.Key, pair.Value);
         foreach (var pair in ascensions) PlayerPrefs.SetInt("nacar_ascension_" + pair.Key, pair.Value);
         foreach (var pair in skillRanks) PlayerPrefs.SetInt("nacar_skill_" + pair.Key, pair.Value);
+        WriteProgressSnapshot();
         PlayerPrefs.Save();
     }
 
@@ -4060,8 +4135,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void CycleAutomaticTargetPolicy()
     {
         automaticTargetPolicy=(AutomaticTargetPolicy)(((int)automaticTargetPolicy+1)%3);
-        PlayerPrefs.SetInt("nacar_auto_target_policy",(int)automaticTargetPolicy);
-        PlayerPrefs.Save();
+        SaveGame();
         PlaySfx("ui-shell-click-v01");
         notice="Prioridade automática: "+AutomaticTargetPolicyLabel()+".";
         RenderPage();
