@@ -4019,9 +4019,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             heroPortraits[hero.id]=texture;
         }
         if(texture==null) return false;
-        var go=new GameObject("Portrait - "+hero.name,typeof(RectTransform),typeof(RawImage));
+        var go=new GameObject("Portrait - "+hero.name,typeof(RectTransform),typeof(NacarPortraitImage));
         go.transform.SetParent(parent,false);
-        var image=go.GetComponent<RawImage>(); image.texture=texture; image.color=Color.white; image.raycastTarget=false;
+        var image=go.GetComponent<NacarPortraitImage>(); image.SetPortrait(texture); image.color=Color.white; image.raycastTarget=false;
         Position(image.rectTransform,anchorMin,anchorMax,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         return true;
     }
