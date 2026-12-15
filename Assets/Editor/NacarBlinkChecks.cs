@@ -9,6 +9,7 @@ public static class NacarBlinkChecks
     {
         NacarEshiraAssetSetup.PrepareEshiraCharacterFromCommandLine();
         NacarEshiraAssetSetup.PrepareNemiCharacterFromCommandLine();
+        NacarEshiraAssetSetup.PrepareTaviFromCommandLine();
         RunFromCommandLine();
     }
 
@@ -16,14 +17,14 @@ public static class NacarBlinkChecks
     {
         try
         {
-            foreach(string name in new[]{"Eshira","Nemi"})
+            foreach(string name in new[]{"Eshira","Nemi","Tavi"})
             {
                 var prefab=Resources.Load<GameObject>("Characters/Models/"+name+"Rigged");
                 if(prefab==null) throw new Exception("Prefab ausente: "+name);
                 var animator=prefab.GetComponentInChildren<Animator>(true);
                 if(animator==null || animator.runtimeAnimatorController==null) throw new Exception("Animator ausente: "+name);
                 var clips=animator.runtimeAnimatorController.animationClips;
-                foreach(string state in new[]{"Idle","Cast"})
+                foreach(string state in new[]{"Idle",name=="Tavi"?"Attack":"Cast"})
                 {
                     var clip=clips.FirstOrDefault(c=>c.name==state);
                     if(clip==null) throw new Exception("Clip ausente: "+name+"/"+state);
