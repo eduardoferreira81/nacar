@@ -216,7 +216,8 @@ def main():
         bake_anim=True,bake_anim_use_all_actions=True,bake_anim_use_nla_strips=False,
         bake_anim_force_startend_keying=True,bake_anim_step=1.0,
         bake_anim_simplify_factor=1.0,path_mode="AUTO",embed_textures=False)
-    bpy.ops.render.render(write_still=True)
+    if os.environ.get("NACAR_SKIP_PORTRAIT") != "1":
+        bpy.ops.render.render(write_still=True)
     print("SALINE_GUARDIAN_ASSET",source_path,fbx_path,
           {"bones":len(arm.data.bones),"skinned_meshes":sum(1 for obj in bpy.context.scene.objects if obj.type=="MESH"),
            "actions":[action.name for action in bpy.data.actions]})

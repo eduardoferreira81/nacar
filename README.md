@@ -1,5 +1,9 @@
 # Nácar: Ecos da Corrente
 
+## UVs dos modelos
+
+O gerador compartilhado aplica projeção por faces quando a malha não possui UVs utilizáveis. `Tools/CharacterSurfaceUV.py` preserva a topologia e os pesos do rig. O Guardião de Sal foi regenerado com UVs para receber os materiais de superfície. `NacarSurfaceChecks.RunFromCommandLine` verifica os UVs dos prefabs rigados. A projeção pode apresentar emendas nas bordas e ainda requer revisão artística em close.
+
 ## Caminhada nos percursos
 
 A orientação dos navegantes acompanha a tangente da curva e a cadência usa a distância percorrida. Um único integrante da formação marca os passos sonoros para evitar sobreposição. `footstepSurface` seleciona o som regional de pedra, ardósia ou tempestade. Os sons são gerados por `Tools/GenerateTravelFootsteps.py`. A caminhada continua procedural e ainda não ajusta os pés ao relevo.

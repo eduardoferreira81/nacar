@@ -44,6 +44,18 @@ public static class NacarSurfaceChecks
                NacarCharacterSurfaces.Surface("Nemi satchel - weathered leather")!="leather" ||
                NacarCharacterSurfaces.Surface("Bronze - aged meridian brass")!="brass")
                 throw new Exception("Classificação de materiais de personagens inválida.");
+            foreach(string guid in AssetDatabase.FindAssets("t:Prefab",new[]{"Assets/Resources/Characters/Models"}))
+            {
+                var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid));
+                foreach(var renderer in prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    var mesh=renderer.sharedMesh;
+                    if(mesh==null || mesh.uv.Length!=mesh.vertexCount) throw new Exception("UVs ausentes: "+prefab.name);
+                    var uv=mesh.uv; bool spread=false;
+                    foreach(var point in uv) if((point-uv[0]).sqrMagnitude>.001f) { spread=true; break; }
+                    if(!spread) throw new Exception("UVs degeneradas: "+prefab.name);
+                }
+            }
             var source=Resources.Load<GameObject>("Characters/Models/NemiRigged");
             var instance=UnityEngine.Object.Instantiate(source);
             try

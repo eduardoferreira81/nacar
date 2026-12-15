@@ -12,7 +12,11 @@ import bpy
 import bmesh
 import math
 import os
+import sys
 from mathutils import Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from CharacterSurfaceUV import ensure_surface_uv
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -378,6 +382,7 @@ def join_skin_meshes(objects):
     if len(armature_modifiers)>1:
         for modifier in armature_modifiers[1:]:
             result.modifiers.remove(modifier)
+    ensure_surface_uv(result.data)
     return result
 
 
