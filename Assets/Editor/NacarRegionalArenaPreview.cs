@@ -641,7 +641,21 @@ public static class NacarRegionalArenaPreview
                 typeof(NacarGameBootstrap).GetMethod("ApplyHealingSpiralPose",BindingFlags.Static|BindingFlags.NonPublic)
                     .Invoke(null,new object[]{motes,.68f});
             }
-            camera.Render();
+            var grade=camera.GetComponent<NacarBattleGrade>();
+            bool gradeEnabled=grade!=null && grade.enabled;
+            if(gradeEnabled) grade.enabled=false;
+            try { camera.Render(); }
+            finally { if(gradeEnabled) grade.enabled=true; }
+            if(grade!=null)
+            {
+                var graded=RenderTexture.GetTemporary(target.descriptor);
+                try
+                {
+                    grade.Apply(target,graded);
+                    Graphics.Blit(graded,target);
+                }
+                finally { RenderTexture.ReleaseTemporary(graded); }
+            }
             RenderTexture.active=target;
             pixels.ReadPixels(new Rect(0,0,target.width,target.height),0,0);
             pixels.Apply();

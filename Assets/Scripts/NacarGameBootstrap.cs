@@ -579,6 +579,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private readonly Dictionary<int,GameObject> wardVisuals = new Dictionary<int,GameObject>();
     private readonly Dictionary<int,Texture2D> heroPortraits = new Dictionary<int,Texture2D>();
     private Texture2D illustratedShadowTexture;
+    private Material crewContactMaterial, enemyContactMaterial;
+
+    private void OnDestroy()
+    {
+        if(crewContactMaterial!=null) Destroy(crewContactMaterial);
+        if(enemyContactMaterial!=null) Destroy(enemyContactMaterial);
+        if(illustratedShadowTexture!=null) Destroy(illustratedShadowTexture);
+    }
     private readonly Dictionary<int,Texture2D> heroBattleArt = new Dictionary<int,Texture2D>();
     private readonly Dictionary<int,Sprite> battleSprites = new Dictionary<int,Sprite>();
     private readonly Dictionary<string,AudioClip> audioClips = new Dictionary<string,AudioClip>();
@@ -624,6 +632,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private float musicMix=1f;
     private float sfxMix=1f;
     private float skillMix=1f;
+    private bool battleColorEnabled=true;
     private AudioSource skillSource;
     private Page pageBeforeSettings=Page.Bastion;
     private readonly List<Button> footerButtons=new List<Button>();
@@ -1458,6 +1467,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if (gameCamera == null) gameCamera = FindObjectOfType<Camera>();
         if (gameCamera == null) gameCamera = new GameObject("Main Camera").AddComponent<Camera>();
         gameCamera.tag = "MainCamera";
+        if(gameCamera.GetComponent<NacarBattleGrade>()==null) gameCamera.gameObject.AddComponent<NacarBattleGrade>();
         orthographicCameraPreview = Environment.GetEnvironmentVariable("NACAR_CAMERA_ORTHOGRAPHIC") == "1";
         gameCamera.clearFlags = CameraClearFlags.SolidColor;
         gameCamera.backgroundColor = new Color(.34f,.54f,.61f);
@@ -2291,6 +2301,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void SetWorldMode(bool battle,bool harborVisible=true)
     {
         CampaignRegionRecord activeRegion=CurrentBattleRegion();
+        if(gameCamera!=null)
+        {
+            var grade=gameCamera.GetComponent<NacarBattleGrade>();
+            if(grade!=null) grade.Configure(battleColorEnabled && battle && page!=Page.Summon,activeRegion==null?null:activeRegion.key);
+        }
         if(battle && page!=Page.Summon) LoadRegionalArenaModels(activeRegion);
         bool regionalBattleSky=battle && page!=Page.Summon && activeRegion!=null &&
             (!string.IsNullOrWhiteSpace(activeRegion.arenaPrefabResource) ||
@@ -2781,18 +2796,32 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         var eyebrow=MakeText(content,"Settings eyebrow",12,gold,TextAnchor.MiddleLeft,FontStyle.Bold); eyebrow.text="BASTIÃO   /   PREFERÊNCIAS";
         Position(eyebrow.rectTransform,new Vector2(.045f,.88f),new Vector2(.68f,.94f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-        var title=MakeText(content,"Settings title",34,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text="Som do arquipélago";
+        var title=MakeText(content,"Settings title",34,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text="Preferências";
         Position(title.rectTransform,new Vector2(.045f,.78f),new Vector2(.68f,.88f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var intro=MakeText(content,"Settings introduction",15,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
-        intro.text="Ajuste a música e os efeitos. A batalha fica pausada enquanto este painel estiver aberto.";
+        intro.text="Ajuste o áudio e a imagem. A batalha fica pausada enquanto este painel estiver aberto.";
         Position(intro.rectTransform,new Vector2(.045f,.71f),new Vector2(.78f,.78f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         RenderVolumeCard(content,new Vector2(.045f,.26f),new Vector2(.34f,.65f),"MÚSICA E AMBIÊNCIA","Trilha contínua e temas de vitória.",musicMix,new Color(.50f,.79f,.73f),SetMusicMix);
         RenderVolumeCard(content,new Vector2(.355f,.26f),new Vector2(.65f,.65f),"EFEITOS SONOROS","Interface, golpes e impactos.",sfxMix,new Color(.88f,.68f,.39f),SetSfxMix);
         RenderVolumeCard(content,new Vector2(.665f,.26f),new Vector2(.96f,.65f),"TÉCNICAS","Sons das habilidades especiais.",skillMix,new Color(.67f,.64f,.94f),SetSkillMix);
         var sample=MakeButton(content,"OUVIR TÉCNICA",new Color(.22f,.21f,.34f),ink,13,()=>PlaySfx(SkillAudioKey("resonance-strike")));
         Position(sample.GetComponent<RectTransform>(),new Vector2(.70f,.17f),new Vector2(.93f,.24f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var image=MakeButton(content,battleColorEnabled?"COR DE COMBATE  ·  ATIVA":"COR DE COMBATE  ·  DESLIGADA",
+            new Color(.055f,.17f,.18f,.96f),gold,13,ToggleBattleColor);
+        Position(image.GetComponent<RectTransform>(),new Vector2(.045f,.15f),new Vector2(.34f,.23f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var back=MakeButton(content,"VOLTAR",new Color(.055f,.15f,.16f,.96f),gold,14,()=>ChangePage(pageBeforeSettings));
         Position(back.GetComponent<RectTransform>(),new Vector2(.39f,.13f),new Vector2(.61f,.13f),new Vector2(.5f,0),new Vector2(0,8),new Vector2(0,56));
+    }
+
+    private void ToggleBattleColor()
+    {
+        battleColorEnabled=!battleColorEnabled;
+        PlayerPrefs.SetInt("nacar_battle_color",battleColorEnabled?1:0);
+        PlayerPrefs.Save();
+        var grade=gameCamera==null?null:gameCamera.GetComponent<NacarBattleGrade>();
+        var region=CurrentBattleRegion();
+        if(grade!=null) grade.Configure(battleColorEnabled && pageBeforeSettings==Page.Expedition,region==null?null:region.key);
+        RenderPage();
     }
 
     private void RenderVolumeCard(Transform parent,Vector2 min,Vector2 max,string heading,string description,float initial,Color accent,Action<float> changed)
@@ -4378,6 +4407,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 model.localScale=Vector3.one*h.riggedModelScale*displayScale;
                 Animator animator=model.GetComponentInChildren<Animator>(true);
                 if(animator!=null) animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
+                AddIllustratedGroundShadow(model,false,true);
                 return new VisualActor{root=model,home=position,baseScale=model.localScale,baseRotation=model.rotation,phase=id*.85f,id=id,enemy=false,billboard=false};
             }
             Debug.LogWarning("Modelo 3D ausente para "+h.name+": "+h.riggedModelResource);
@@ -4522,27 +4552,32 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         return new VisualActor{root=root,home=position,baseScale=root.localScale,baseRotation=root.rotation,phase=id*.85f,id=id,enemy=enemy,billboard=true};
     }
 
-    private void AddIllustratedGroundShadow(Transform actor,bool enemy)
+    private void AddIllustratedGroundShadow(Transform actor,bool enemy,bool rigged=false)
     {
         Material spriteBase=Resources.Load<Material>("NacarSprite");
         if(spriteBase==null) return;
         var shadow=GameObject.CreatePrimitive(PrimitiveType.Quad);
         shadow.name="Soft contact shadow";
         shadow.transform.SetParent(actor,false);
-        shadow.transform.localPosition=new Vector3(0,.105f,0);
+        shadow.transform.localPosition=new Vector3(0,rigged?.025f:.105f,0);
         shadow.transform.localRotation=Quaternion.Euler(-90f,0,0);
-        shadow.transform.localScale=new Vector3(1.55f,.76f,1f);
+        shadow.transform.localScale=rigged?new Vector3(1.05f,.62f,1f):new Vector3(1.55f,.76f,1f);
         var collider=shadow.GetComponent<Collider>();
         if(collider!=null)
         {
             if(Application.isPlaying) Destroy(collider);
             else DestroyImmediate(collider);
         }
-        var material=new Material(spriteBase);
-        material.mainTexture=IllustratedShadowTexture();
-        material.color=enemy?new Color(.13f,.052f,.038f,.42f):new Color(.018f,.06f,.068f,.39f);
+        var material=enemy?enemyContactMaterial:crewContactMaterial;
+        if(material==null)
+        {
+            material=new Material(spriteBase);
+            material.mainTexture=IllustratedShadowTexture();
+            material.color=enemy?new Color(.13f,.052f,.038f,.42f):new Color(.018f,.06f,.068f,.39f);
+            if(enemy) enemyContactMaterial=material; else crewContactMaterial=material;
+        }
         var renderer=shadow.GetComponent<Renderer>();
-        renderer.material=material;
+        renderer.sharedMaterial=material;
         renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         renderer.receiveShadows=false;
     }
@@ -4594,6 +4629,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 model.localScale=Vector3.one*modelScale;
                 var animator=model.GetComponentInChildren<Animator>(true);
                 if(animator!=null) animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
+                AddIllustratedGroundShadow(model,true,true);
                 return new VisualActor{root=model,home=position,baseScale=model.localScale,
                     baseRotation=model.rotation,phase=id*1.6f,id=id,enemy=true,billboard=false};
             }
@@ -6329,6 +6365,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         if(gameCamera==null) return;
         musicMix=Mathf.Clamp01(PlayerPrefs.GetFloat("nacar_music_mix",1f));
+        battleColorEnabled=PlayerPrefs.GetInt("nacar_battle_color",1)!=0;
         sfxMix=Mathf.Clamp01(PlayerPrefs.GetFloat("nacar_sfx_mix",1f));
         if(gameCamera.GetComponent<AudioListener>()==null && FindObjectOfType<AudioListener>()==null)
             gameCamera.gameObject.AddComponent<AudioListener>();
