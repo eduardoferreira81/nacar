@@ -751,8 +751,17 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private bool sweepConfirmation;
     private float campaignAtlasScroll=1f;
     private RouteCondition CurrentRouteCondition { get { return RouteConditions[Mathf.Clamp((CombatRoute-1)%StagesPerRegion,0,RouteConditions.Length-1)]; } }
-    private int RouteEnemyDamage(int damage) { return Mathf.RoundToInt(damage*CurrentRouteCondition.damage*(huntActive?NacarExpeditionRules.Damage(huntTier):1f)); }
+    private int RouteEnemyDamage(int damage) { return Mathf.RoundToInt(damage*CurrentRouteCondition.damage*(huntActive?NacarExpeditionRules.Damage(huntTier):NacarCampaignDifficulty.Damage(campaignDifficulty))); }
     private int highestUnlockedStage=1;
+    private int campaignDifficulty, previewDifficulty;
+    private readonly int[] difficultyProgress={1,1,1};
+    private int DifficultyProgress(int difficulty) { return difficulty==0?highestUnlockedStage:difficultyProgress[NacarCampaignDifficulty.Clamp(difficulty)]; }
+    private bool DifficultyUnlocked(int difficulty)
+    {
+        if(difficulty==0) return true;
+        if(difficulty<0 || difficulty>=NacarCampaignDifficulty.Count) return false;
+        return NacarCampaignDifficulty.Unlocked(difficulty,PlayerPrefs.GetInt(NacarCampaignDifficulty.StarsKey(CampaignStageCount,difficulty-1),0)>0);
+    }
     private int CampaignStageCount { get { return CampaignRegions.Length*StagesPerRegion; } }
     private readonly int[] enemySkillCooldown=new int[2];
     private const int MaxEnergy=20;
@@ -827,7 +836,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     [Serializable]
     private sealed class BattleCheckpoint
     {
-        public int version=1,stage,huntRegion,huntTier,wave,round,active,selected,marked;
+        public int version=1,stage,huntRegion,huntTier,wave,round,active,selected,marked,difficulty;
         public bool hunt,bossCharged,revivalUsed;
         public int[] crew,heroHealth,wards,wardOwners,skills,tactics,enemies,enemySkills,drag,fracture,actorsDone,chargeNeeded,meterIds;
         public float[] meters;
@@ -848,7 +857,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
            c.meterIds.Distinct().Count()!=c.meterIds.Length || c.meters.Any(v=>float.IsNaN(v)||float.IsInfinity(v)||v<0) ||
            c.heroHealth.Any(v=>v<0) || c.enemies.Any(v=>v<0) || !c.heroHealth.Any(v=>v>0) || !c.enemies.Any(v=>v>0)) return false;
         bool Actor(int id)=>c.crew.Contains(id) || id==-1 || id==-2;
-        return (!c.hunt || (HuntRegionUnlocked(c.huntRegion) && c.huntTier>=1 && c.huntTier<=NacarExpeditionRules.MaxTier)) &&
+        return c.difficulty>=0 && c.difficulty<NacarCampaignDifficulty.Count && (c.hunt || DifficultyUnlocked(c.difficulty)) &&
+               (!c.hunt || (HuntRegionUnlocked(c.huntRegion) && c.huntTier>=1 && c.huntTier<=NacarExpeditionRules.MaxTier)) &&
                Actor(c.active) && c.meterIds.All(Actor) && c.actorsDone.All(Actor) && c.chargeNeeded.All(c.crew.Contains) &&
                c.wardOwners.All(id=>id==0 || c.crew.Contains(id)) &&
                c.wards.All(v=>v>=0) && c.skills.All(v=>v>=0) && c.tactics.All(v=>v>=0) &&
@@ -862,7 +872,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(!battleStarted || victoryPending || !crew.Any(id=>heroHp.ContainsKey(id) && heroHp[id]>0) || !enemyHp.Any(h=>h>0)) return;
         int[] ids=crew.ToArray();
         var meters=combatTurnMeters.OrderBy(p=>p.Key).ToArray();
-        checkpoint=new BattleCheckpoint {stage=stage,hunt=huntActive,huntRegion=huntRegion,huntTier=huntTier,wave=campaignWave,
+        checkpoint=new BattleCheckpoint {stage=stage,difficulty=campaignDifficulty,hunt=huntActive,huntRegion=huntRegion,huntTier=huntTier,wave=campaignWave,
             round=round,active=activeTurnActor,selected=selectedTarget,marked=markedEnemy,bossCharged=bossAttackCharged,revivalUsed=revivalUsed,
             crew=ids,heroHealth=ids.Select(id=>heroHp[id]).ToArray(),wards=ids.Select(id=>wardPoints[id]).ToArray(),
             wardOwners=ids.Select(id=>wardSources.ContainsKey(id)?wardSources[id]:0).ToArray(),
@@ -884,7 +894,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         var c=checkpoint;
         if(!ValidCheckpoint(c)) { ClearBattleCheckpoint(); return false; }
-        stage=c.stage; huntActive=c.hunt; huntRegion=c.huntRegion; huntTier=c.huntTier;
+        stage=c.stage; campaignDifficulty=c.difficulty; huntActive=c.hunt; huntRegion=c.huntRegion; huntTier=c.huntTier;
         crew.Clear(); crew.AddRange(c.crew);
         campaignWave=c.wave; round=c.round; activeTurnActor=c.active; selectedTarget=c.selected; markedEnemy=c.marked;
         battleSession++; battleStarted=true; victoryPending=false; playerResolving=false;
@@ -1360,7 +1370,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             tideMist = Mathf.Max(0,PlayerPrefs.GetInt("nacar_tide_mist", 3));
             skillSeals = Mathf.Max(0,PlayerPrefs.GetInt("nacar_skill_seals", 4));
             stage = Mathf.Clamp(PlayerPrefs.GetInt("nacar_stage",1),1,Mathf.Max(1,CampaignStageCount));
-            highestUnlockedStage=Mathf.Clamp(PlayerPrefs.GetInt("nacar_unlocked_stage",stage),stage,Mathf.Max(1,CampaignStageCount));
+            highestUnlockedStage=Mathf.Clamp(PlayerPrefs.GetInt("nacar_unlocked_stage",stage),1,Mathf.Max(1,CampaignStageCount));
+            for(int d=1;d<NacarCampaignDifficulty.Count;d++)
+                difficultyProgress[d]=Mathf.Clamp(PlayerPrefs.GetInt("nacar_difficulty_"+d+"_progress",1),1,Mathf.Max(1,CampaignStageCount));
+            campaignDifficulty=NacarCampaignDifficulty.Clamp(PlayerPrefs.GetInt("nacar_campaign_difficulty",0));
+            if(!DifficultyUnlocked(campaignDifficulty)) campaignDifficulty=0;
+            stage=Mathf.Min(stage,DifficultyProgress(campaignDifficulty));
             summons = Mathf.Max(0,PlayerPrefs.GetInt("nacar_summons", 0));
             ParseIds(PlayerPrefs.GetString("nacar_owned", "0,1,2"), owned);
             ParseIds(PlayerPrefs.GetString("nacar_favorites", ""), favoriteHeroes);
@@ -1563,6 +1578,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private static void ProgressKeys(List<string> integerKeys,List<string> stringKeys)
     {
         integerKeys.AddRange(new[]{"nacar_initialized","nacar_shells","nacar_pearls","nacar_echo_cores","nacar_tide_mist","nacar_skill_seals","nacar_stage","nacar_unlocked_stage","nacar_relic_milestone_stage","nacar_energy","nacar_observed_day","nacar_journey_contract_day","nacar_daily_task_day","nacar_daily_summons","nacar_daily_improvements","nacar_daily_claimed","nacar_shop_day","nacar_shop_purchases","nacar_summons","nacar_auto_target_policy"});
+        integerKeys.Add("nacar_campaign_difficulty");
+        for(int d=1;d<NacarCampaignDifficulty.Count;d++) integerKeys.Add("nacar_difficulty_"+d+"_progress");
+        for(int d=1;d<NacarCampaignDifficulty.Count;d++)
+            for(int i=1;i<=CampaignRegions.Length*StagesPerRegion;i++) integerKeys.Add(NacarCampaignDifficulty.StarsKey(i,d));
         integerKeys.Add("nacar_battle_speed");
         for(int region=0;region<CampaignRegions.Length;region++) integerKeys.Add("nacar_hunt_best_"+region);
         foreach(Hero h in Roster)
@@ -1611,6 +1630,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PlayerPrefs.SetInt("nacar_skill_seals", skillSeals);
         PlayerPrefs.SetInt("nacar_stage", stage);
         PlayerPrefs.SetInt("nacar_unlocked_stage",highestUnlockedStage);
+        PlayerPrefs.SetInt("nacar_campaign_difficulty",campaignDifficulty);
+        for(int d=1;d<NacarCampaignDifficulty.Count;d++) PlayerPrefs.SetInt("nacar_difficulty_"+d+"_progress",difficultyProgress[d]);
         PlayerPrefs.SetInt("nacar_relic_milestone_stage", relicMilestoneStage);
         PlayerPrefs.SetInt("nacar_energy", energy);
         PlayerPrefs.SetInt("nacar_observed_day",CurrentLocalDayStamp());
@@ -3020,7 +3041,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(next!=Page.Armory) pendingRelicUpgrade=-1;
         if(next!=Page.Armory) pendingRelicSalvage=-1;
         if(next!=Page.Codex) codexSelected=-1;
-        if(next==Page.Campaign) previewRoute=stage;
+        if(next==Page.Campaign) { previewDifficulty=campaignDifficulty; previewRoute=stage; }
         if(next!=Page.Campaign) sweepConfirmation=false;
         if(next!=Page.Shop) pendingShopOffer=-1;
         Time.timeScale=NacarBattleSpeed.TimeScale(next==Page.Settings,next==Page.Expedition,battleSpeed);
@@ -3332,13 +3353,24 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void RenderCampaign()
     {
-        if(previewRoute<1 || previewRoute>highestUnlockedStage) previewRoute=stage;
+        if(previewRoute<1 || previewRoute>DifficultyProgress(previewDifficulty)) previewRoute=1;
         var title=MakeText(content,"Campaign map title",32,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
         title.text="Atlas das Correntes";
         Position(title.rectTransform,new Vector2(.05f,.79f),new Vector2(.73f,.90f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var subtitle=MakeText(content,"Campaign map progress",15,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
-        subtitle.text="FASE "+highestUnlockedStage+" / "+CampaignStageCount+" DESBLOQUEADA  ·  Selecione uma rota para iniciar ou repetir.";
-        Position(subtitle.rectTransform,new Vector2(.05f,.73f),new Vector2(.92f,.80f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        subtitle.text="FASE "+DifficultyProgress(previewDifficulty)+" / "+CampaignStageCount+"  ·  Selecione a rota.";
+        Position(subtitle.rectTransform,new Vector2(.05f,.73f),new Vector2(.49f,.79f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        for(int d=0;d<NacarCampaignDifficulty.Count;d++)
+        {
+            int difficulty=d;
+            bool unlocked=DifficultyUnlocked(d);
+            var tab=MakeButton(content,NacarCampaignDifficulty.Names[d]+(unlocked?"":" · FECHADO"),
+                d==previewDifficulty?new Color(.48f,.34f,.23f):new Color(.09f,.24f,.25f),unlocked?ink:muted,11,()=>
+                { previewDifficulty=difficulty; previewRoute=1; sweepConfirmation=false; RenderPage(); });
+            float x=.50f+d*.15f;
+            Position(tab.GetComponent<RectTransform>(),new Vector2(x,.73f),new Vector2(x+.145f,.79f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            tab.interactable=unlocked;
+        }
         var viewport=MakePanel(content,"Campaign atlas viewport",new Color(.01f,.04f,.045f,.02f));
         Position(viewport.rectTransform,new Vector2(.05f,.17f),new Vector2(.95f,.60f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var mask=viewport.gameObject.AddComponent<Mask>(); mask.showMaskGraphic=false;
@@ -3363,12 +3395,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             for(int j=0;j<StagesPerRegion;j++)
             {
                 int route=regionIndex*StagesPerRegion+j+1;
-                int stars=Mathf.Clamp(PlayerPrefs.GetInt("nacar_stage_stars_"+route.ToString("D4"),0),0,3);
-                string caption=route.ToString("00")+"\n"+(stars>0?new string('★',stars):route<=highestUnlockedStage?"ABERTA":"FECHADA");
-                var button=MakeButton(row.transform,caption,route==previewRoute?new Color(.48f,.34f,.23f):new Color(.09f,.24f,.25f),route<=highestUnlockedStage?ink:muted,12,()=>{previewRoute=route;sweepConfirmation=false; RenderPage();});
+                int stars=Mathf.Clamp(PlayerPrefs.GetInt(NacarCampaignDifficulty.StarsKey(route,previewDifficulty),0),0,3);
+                int available=DifficultyProgress(previewDifficulty);
+                string caption=route.ToString("00")+"\n"+(stars>0?new string('★',stars):route<=available?"ABERTA":"FECHADA");
+                var button=MakeButton(row.transform,caption,route==previewRoute?new Color(.48f,.34f,.23f):new Color(.09f,.24f,.25f),route<=available?ink:muted,12,()=>{previewRoute=route;sweepConfirmation=false; RenderPage();});
                 float x=.31f+j*.097f;
                 Position(button.GetComponent<RectTransform>(),new Vector2(x,.12f),new Vector2(x+.09f,.88f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
-                button.interactable=route<=highestUnlockedStage;
+                button.interactable=route<=available;
             }
         }
         scroll.verticalNormalizedPosition=campaignAtlasScroll;
@@ -3392,14 +3425,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             Position(briefingText.rectTransform,new Vector2(x,.10f),new Vector2(x+.31f,.90f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         }
         detail.text="FASE "+previewRoute.ToString("00")+"  ·  "+condition.name+"\n"+condition.description+
+            (previewDifficulty>0?"  Dificuldade "+NacarCampaignDifficulty.Names[previewDifficulty]+".":"")+
             (previewRegion!=null && previewRegion.arenaAdvancesBetweenWaves?"  Percurso contínuo.":"  Arena fixa.");
         Position(detail.rectTransform,new Vector2(.32f,.045f),new Vector2(.75f,.13f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var enter=MakeButton(content,"INICIAR  ·  "+ExpeditionEnergyCost+" ⚡",new Color(.66f,.42f,.25f),ink,13,()=>SelectCampaignStage(previewRoute));
         Position(enter.GetComponent<RectTransform>(),new Vector2(.76f,.10f),new Vector2(.95f,.15f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         RefreshEnergy();
-        int best=PlayerPrefs.GetInt("nacar_stage_stars_"+previewRoute.ToString("D4"),0);
+        int best=PlayerPrefs.GetInt(NacarCampaignDifficulty.StarsKey(previewRoute,previewDifficulty),0);
         var sweep=MakeButton(content,"CONCLUIR  ·  "+ExpeditionEnergyCost+" ⚡",new Color(.13f,.32f,.30f),ink,13,()=>{sweepConfirmation=true;RenderPage();});
-        sweep.interactable=NacarCampaignRewards.CanCompleteInstantly(previewRoute,highestUnlockedStage,CampaignStageCount,best,energy,ExpeditionEnergyCost);
+        sweep.interactable=NacarCampaignRewards.CanCompleteInstantly(previewRoute,DifficultyProgress(previewDifficulty),CampaignStageCount,best,energy,ExpeditionEnergyCost);
         Position(sweep.GetComponent<RectTransform>(),new Vector2(.76f,.045f),new Vector2(.95f,.095f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         if(sweepConfirmation) RenderSweepConfirmation();
     }
@@ -3426,12 +3460,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         RefreshEnergy();
         int route=previewRoute;
-        int best=PlayerPrefs.GetInt("nacar_stage_stars_"+route.ToString("D4"),0);
+        int best=PlayerPrefs.GetInt(NacarCampaignDifficulty.StarsKey(route,previewDifficulty),0);
         sweepConfirmation=false;
-        if(!NacarCampaignRewards.CanCompleteInstantly(route,highestUnlockedStage,CampaignStageCount,best,energy,ExpeditionEnergyCost))
+        if(!DifficultyUnlocked(previewDifficulty) || !NacarCampaignRewards.CanCompleteInstantly(route,DifficultyProgress(previewDifficulty),CampaignStageCount,best,energy,ExpeditionEnergyCost))
         { notice="Não foi possível concluir a fase instantaneamente."; RenderPage(); return; }
         energy-=ExpeditionEnergyCost;
-        stage=route; huntActive=false; campaignWave=3; round=0;
+        stage=route; campaignDifficulty=previewDifficulty; huntActive=false; campaignWave=3; round=0;
         battleSession++; battleStarted=true;
         WinBattle(true);
     }
@@ -3506,10 +3540,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void SelectCampaignStage(int route)
     {
-        if(route<1 || route>highestUnlockedStage || route>CampaignStageCount) return;
+        if(!DifficultyUnlocked(previewDifficulty) || route<1 || route>DifficultyProgress(previewDifficulty) || route>CampaignStageCount) return;
         ClearBattleCheckpoint();
         huntActive=false;
-        stage=route; battleStarted=false; victoryPending=false; SaveGame();
+        stage=route; campaignDifficulty=previewDifficulty; battleStarted=false; victoryPending=false; SaveGame();
         ChangePage(Page.Expedition);
     }
 
@@ -5585,7 +5619,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         var top=MakePanel(content,"Battle info",new Color(.025f,.09f,.10f,.90f));
         Position(top.rectTransform,new Vector2(.035f,.77f),new Vector2(.43f,.875f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-        var title=MakeText(top.transform,"Stage title",20,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text=BattleRegionShortName().ToUpper()+"   /   "+(huntActive?"CAÇADA "+huntTier:"FASE "+stage.ToString("00"));
+        var title=MakeText(top.transform,"Stage title",20,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text=BattleRegionShortName().ToUpper()+"   /   "+(huntActive?"CAÇADA "+huntTier:"FASE "+stage.ToString("00")+(campaignDifficulty>0?" · "+NacarCampaignDifficulty.Names[campaignDifficulty].ToUpper():""));
         Position(title.rectTransform,new Vector2(.035f,.48f),new Vector2(.97f,.96f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var subtitle=MakeText(top.transform,"Stage sub",13,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
         var waveProfile=WaveProfile(campaignWave);
@@ -6945,7 +6979,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int index=Mathf.Clamp(wave-1,0,baseHealth.Length-1);
         var profile=WaveProfile(wave);
         return baseHealth[index].Select((h,slot)=>NacarCombatRules.ScaleHealth(h,CombatStage,CurrentRouteCondition.health,
-            (profile==null?1f:slot==0?profile.firstHealth:profile.secondHealth)*(huntActive?NacarExpeditionRules.Health(huntTier):1f))).ToArray();
+            (profile==null?1f:slot==0?profile.firstHealth:profile.secondHealth)*(huntActive?NacarExpeditionRules.Health(huntTier):NacarCampaignDifficulty.Health(campaignDifficulty)))).ToArray();
     }
 
     private IEnumerator CompleteCurrentWave()
@@ -7298,12 +7332,16 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         ClearBattleCheckpoint();
         RefreshMusicForPage();
         PlayMusicCue("music-victory-sail-v01");
-        if(!huntActive) highestUnlockedStage=NacarCampaignRewards.UnlockNext(highestUnlockedStage,stage,CampaignStageCount);
+        if(!huntActive)
+        {
+            if(campaignDifficulty==0) highestUnlockedStage=NacarCampaignRewards.UnlockNext(highestUnlockedStage,stage,CampaignStageCount);
+            else difficultyProgress[campaignDifficulty]=NacarCampaignRewards.UnlockNext(difficultyProgress[campaignDifficulty],stage,CampaignStageCount);
+        }
         victoryStage=CombatStage;
         victoryRounds=instant?0:round;
         int survivors=crew.Count(id=>heroHp.ContainsKey(id) && heroHp[id]>0);
         victoryStars=instant?3:NacarCampaignRewards.Stars(survivors,crew.Count);
-        string starKey="nacar_stage_stars_"+victoryStage.ToString("D4");
+        string starKey=NacarCampaignDifficulty.StarsKey(victoryStage,campaignDifficulty);
         int previousBestStars=PlayerPrefs.GetInt(starKey,0);
         victoryStarPearls=huntActive?0:NacarCampaignRewards.NewStarPearls(victoryStars,previousBestStars);
         if(!huntActive && victoryStars>previousBestStars) PlayerPrefs.SetInt(starKey,victoryStars);
@@ -7311,19 +7349,20 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         victoryPending=true;
         victoryDailyContractReward=!JourneyContractCompleteToday();
         victoryRelicId=-1;
-        shells+=(huntActive?NacarExpeditionRules.Shells(huntTier):90)+(victoryDailyContractReward?60:0);
+        float reward= huntActive?1f:NacarCampaignDifficulty.Reward(campaignDifficulty);
+        shells+=(huntActive?NacarExpeditionRules.Shells(huntTier):Mathf.RoundToInt(90*reward))+(victoryDailyContractReward?60:0);
         victoryExperience.Clear();
         foreach(int id in crew)
         {
             int level=levels[id],experience=xp[id];
-            victoryExperience[id]=NacarCampaignRewards.AwardExperience(ref level,ref experience,LevelCap(id),NacarCampaignRewards.Experience);
+            victoryExperience[id]=NacarCampaignRewards.AwardExperience(ref level,ref experience,LevelCap(id),Mathf.RoundToInt(NacarCampaignRewards.Experience*reward));
             levels[id]=level; xp[id]=experience;
             heroHp[id]=HeroMaxHp(id);
         }
         echoCores+=huntActive?NacarExpeditionRules.Cores(huntTier):1; tideMist+=1; skillSeals+=1+(victoryDailyContractReward?1:0);
         if(huntActive)
             PlayerPrefs.SetInt("nacar_hunt_best_"+huntRegion,Mathf.Max(HuntBest(huntRegion),huntTier));
-        if(!huntActive && NacarCampaignRewards.RelicMilestone(victoryStage,relicMilestoneStage))
+        if(!huntActive && campaignDifficulty==0 && NacarCampaignRewards.RelicMilestone(victoryStage,relicMilestoneStage))
         {
             Relic routeRelic=CreateRandomRelic();
             relics.Add(routeRelic);
@@ -7347,7 +7386,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var card=MakePanel(veil.transform,"Expedition reward card",new Color(.035f,.105f,.12f,.99f));
         Position(card.rectTransform,new Vector2(.12f,.075f),new Vector2(.88f,.925f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var eyebrow=MakeText(card.transform,"Victory eyebrow",12,gold,TextAnchor.MiddleCenter,FontStyle.Bold);
-        eyebrow.text=huntActive?"CAÇADAS DAS CORRENTES   /   GRAU "+huntTier:"BÚSSOLA DO MERIDIANO   /   FASE "+victoryStage.ToString("00");
+        eyebrow.text=huntActive?"CAÇADAS DAS CORRENTES   /   GRAU "+huntTier:"FASE "+victoryStage.ToString("00")+"   /   "+NacarCampaignDifficulty.Names[campaignDifficulty].ToUpper();
         Position(eyebrow.rectTransform,new Vector2(.04f,.91f),new Vector2(.96f,.97f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var title=MakeText(card.transform,"Victory title",32,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
         title.text="EXPEDIÇÃO CONCLUÍDA";
@@ -7367,7 +7406,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int stagesToRelic=Mathf.Max(1,nextRelicMilestone-victoryStage);
         string milestoneValue=victoryRelicId>=0?"NOVA":stagesToRelic.ToString();
         string milestoneLabel=victoryRelicId>=0?relics[victoryRelicId].name+"\n"+relics[victoryRelicId].rarity.ToUpper()+"  ·  "+relics[victoryRelicId].slot.ToUpper():"FASES ATÉ A PRÓXIMA RELÍQUIA";
-        int baseShellReward=huntActive?NacarExpeditionRules.Shells(huntTier):90;
+        if(!huntActive && campaignDifficulty>0) { milestoneValue=NacarCampaignDifficulty.Names[campaignDifficulty].ToUpper(); milestoneLabel="DIFICULDADE DA CAMPANHA"; }
+        int baseShellReward=huntActive?NacarExpeditionRules.Shells(huntTier):Mathf.RoundToInt(90*NacarCampaignDifficulty.Reward(campaignDifficulty));
         int coreReward=huntActive?NacarExpeditionRules.Cores(huntTier):1;
         string xpReward=victoryExperience.Values.Count==0?"—":victoryExperience.Values.Distinct().Count()==1?
             "+"+victoryExperience.Values.First():"VARIÁVEL";
@@ -7436,7 +7476,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             RenderPage();
             return;
         }
-        if(advanceStage) stage=Mathf.Min(stage+1,highestUnlockedStage);
+        if(advanceStage) stage=Mathf.Min(stage+1,DifficultyProgress(campaignDifficulty));
         SaveGame();
         victoryPending=false;
         if(victoryRoot!=null){Destroy(victoryRoot);victoryRoot=null;}

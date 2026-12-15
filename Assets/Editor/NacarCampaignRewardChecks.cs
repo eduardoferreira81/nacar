@@ -13,6 +13,15 @@ public static class NacarCampaignRewardChecks
     {
         try
         {
+            for(int d=0;d<NacarCampaignDifficulty.Count;d++)
+            {
+                Check(NacarCampaignDifficulty.Unlocked(d,true),"Dificuldade após conclusão");
+                Check(NacarCampaignDifficulty.Unlocked(d,false)==(d==0),"Bloqueio da dificuldade");
+                Check(NacarCampaignDifficulty.Health(d)>=1 && NacarCampaignDifficulty.Damage(d)>=1 && NacarCampaignDifficulty.Reward(d)>=1,"Multiplicadores");
+                for(int other=0;other<d;other++)
+                    Check(NacarCampaignDifficulty.StarsKey(28,d)!=NacarCampaignDifficulty.StarsKey(28,other),"Estrelas independentes");
+            }
+            Check(!NacarCampaignDifficulty.Unlocked(3,true) && !NacarCampaignDifficulty.Unlocked(-1,true),"Dificuldade inválida");
             Check(NacarCampaignRewards.CanCompleteInstantly(3,4,28,3,3,3),"Conclusão com estrelas e energia");
             Check(!NacarCampaignRewards.CanCompleteInstantly(3,4,28,2,3,3) &&
                 !NacarCampaignRewards.CanCompleteInstantly(5,4,28,3,3,3) &&
