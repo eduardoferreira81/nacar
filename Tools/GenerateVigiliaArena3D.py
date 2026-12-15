@@ -386,6 +386,23 @@ def causeway():
 
 def build_arena():
     causeway()
+    # Paired beacons between encounters give the walk a visible landmark.
+    # The central lane stays open for the party and its camera.
+    for y in (7.2,21.6):
+        for side in (-1,1):
+            x=side*10.5
+            cylinder("Route beacon • limestone base",(x,y,.18),.84,.30,"PearlStone",12)
+            cylinder("Route beacon • brass plinth",(x,y,.39),.65,.14,"AgedBrass",12)
+            cylinder("Route beacon • tapered shaft",(x,y,1.43),.47,1.95,"GlazedNacre",8,.28)
+            torus("Route beacon • upper collar",(x,y,2.37),.34,.075,"AgedBrass",major_segments=24)
+            cylinder("Route beacon • crown",(x,y,2.56),.39,.22,"PearlStone",8,.23)
+            uv_sphere("Route beacon • luminous pearl",(x,y,2.91),(.23,.23,.34),"SeaGlass",16,10)
+            for angle in range(4):
+                a=math.tau*angle/4
+                curve_line("Route beacon • brass rib",[
+                    (x+.47*math.cos(a),y+.47*math.sin(a),.52),
+                    (x+.39*math.cos(a),y+.39*math.sin(a),1.45),
+                    (x+.29*math.cos(a),y+.29*math.sin(a),2.34)],"AgedBrass",.035)
     for side in (-1,1):
         for start in (-30,-17,-4,9,22,35):
             points=[]
@@ -434,7 +451,9 @@ def build_arena():
 
     # Sparse compass medallions mark encounter stops, leaving the central
     # surface uninterrupted between them.
-    for y in (-3,5,13):
+    # Unity places the imported model at half scale, with Blender Y along
+    # the positive route axis. Match the three campaign encounter offsets.
+    for y in (0,14.4,28.8):
         for radius in (2.8,3.05):
             points=[(radius*math.cos(math.tau*i/80),y+radius*math.sin(math.tau*i/80),.059) for i in range(80)]
             curve_line("Waymark • brass inlay",points,"AgedBrass",.018,True)

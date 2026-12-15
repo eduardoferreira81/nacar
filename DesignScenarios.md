@@ -2,6 +2,8 @@
 
 O Nácar usa geometria 3D para o ambiente de combate. A câmera enquadra uma parte da cena em perspectiva de três quartos. O céu pode usar uma textura panorâmica distante. As telas de apresentação podem usar ilustrações próprias.
 
+Nos Terraços da Vigília, os encontros ficam nos pontos Z = 0, 7,2 e 14,4 do Unity. Balizas entre os encontros e portais laterais ajudam a perceber o deslocamento. A equipe e a câmera percorrem a mesma geometria durante a transição. Os anéis do piso são detalhes arquitetônicos discretos.
+
 ## Arenas e percursos
 
 - **Arena fixa** — as ondas chegam ao mesmo espaço. O Observatório Espiral usa este modo.

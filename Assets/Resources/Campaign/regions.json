@@ -12,7 +12,7 @@
       "backdropResource": "Environments/battle-sky-vigil-v01",
       "arenaPrefabResource": "Campaign/Arenas/VigiliaArena3D",
       "arenaAdvancesBetweenWaves": true,
-      "waveAdvanceDistance": 3.6,
+      "waveAdvanceDistance": 7.2,
       "enemy0Name": "Guardião de Sal",
       "enemy0Affinity": "Nácar",
       "enemy0SkillName": "Fenda de Sal",
@@ -65,11 +65,11 @@
       ],
       "encounterOffsets": [
         0,
-        3.6,
-        7.2
+        7.2,
+        14.4
       ],
-      "encounterLateralOffsets": [0, 0.65, 0],
-      "travelBends": [-0.25, 0.25]
+      "encounterLateralOffsets": [0, 1.2, 0],
+      "travelBends": [-0.6, 0.6]
     },
     {
       "key": "agulhas",
