@@ -213,6 +213,12 @@ public static class NacarEshiraAssetSetup
         PrepareCharacterFromCommandLine("Orun","orun","Guard");
     }
 
+    public static void BuildOrunBatch()
+    {
+        try { PrepareOrunFromCommandLine(); EditorApplication.Exit(0); }
+        catch(System.Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+    }
+
     public static void PrepareTaviFromCommandLine()
     {
         PrepareCharacterFromCommandLine("Tavi","tavi","Attack");

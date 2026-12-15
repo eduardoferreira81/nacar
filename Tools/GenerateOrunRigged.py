@@ -32,6 +32,24 @@ g.tapered_form("Woven undercoat", [(.43,.34,.23,-.02),(.66,.32,.21,0),
 g.tapered_form("Leather belt", [(.93,.28,.19,0),(1.06,.28,.19,0)], "leather", "pelvis")
 g.torus("Belt trim",(0,0,1.05),.25,.018,"edge","pelvis","horizontal")
 g.sphere("Belt pearl",(0,.20,1.0),(.065,.025,.06),"pearl","pelvis")
+# The back faces the battle camera. Layer the shell into overlapping plates
+# with a raised central ridge and a brass seam on each plate.
+for row in range(4):
+    z=1.18+row*.105
+    width=.24+row*.032
+    y=-.205-row*.009
+    verts=[(-width,y,z+.065),(0,y-.055,z+.10),(width,y,z+.065),
+           (-width*.88,y-.008,z-.025),(0,y-.065,z-.065),(width*.88,y-.008,z-.025)]
+    g.mesh_object("Orun | overlapping dorsal shell %d"%row,verts,
+                  [(0,1,4,3),(1,2,5,4)],"shell","chest",False)
+    g.curved_tube("Orun | dorsal brass seam %d"%row,
+                  [(-width*.88,y-.012,z-.025),(0,y-.072,z-.065),(width*.88,y-.012,z-.025)],
+                  .012,"edge","chest",[.5,1,.5])
+g.torus("Orun | dorsal pearl setting",(0,-.29,1.48),.083,.016,"edge","chest","front",32,8)
+g.sphere("Orun | dorsal pearl",(0,-.30,1.48),(.060,.034,.060),"pearl","chest",20,12)
+for side in (-1,1):
+    g.curved_tube("Orun | undercoat back seam",[(side*.19,-.17,.97),(side*.23,-.20,.77),
+                  (side*.27,-.22,.56),(side*.29,-.22,.45)],.014,"edge","pelvis",[.4,.8,1,.2])
 for side, suffix in ((-1,"L"),(1,"R")):
     shoulder=(side*.27,0,1.59); elbow=(side*.45,0,1.38); wrist=(side*.56,.10,1.13)
     g.segment("Sleeve",shoulder,elbow,.12,"cloth","upper_arm."+suffix,.095)
@@ -56,6 +74,11 @@ for side, suffix in ((-1,"L"),(1,"R")):
 g.segment("Neck",(0,0,1.60),(0,0,1.78),.085,"skin","neck")
 g.sculpted_head("Orun | face",(0,.01,1.95),"skin","head")
 g.sphere("Hair crown",(0,-.045,2.08),(.19,.16,.15),"hair","head")
+for i in range(9):
+    x=(i-4)*.037
+    g.curved_tube("Orun | swept hair ridge %d"%i,
+                  [(x*.55,-.07,2.20),(x,-.18,2.10),(x*.93,-.17,1.96)],
+                  .012,"hair","head",[.2,1,.15])
 g.sphere("Nose bridge",(0,.15,1.975),(.022,.028,.05),"skin","head")
 g.sphere("Nose tip",(0,.173,1.948),(.031,.028,.026),"skin","head")
 g.sphere("Beard",(0,.10,1.81),(.12,.075,.13),"hair","head")

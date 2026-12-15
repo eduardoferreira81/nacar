@@ -7,6 +7,23 @@ using UnityEngine;
 
 public static class NacarRegionalArenaPreview
 {
+    public static void RenderOrunDetailFromCommandLine()
+    {
+        var target=new RenderTexture(1440,810,24,RenderTextureFormat.ARGB32);
+        var pixels=new Texture2D(1440,810,TextureFormat.RGB24,false);
+        try
+        {
+            string root=Directory.GetParent(Application.dataPath).FullName;
+            string output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","Travel"));
+            Directory.CreateDirectory(output);
+            RenderRegion(1,"orun-dorsal",new[]{1,0,15},target,pixels,output,0,2);
+            Debug.Log("NACAR_ORUN_DETAIL_PREVIEW_READY");
+        }
+        catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }
+        finally { UnityEngine.Object.DestroyImmediate(pixels); target.Release(); UnityEngine.Object.DestroyImmediate(target); }
+        EditorApplication.Exit(0);
+    }
+
     public static void RenderTravelProofFromCommandLine()
     {
         RenderTexture target=null;

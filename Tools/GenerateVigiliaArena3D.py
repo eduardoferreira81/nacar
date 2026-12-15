@@ -357,6 +357,7 @@ def causeway():
             uv.data[index].uv=(v.x*.23+.5,v.y*.23+.5)
     obj=bpy.data.objects.new("Terrace • continuous pearlstone paving",mesh)
     bpy.context.collection.objects.link(obj)
+    cut_paving()
     for side in (-1,1):
         verts=[]
         levels=((0,.034),(.15,-.24),(.22,-.58),(.65,-1.0),(1.3,-2.0),(3.5,-4.2),(6,-6.8))
@@ -382,6 +383,70 @@ def causeway():
                 x=side*(11.8+.65*math.sin(y*.16))+.8*math.sin(y*.10)
                 points.append((x,y,.063))
             curve_line("Terrace • drainage inlay",points,"AgedBrass",.035)
+
+
+def cut_paving():
+    # Separate beveled stones share one mesh and world-space UVs. The underlying
+    # terrace remains visible in the joints and beyond the carved central lane.
+    rng=random.Random(9071)
+    verts=[]; faces=[]
+    # A dark bed makes the narrow joints read as recessed mortar.
+    bed=bpy.data.meshes.new("Pearlstone mortar bed")
+    bed.from_pydata([(-15.8,-37,.041),(15.8,-37,.041),(15.8,51,.041),(-15.8,51,.041)],[],[(0,1,2,3)])
+    bed.materials.append(MATS["Basalt"]); bed.update()
+    bed_obj=bpy.data.objects.new("Terrace • recessed mortar",bed)
+    bpy.context.collection.objects.link(bed_obj)
+    y=-37.0
+    while y<51.0:
+        depth=rng.uniform(.72,1.02)
+        x=-15.8-rng.uniform(0,1.3)
+        while x<15.8:
+            width=rng.uniform(1.05,1.85)
+            x0=max(-15.8,x)+.012; x1=min(15.8,x+width)-.012
+            y0=y+.012; y1=min(51.0,y+depth)-.012
+            if x1-x0>.12 and y1-y0>.12:
+                corner=rng.uniform(.025,.065)
+                outline=[(x0+corner,y0),(x1-corner,y0),(x1,y0+corner),(x1,y1-corner),
+                         (x1-corner,y1),(x0+corner,y1),(x0,y1-corner),(x0,y0+corner)]
+                cx=(x0+x1)/2; cy=(y0+y1)/2
+                top=.054+rng.uniform(-.002,.002)
+                first=len(verts)
+                for px,py in outline: verts.append((px,py,.0355))
+                for px,py in outline:
+                    dx=px-cx; dy=py-cy
+                    verts.append((px-math.copysign(.004,dx),py-math.copysign(.004,dy),top))
+                for i in range(8):
+                    j=(i+1)%8
+                    faces.append((first+i,first+j,first+8+j,first+8+i))
+                faces.append(tuple(first+8+i for i in range(8)))
+            x+=width
+        y+=depth
+    mesh=bpy.data.meshes.new("Hand-cut pearlstone slabs")
+    mesh.from_pydata(verts,[],faces); mesh.materials.append(MATS["Courtyard"]); mesh.update()
+    uv=mesh.uv_layers.new(name="Pearlstone scale")
+    for loop in mesh.loops:
+        v=mesh.vertices[loop.vertex_index].co
+        uv.data[loop.index].uv=(v.x*.23+.5,v.y*.23+.5)
+    obj=bpy.data.objects.new("Terrace • individually beveled pearlstone slabs",mesh)
+    bpy.context.collection.objects.link(obj)
+    # Small glazed inlays mark the edges of the central lane. All ornaments
+    # are batched into one mesh, and sit just above the stone surface.
+    verts=[]; faces=[]
+    for side in (-1,1):
+        for i in range(42):
+            x=side*6.8; y=-35+i*2.05
+            for radius in (.20,.34):
+                start=len(verts)
+                for r in (radius,radius-.035):
+                    for dx,dy in ((0,-1.6),(1,0),(0,1.6),(-1,0)):
+                        verts.append((x+dx*r,y+dy*r,.058))
+                for j in range(4):
+                    k=(j+1)%4
+                    faces.append((start+j,start+k,start+4+k,start+4+j))
+    mesh=bpy.data.meshes.new("Glazed tide inlays")
+    mesh.from_pydata(verts,[],faces); mesh.materials.append(MATS["GlazedNacre"]); mesh.update()
+    obj=bpy.data.objects.new("Terrace • glazed tide inlays",mesh)
+    bpy.context.collection.objects.link(obj)
 
 
 def build_arena():

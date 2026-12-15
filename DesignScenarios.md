@@ -27,6 +27,8 @@ Os personagens e os cenários podem crescer por catálogos independentes. Cada c
 
 ## Superfícies
 
+Na Vigília, o gerador Blender cria pedras com bordas chanfradas, juntas de argamassa e frisos de esmalte. `Tools/GenerateVigiliaCloudSea.py` gera o panorama de nuvens em camadas. As ilhas e a arquitetura permanecem em geometria 3D. `NacarVigiliaDetailChecks.RunFromCommandLine` verifica os recursos importados.
+
 `Tools/GenerateMaterialSurfaces.py` gera mapas repetíveis de cor e normal para latão, esmalte, tecido, basalto e couro. Os mapas dos cenários são associados aos materiais no editor. Os personagens com UV recebem cópias compartilhadas dos materiais em tempo de execução. Pele, olhos e cabelo preservam seus materiais autorais. Modelos sem UV mantêm os materiais importados até receberem um mapeamento próprio.
 
 `NacarSurfaceChecks.RunFromCommandLine` verifica os mapas, materiais das arenas e aplicação em um personagem. Os mapas são uma base reutilizável. Desgaste localizado, pinturas e detalhes específicos de cada personagem ainda exigem texturas próprias.
