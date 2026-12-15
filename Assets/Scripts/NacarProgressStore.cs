@@ -21,6 +21,13 @@ public static class NacarProgressStore
             if(!present.Contains(key)) delete(key);
     }
 
+    // Older snapshots may contain retired keys. Restore only keys owned by this version.
+    public static bool CanRestoreKey(string key,bool isString,HashSet<string> integers,HashSet<string> strings)
+    {
+        if(string.IsNullOrEmpty(key)) return false;
+        return isString?strings.Contains(key):integers.Contains(key);
+    }
+
     public static string Checksum(string value)
     {
         unchecked

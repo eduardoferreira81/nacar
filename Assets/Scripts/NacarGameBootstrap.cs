@@ -1736,9 +1736,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var integerKeys=new List<string>();
         var stringKeys=new List<string>();
         ProgressKeys(integerKeys,stringKeys);
-        NacarProgressStore.ClearMissingKeys(integerKeys.Concat(stringKeys),snapshot.keys,PlayerPrefs.DeleteKey);
+        var integers=new HashSet<string>(integerKeys,StringComparer.Ordinal);
+        var strings=new HashSet<string>(stringKeys,StringComparer.Ordinal);
+        var accepted=snapshot.keys.Where((key,i)=>NacarProgressStore.CanRestoreKey(key,snapshot.strings[i],integers,strings)).ToArray();
+        NacarProgressStore.ClearMissingKeys(integerKeys.Concat(stringKeys),accepted,PlayerPrefs.DeleteKey);
         for(int i=0;i<snapshot.keys.Length;i++)
         {
+            if(!NacarProgressStore.CanRestoreKey(snapshot.keys[i],snapshot.strings[i],integers,strings)) continue;
             if(snapshot.strings[i]) PlayerPrefs.SetString(snapshot.keys[i],snapshot.values[i]);
             else
             {
@@ -1793,6 +1797,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             NacarProgressStore.Write(ProgressDirectory(),envelope,s=>TryParseSnapshot(s,out _));
             PlayerPrefs.SetInt("nacar_progress_pending",0);
+            PlayerPrefs.Save();
         }
         catch(System.IO.IOException e) { Debug.LogWarning("Não foi possível gravar o arquivo de progresso: "+e.Message); }
         catch(UnauthorizedAccessException e) { Debug.LogWarning("Sem acesso ao arquivo de progresso: "+e.Message); }

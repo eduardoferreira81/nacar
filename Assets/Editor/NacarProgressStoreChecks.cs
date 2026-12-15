@@ -49,6 +49,14 @@ public static class NacarProgressStoreChecks
                 new[]{"nacar_shells"},key=>prefs.Remove(key));
             Check(prefs.Count==2 && prefs["nacar_shells"]=="100" && prefs["nacar_music_mix"]=="0.5",
                 "Rollback removes later progress and preserves settings");
+            var integerKeys=new HashSet<string>{"nacar_shells"};
+            var stringKeys=new HashSet<string>{"nacar_crew"};
+            Check(NacarProgressStore.CanRestoreKey("nacar_shells",false,integerKeys,stringKeys) &&
+                  NacarProgressStore.CanRestoreKey("nacar_crew",true,integerKeys,stringKeys) &&
+                  !NacarProgressStore.CanRestoreKey("nacar_shells",true,integerKeys,stringKeys) &&
+                  !NacarProgressStore.CanRestoreKey("nacar_music_mix",true,integerKeys,stringKeys) &&
+                  !NacarProgressStore.CanRestoreKey(null,false,integerKeys,stringKeys),
+                  "Restore only progress keys with matching types");
             var bootstrap=typeof(NacarGameBootstrap);
             var flags=BindingFlags.NonPublic|BindingFlags.Static;
             var parse=bootstrap.GetMethod("TryParseSnapshot",flags);
