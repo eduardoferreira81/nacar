@@ -194,3 +194,9 @@ Os modelos são estilizados e ainda precisam de refinamento artístico e de peso
 O Bastião, as expedições e a convocação têm músicas próprias com transição gradual. Vitória, derrota, avanço de onda, ruptura e alteração de Ritmo têm sinais sonoros separados. Os controles de volume continuam disponíveis em Som.
 
 `Tools/GenerateNacarAudio.py` sintetiza as novas faixas em estéreo com NumPy. A validação do Editor verifica a presença, a duração mínima e a frequência dos recursos de áudio usados.
+
+## Ondas de campanha
+
+Cada região define três encontros em `regions.json`. Os registros especificam os arquétipos de cada posição, os multiplicadores de vida e o nome da onda. Guardiões regionais usam técnicas próprias, batedores têm maior iniciativa e chefes anunciam ataques em área. O Atlas mantém sete fases por região com condições de dificuldade.
+
+O Editor valida as composições e pode renderizar as doze combinações com `NacarRegionalArenaPreview.RenderWaveProfilesFromCommandLine`.

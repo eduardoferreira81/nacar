@@ -28,7 +28,30 @@
       "enemy0PixelsPerUnit": 320,
       "enemy1PixelsPerUnit": 320,
       "skyResource": "Environments/Vigilia/vigilia-sky-panorama",
-      "horizonStyle": "vigilia"
+      "horizonStyle": "vigilia",
+      "waves": [
+        {
+          "name": "Patrulha dos Terraços",
+          "firstArchetype": 1,
+          "secondArchetype": 1,
+          "firstHealth": 0.8,
+          "secondHealth": 0.86
+        },
+        {
+          "name": "Portão da Vigília",
+          "firstArchetype": 0,
+          "secondArchetype": 1,
+          "firstHealth": 1.1,
+          "secondHealth": 0.95
+        },
+        {
+          "name": "Maré do Arauto",
+          "firstArchetype": 0,
+          "secondArchetype": 2,
+          "firstHealth": 0.85,
+          "secondHealth": 1.12
+        }
+      ]
     },
     {
       "key": "agulhas",
@@ -58,7 +81,30 @@
       "enemy0PixelsPerUnit": 400,
       "enemy1PixelsPerUnit": 400,
       "skyResource": "Environments/Skies/agulhas",
-      "horizonStyle": "agulhas"
+      "horizonStyle": "agulhas",
+      "waves": [
+        {
+          "name": "Travessia das Agulhas",
+          "firstArchetype": 1,
+          "secondArchetype": 1,
+          "firstHealth": 0.72,
+          "secondHealth": 0.94
+        },
+        {
+          "name": "Passagem da Sentinela",
+          "firstArchetype": 0,
+          "secondArchetype": 1,
+          "firstHealth": 1.02,
+          "secondHealth": 1.1
+        },
+        {
+          "name": "Caçada do Arauto",
+          "firstArchetype": 0,
+          "secondArchetype": 2,
+          "firstHealth": 0.78,
+          "secondHealth": 1.18
+        }
+      ]
     },
     {
       "key": "tormentas",
@@ -88,7 +134,30 @@
       "enemy0PixelsPerUnit": 360,
       "enemy1PixelsPerUnit": 360,
       "skyResource": "Environments/Skies/tormentas",
-      "horizonStyle": "tormentas"
+      "horizonStyle": "tormentas",
+      "waves": [
+        {
+          "name": "Frente de Íons",
+          "firstArchetype": 0,
+          "secondArchetype": 1,
+          "firstHealth": 0.78,
+          "secondHealth": 0.9
+        },
+        {
+          "name": "Núcleo Tempestário",
+          "firstArchetype": 0,
+          "secondArchetype": 0,
+          "firstHealth": 0.98,
+          "secondHealth": 1.06
+        },
+        {
+          "name": "Descarga da Coroa",
+          "firstArchetype": 0,
+          "secondArchetype": 2,
+          "firstHealth": 0.92,
+          "secondHealth": 1.08
+        }
+      ]
     },
     {
       "key": "espiral",
@@ -118,7 +187,30 @@
       "enemy0PixelsPerUnit": 360,
       "enemy1PixelsPerUnit": 360,
       "skyResource": "Environments/Skies/espiral",
-      "horizonStyle": "espiral"
+      "horizonStyle": "espiral",
+      "waves": [
+        {
+          "name": "Órbita Exterior",
+          "firstArchetype": 1,
+          "secondArchetype": 0,
+          "firstHealth": 0.9,
+          "secondHealth": 0.82
+        },
+        {
+          "name": "Círculo das Lentes",
+          "firstArchetype": 0,
+          "secondArchetype": 1,
+          "firstHealth": 1.18,
+          "secondHealth": 0.88
+        },
+        {
+          "name": "Pulso do Zênite",
+          "firstArchetype": 0,
+          "secondArchetype": 2,
+          "firstHealth": 0.95,
+          "secondHealth": 1.16
+        }
+      ]
     }
   ]
 }

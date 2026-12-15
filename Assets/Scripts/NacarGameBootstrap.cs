@@ -76,6 +76,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     [Serializable]
     private sealed class CampaignRegionRecord
     {
+        public CampaignWaveRecord[] waves;
         public string key;
         public string name;
         public string shortName;
@@ -104,6 +105,16 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public float enemyBossScale;
         public int enemy0PixelsPerUnit;
         public int enemy1PixelsPerUnit;
+    }
+
+    [Serializable]
+    private sealed class CampaignWaveRecord
+    {
+        public string name;
+        public int firstArchetype;
+        public int secondArchetype;
+        public float firstHealth;
+        public float secondHealth;
     }
 
     [Serializable]
@@ -439,6 +450,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(string.IsNullOrWhiteSpace(region.shortName)) errors.Add(region.name + ": nome curto ausente.");
             if(!string.IsNullOrWhiteSpace(region.arenaPrefabResource) && Resources.Load<GameObject>(region.arenaPrefabResource)==null) errors.Add(region.name + ": prefab 3D de arena não encontrado em Resources/"+region.arenaPrefabResource+".");
             if(region.waveAdvanceDistance<=0f) errors.Add(region.name + ": distância de avanço entre ondas inválida.");
+            if(region.waves==null || region.waves.Length!=3) errors.Add(region.name+": configure três ondas.");
+            else for(int i=0;i<region.waves.Length;i++)
+            {
+                var wave=region.waves[i];
+                if(wave==null || string.IsNullOrWhiteSpace(wave.name) || wave.firstArchetype<0 || wave.firstArchetype>1 ||
+                   wave.secondArchetype<0 || wave.secondArchetype>(i==2?2:1) ||
+                   (i==2 && wave.secondArchetype!=2) || wave.firstHealth<=0f || wave.secondHealth<=0f)
+                    errors.Add(region.name+": composição inválida na onda "+(i+1)+".");
+            }
             if(string.IsNullOrWhiteSpace(region.skyResource) || Resources.Load<Texture2D>(region.skyResource)==null) errors.Add(region.name + ": céu regional ausente.");
             if(region.horizonStyle!="vigilia" && region.horizonStyle!="agulhas" && region.horizonStyle!="tormentas" && region.horizonStyle!="espiral") errors.Add(region.name + ": estilo de horizonte inválido.");
             if(string.IsNullOrWhiteSpace(region.enemy0Name) || string.IsNullOrWhiteSpace(region.enemy1Name) || string.IsNullOrWhiteSpace(region.enemy1BossName)) errors.Add(region.name + ": nomes de inimigos ou chefe ausentes.");
@@ -1090,16 +1110,30 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         CampaignRegionRecord region=CurrentBattleRegion();
         if(region==null) return "Inimigo";
-        if(id==0) return region.enemy0Name;
-        return campaignWave>=3?region.enemy1BossName:region.enemy1Name;
+        int archetype=EnemyArchetype(id,campaignWave);
+        return archetype==0?region.enemy0Name:archetype==2?region.enemy1BossName:region.enemy1Name;
     }
 
     private string EnemyAffinity(int id)
     {
         CampaignRegionRecord region=CurrentBattleRegion();
         if(region==null) return "Nácar";
-        if(id==0) return region.enemy0Affinity;
-        return campaignWave>=3?region.enemyBossAffinity:region.enemy1Affinity;
+        int archetype=EnemyArchetype(id,campaignWave);
+        return archetype==0?region.enemy0Affinity:archetype==2?region.enemyBossAffinity:region.enemy1Affinity;
+    }
+
+    private CampaignWaveRecord WaveProfile(int wave)
+    {
+        var region=CurrentBattleRegion();
+        if(region==null || region.waves==null || region.waves.Length==0) return null;
+        return region.waves[Mathf.Clamp(wave-1,0,region.waves.Length-1)];
+    }
+
+    // 0 is the regional keeper, 1 the mobile scout, 2 the boss.
+    private int EnemyArchetype(int slot,int wave)
+    {
+        CampaignWaveRecord profile=WaveProfile(wave);
+        return profile==null?(slot==0?0:wave>=3?2:1):slot==0?profile.firstArchetype:profile.secondArchetype;
     }
 
     // Ciclo próprio de Nácar: Bruma > Nácar > Aurora > Vento > Bruma.
@@ -3791,8 +3825,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private VisualActor BuildEnemyModel(int id,Vector3 position)
     {
         CampaignRegionRecord region=CurrentBattleRegion();
-        bool boss=id==1 && campaignWave>=3;
-        if(id==0 && region!=null && region.key=="vigilia")
+        int archetype=EnemyArchetype(id,campaignWave);
+        bool boss=archetype==2;
+        if(archetype==0 && region!=null && region.key=="vigilia")
         {
             if(salineGuardianPrefab==null) salineGuardianPrefab=Resources.Load<GameObject>("Characters/Models/SalineGuardianRigged");
             if(salineGuardianPrefab!=null)
@@ -3809,15 +3844,16 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             }
             Debug.LogWarning("Prefab 3D rigado do Guardião de Sal ausente; usando arte 2.5D de reserva.");
         }
-        string artPath=region==null?string.Empty:id==0?region.enemy0ArtResource:region.enemy1ArtResource;
+        string artPath=region==null?string.Empty:archetype==0?region.enemy0ArtResource:region.enemy1ArtResource;
         Texture2D fullBody=Resources.Load<Texture2D>(artPath);
-        float illustratedScale=region==null?1f:id==0?region.enemy0Scale:boss?region.enemyBossScale:region.enemy1Scale;
-        float pixelsPerUnit=region==null?320f:id==0?region.enemy0PixelsPerUnit:region.enemy1PixelsPerUnit;
+        float illustratedScale=region==null?1f:archetype==0?region.enemy0Scale:boss?region.enemyBossScale:region.enemy1Scale;
+        float pixelsPerUnit=region==null?320f:archetype==0?region.enemy0PixelsPerUnit:region.enemy1PixelsPerUnit;
         illustratedScale*=1.15f;
+        if(id==1 && EnemyArchetype(0,campaignWave)==archetype) illustratedScale*=.88f;
         if(fullBody!=null) return BuildIllustratedActor("Inimigo - "+EnemyName(id),id,position,fullBody,true,illustratedScale,pixelsPerUnit);
         var root=new GameObject("Salt wraith "+(id+1)).transform;
         root.SetParent(arenaWorld.transform,false); root.localPosition=position; root.localRotation=Quaternion.Euler(0,180,0);
-        bool keeper=id==0;
+        bool keeper=archetype==0;
         Color body=keeper?new Color(.36f,.39f,.35f):new Color(.23f,.36f,.37f);
         Color shell=keeper?new Color(.63f,.56f,.42f):new Color(.35f,.58f,.55f);
         float scale=illustratedScale;
@@ -3884,7 +3920,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         if(actor>=0) return Mathf.Max(1,HeroSpeed(actor));
         int enemy=-actor-1;
-        int speed=24+enemy*4+Mathf.Max(0,campaignWave-1)*2+Mathf.Max(0,stage-1)/2;
+        int archetype=EnemyArchetype(enemy,campaignWave);
+        int speed=24+(archetype==1?4:archetype==2?2:0)+Mathf.Max(0,campaignWave-1)*2+Mathf.Max(0,stage-1)/2;
         if(enemy>=0 && enemy<enemyDragTurns.Length && enemyDragTurns[enemy]>0) speed=Mathf.RoundToInt(speed*.68f);
         return Mathf.Max(1,speed);
     }
@@ -3902,7 +3939,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(top.rectTransform,new Vector2(.035f,.77f),new Vector2(.37f,.92f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var title=MakeText(top.transform,"Stage title",20,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text=BattleRegionShortName().ToUpper()+"   /   FASE "+stage.ToString("00");
         Position(title.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(18,-48),new Vector2(-16,-14));
-        var subtitle=MakeText(top.transform,"Stage sub",13,muted,TextAnchor.MiddleLeft,FontStyle.Normal); subtitle.text="Onda  "+campaignWave+" de 3      ·      Rodada "+round+"      ·      "+CurrentRouteCondition.name;
+        var subtitle=MakeText(top.transform,"Stage sub",13,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
+        var waveProfile=WaveProfile(campaignWave);
+        subtitle.text="Onda  "+campaignWave+" de 3      ·      "+(waveProfile==null?"Rodada "+round:waveProfile.name)+"      ·      "+CurrentRouteCondition.name;
         Position(subtitle.rectTransform,new Vector2(0,0),new Vector2(1,1),new Vector2(0,1),new Vector2(18,-52),new Vector2(-16,-80));
         RenderBattleRoster();
         var action=MakePanel(content,"Battle actions",new Color(.025f,.09f,.10f,.94f));
@@ -4865,7 +4904,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int[][] baseHealth={new[]{120,135},new[]{148,162},new[]{192,218}};
         int index=Mathf.Clamp(wave-1,0,baseHealth.Length-1);
         float chapterScale=1f+Mathf.Max(0,stage-1)*.075f;
-        return baseHealth[index].Select(h=>Mathf.RoundToInt(h*chapterScale*CurrentRouteCondition.health)).ToArray();
+        var profile=WaveProfile(wave);
+        return baseHealth[index].Select((h,slot)=>Mathf.RoundToInt(h*chapterScale*CurrentRouteCondition.health*
+            (profile==null?1f:slot==0?profile.firstHealth:profile.secondHealth))).ToArray();
     }
 
     private IEnumerator CompleteCurrentWave()
@@ -4921,7 +4962,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(heroHp[id]>0) heroHp[id]=Math.Min(HeroMaxHp(id),heroHp[id]+Mathf.CeilToInt(HeroMaxHp(id)*.08f));
         PrepareRoundTurnOrder();
         CreateBattleActors();
-        notice="Onda "+(campaignWave-1)+" superada. A tripulação se recompõe antes da onda "+campaignWave+".";
+        var nextWave=WaveProfile(campaignWave);
+        notice="Onda "+(campaignWave-1)+" superada. A tripulação se recompõe antes de "+
+            (nextWave==null?"onda "+campaignWave:nextWave.name)+".";
         enemyPhase=activeTurnActor<0;
         if(enemyPhase) StartCoroutine(EnemyTurn(-activeTurnActor-1));
         RenderPage();
@@ -4940,7 +4983,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int[] alive=crew.Where(id=>heroHp.ContainsKey(id) && heroHp[id]>0).ToArray();
         if(alive.Length==0){enemyPhase=false;AdvanceTurn();yield break;}
         CampaignRegionRecord region=CurrentBattleRegion();
-        if(campaignWave>=3 && enemyIndex==1 && region!=null)
+        if(EnemyArchetype(enemyIndex,campaignWave)==2 && region!=null)
         {
             if(!bossAttackCharged)
             {
@@ -5003,7 +5046,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             AdvanceTurn();
             yield break;
         }
-        if(enemyIndex==0 && campaignWave>=2 && region!=null && enemy0SkillCooldown<=0)
+        if(enemyIndex==0 && EnemyArchetype(enemyIndex,campaignWave)==0 && campaignWave>=2 && region!=null && enemy0SkillCooldown<=0)
         {
             yield return EnemyRegionTechnique(alive,region);
             if(!IsBattleSession(session)) yield break;
@@ -5012,7 +5055,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             yield break;
         }
         int target=alive[UnityEngine.Random.Range(0,alive.Length)];
-        int damage=AdjustAffinityDamage(RouteEnemyDamage(UnityEngine.Random.Range(10,17)+(campaignWave-1)*2+Mathf.Max(0,stage-1)),EnemyAffinity(enemyIndex),Roster[target].affinity);
+        int archetype=EnemyArchetype(enemyIndex,campaignWave);
+        int damage=AdjustAffinityDamage(RouteEnemyDamage(UnityEngine.Random.Range(10,17)+(campaignWave-1)*2+
+            Mathf.Max(0,stage-1)+(archetype==0?2:0)),EnemyAffinity(enemyIndex),Roster[target].affinity);
         int sourceId;
         string protector=wardSources.TryGetValue(target,out sourceId) && sourceId>=0 && sourceId<Roster.Length?Roster[sourceId].name:"tripulação";
         int absorbed=Math.Min(wardPoints[target],damage);
