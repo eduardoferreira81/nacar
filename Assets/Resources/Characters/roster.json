@@ -466,7 +466,7 @@
       "riggedModelResource": "Characters/Models/SairaRigged",
       "skillAnimationTrigger": "Guard",
       "riggedModelScale": 1.5,
-      "skillProfile": "barrier", "passive": "reinforced-ward", "barrierBonus": 5
+      "skillProfile": "salt-ward", "passive": "reinforced-ward", "barrierBonus": 5
     }
   ]
 }

@@ -26,8 +26,15 @@ public static class NacarPassiveChecks
             Equal(100,NacarPassiveRules.Healing("field-care",100,51,100),"Cura comum");
             Equal(120,NacarPassiveRules.Ward("reinforced-ward",100),"Barreira");
             Equal(0,NacarPassiveRules.Ward("reinforced-ward",0),"Barreira nula");
+            Equal(0,NacarWardSupportRules.CooldownAfterPulse(0),"Recarga mínima");
+            Equal(2,NacarWardSupportRules.CooldownAfterPulse(3),"Pulso reduz recarga");
+            if(!NacarWardSupportRules.CanAccelerate(0,1,true,2) ||
+                NacarWardSupportRules.CanAccelerate(0,0,true,2) ||
+                NacarWardSupportRules.CanAccelerate(0,1,false,2) ||
+                NacarWardSupportRules.CanAccelerate(0,1,true,0)) throw new Exception("Alvos do pulso inválidos.");
             var roster=Resources.Load<TextAsset>("Characters/roster");
             if(roster==null) throw new Exception("Elenco ausente.");
+            if(!roster.text.Contains("\"skillProfile\": \"salt-ward\"")) throw new Exception("Muralha de Sal ausente.");
             foreach(string passive in new[]{"opening","last-stand","fracture-hunter","critical","field-care","reinforced-ward","steady"})
                 if(!NacarPassiveRules.Valid(passive) || string.IsNullOrEmpty(NacarPassiveRules.Description(passive)) ||
                    !roster.text.Contains("\"passive\": \""+passive+"\"")) throw new Exception("Passiva ausente: "+passive);

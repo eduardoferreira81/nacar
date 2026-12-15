@@ -16,7 +16,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 #if UNITY_EDITOR
     private static readonly HashSet<string> ValidSkillProfiles = new HashSet<string>(StringComparer.Ordinal)
     {
-        "strike", "barrier", "heal-single", "heal-team", "relay-heal", "revive-heal", "sweep", "double-strike", "drag-strike", "recoil-strike", "fracture-strike", "mark-strike", "heavy-strike", "resonance-strike", "tempo-strike", "ward-strike"
+        "strike", "barrier", "salt-ward", "heal-single", "heal-team", "relay-heal", "revive-heal", "sweep", "double-strike", "drag-strike", "recoil-strike", "fracture-strike", "mark-strike", "heavy-strike", "resonance-strike", "tempo-strike", "ward-strike"
     };
     private static readonly HashSet<string> ValidAffinities = new HashSet<string>(StringComparer.Ordinal) { "Bruma", "Nácar", "Aurora", "Vento" };
 #endif
@@ -333,7 +333,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if (hero.hp <= 0 || hero.attack <= 0 || hero.speed <= 0) errors.Add(hero.name + ": atributos devem ser maiores que zero.");
             if (string.IsNullOrWhiteSpace(hero.skillProfile) || !ValidSkillProfiles.Contains(hero.skillProfile)) errors.Add(hero.name + ": perfil de habilidade inválido.");
             if(!NacarPassiveRules.Valid(hero.passive)) errors.Add(hero.name+": passiva inválida.");
-            if (hero.role == Role.Guardiao && hero.skillProfile != "barrier") errors.Add(hero.name + ": Guardião deve usar o perfil de barreira nesta versão.");
+            if (hero.role == Role.Guardiao && hero.skillProfile != "barrier" && hero.skillProfile!="salt-ward") errors.Add(hero.name + ": Guardião deve usar um perfil de barreira.");
+            if (hero.skillProfile=="salt-ward" && hero.role!=Role.Guardiao) errors.Add(hero.name+": muralha exige Guardião.");
             if (hero.skillProfile == "barrier" && hero.role != Role.Guardiao) errors.Add(hero.name + ": perfil de barreira exige a função Guardião.");
             if (hero.role == Role.Tecela && hero.skillProfile != "heal-single" && hero.skillProfile != "heal-team" && hero.skillProfile != "relay-heal" && hero.skillProfile != "revive-heal") errors.Add(hero.name + ": Tecelã deve usar um perfil de cura nesta versão.");
             if (hero.skillProfile=="revive-heal" && hero.role!=Role.Tecela) errors.Add(hero.name+": resgate exige Tecelã.");
@@ -4232,7 +4233,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         Hero hero=Roster[id];
         int step=Mathf.Clamp(grade,1,5)-1;
-        if(hero.role==Role.Guardiao) return "Barreira " +(24+step*6+hero.barrierBonus)+" por aliado";
+        if(hero.role==Role.Guardiao) return "Barreira " +(24+step*6+hero.barrierBonus)+" por aliado"+
+            (hero.skillProfile=="salt-ward"?" · −1 recarga dos outros aliados":"");
         if(hero.skillProfile=="heal-single") return "Cura "+(38+step*5)+" em 1 aliado";
         if(hero.skillProfile=="heal-team") return "Cura "+(26+step*5)+" por aliado";
         if(hero.skillProfile=="relay-heal") return "Cura "+(18+step*4)+" por aliado · +24 Ritmo";
@@ -6448,6 +6450,25 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             PlayTeamSupportEffect(heroId,new Color(.44f,.76f,.96f),true);
             foreach(int id in crew) if(heroHp[id]>0) SyncWardVisual(id);
             notice=hero.name+" ergue "+hero.skill+"; a equipe recebe "+ward+" de proteção.";
+            if(hero.skillProfile=="salt-ward")
+            {
+                int accelerated=0;
+                foreach(int ally in crew)
+                {
+                    if(NacarWardSupportRules.CanAccelerate(heroId,ally,heroHp[ally]>0,skillCooldown[ally]))
+                    {
+                        skillCooldown[ally]=NacarWardSupportRules.CooldownAfterPulse(skillCooldown[ally]);
+                        accelerated++;
+                        VisualActor actor=actors.FirstOrDefault(a=>a.id==ally && !a.enemy);
+                        if(actor!=null && actor.root!=null)
+                        {
+                            Vector3 point=actor.root.position+Vector3.up*(actor.billboard?1.05f:1.2f);
+                            SpawnOrbitHalo(point,new Color(.96f,.79f,.46f),.85f);
+                        }
+                    }
+                }
+                notice+=" "+accelerated+" aliado(s) recuperam 1 turno de técnica.";
+            }
             skillCooldown[heroId]=2;
         }
         else if(special && IsRescueAvailable(heroId))
@@ -6769,7 +6790,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(selectedTarget<0) yield break;
         bool special=skillCooldown.ContainsKey(heroId) && skillCooldown[heroId]<=0;
         if(special && hero.role==Role.Guardiao)
-            special=crew.Any(id=>heroHp[id]>0 && (!wardPoints.ContainsKey(id) || wardPoints[id]<8));
+            special=crew.Any(id=>heroHp[id]>0 && (!wardPoints.ContainsKey(id) || wardPoints[id]<8)) ||
+                (hero.skillProfile=="salt-ward" && crew.Any(id=>NacarWardSupportRules.CanAccelerate(heroId,id,heroHp[id]>0,skillCooldown[id])));
         else if(special && hero.role==Role.Tecela)
         {
             if(hero.skillProfile=="revive-heal" && !revivalUsed && crew.Any(id=>heroHp[id]<=0)) special=true;
@@ -6811,7 +6833,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         switch(profile)
         {
-            case "strike": case "barrier": case "heal-single": case "heal-team":
+            case "strike": case "barrier": case "salt-ward": case "heal-single": case "heal-team":
             case "revive-heal": return "skill-heal-single-v03";
             case "relay-heal": case "sweep": case "double-strike": case "drag-strike":
             case "recoil-strike": case "fracture-strike": case "mark-strike":
@@ -7448,7 +7470,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(target<0 || target>=enemyHp.Length || enemyHp[target]<=0) return "";
         Hero hero=Roster[heroId];
         int rank=skillRanks[heroId];
-        if(hero.role==Role.Guardiao) return "\nBARREIRA  "+NacarPassiveRules.Ward(hero.passive,24+(rank-1)*6+hero.barrierBonus);
+        if(hero.role==Role.Guardiao) return "\nBARREIRA  "+NacarPassiveRules.Ward(hero.passive,24+(rank-1)*6+hero.barrierBonus)+
+            (hero.skillProfile=="salt-ward"?" · −1 REC.":"");
         if(hero.skillProfile=="revive-heal" && !revivalUsed && crew.Any(id=>heroHp[id]<=0))
             return "\nREANIMAR  "+(20+(rank-1)*2.5f).ToString("0.#")+"% · DISPONÍVEL";
         if(hero.skillProfile=="heal-single" || (hero.role==Role.Tecela && hero.skillProfile!="heal-team" && hero.skillProfile!="relay-heal"))
