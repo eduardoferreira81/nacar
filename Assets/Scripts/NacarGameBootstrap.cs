@@ -744,6 +744,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         new RouteCondition("Travessia extrema","Inimigos têm 25% mais vida e 20% mais dano.",1.25f,1.20f)
     };
     private int previewRoute;
+    private bool sweepConfirmation;
     private float campaignAtlasScroll=1f;
     private RouteCondition CurrentRouteCondition { get { return RouteConditions[Mathf.Clamp((CombatRoute-1)%StagesPerRegion,0,RouteConditions.Length-1)]; } }
     private int RouteEnemyDamage(int damage) { return Mathf.RoundToInt(damage*CurrentRouteCondition.damage*(huntActive?NacarExpeditionRules.Damage(huntTier):1f)); }
@@ -2896,6 +2897,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(next!=Page.Armory) pendingRelicSalvage=-1;
         if(next!=Page.Codex) codexSelected=-1;
         if(next==Page.Campaign) previewRoute=stage;
+        if(next!=Page.Campaign) sweepConfirmation=false;
         if(next!=Page.Shop) pendingShopOffer=-1;
         Time.timeScale=NacarBattleSpeed.TimeScale(next==Page.Settings,next==Page.Expedition,battleSpeed);
         if(next!=Page.Expedition && next!=Page.Settings && victoryPending)
@@ -3234,7 +3236,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 int route=regionIndex*StagesPerRegion+j+1;
                 int stars=Mathf.Clamp(PlayerPrefs.GetInt("nacar_stage_stars_"+route.ToString("D4"),0),0,3);
                 string caption=route.ToString("00")+"\n"+(stars>0?new string('★',stars):route<=highestUnlockedStage?"ABERTA":"FECHADA");
-                var button=MakeButton(row.transform,caption,route==previewRoute?new Color(.48f,.34f,.23f):new Color(.09f,.24f,.25f),route<=highestUnlockedStage?ink:muted,12,()=>{previewRoute=route; RenderPage();});
+                var button=MakeButton(row.transform,caption,route==previewRoute?new Color(.48f,.34f,.23f):new Color(.09f,.24f,.25f),route<=highestUnlockedStage?ink:muted,12,()=>{previewRoute=route;sweepConfirmation=false; RenderPage();});
                 float x=.31f+j*.097f;
                 Position(button.GetComponent<RectTransform>(),new Vector2(x,.12f),new Vector2(x+.09f,.88f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
                 button.interactable=route<=highestUnlockedStage;
@@ -3260,8 +3262,46 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         detail.text="FASE "+previewRoute.ToString("00")+"  ·  "+condition.name+"\n"+condition.description+
             (previewRegion!=null && previewRegion.arenaAdvancesBetweenWaves?"  Percurso contínuo.":"  Arena fixa.");
         Position(detail.rectTransform,new Vector2(.32f,.045f),new Vector2(.75f,.13f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-        var enter=MakeButton(content,"INICIAR  ·  "+ExpeditionEnergyCost+" ⚡",new Color(.66f,.42f,.25f),ink,14,()=>SelectCampaignStage(previewRoute));
-        Position(enter.GetComponent<RectTransform>(),new Vector2(.76f,.055f),new Vector2(.95f,.12f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var enter=MakeButton(content,"INICIAR  ·  "+ExpeditionEnergyCost+" ⚡",new Color(.66f,.42f,.25f),ink,13,()=>SelectCampaignStage(previewRoute));
+        Position(enter.GetComponent<RectTransform>(),new Vector2(.76f,.10f),new Vector2(.95f,.15f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        RefreshEnergy();
+        int best=PlayerPrefs.GetInt("nacar_stage_stars_"+previewRoute.ToString("D4"),0);
+        var sweep=MakeButton(content,"CONCLUIR  ·  "+ExpeditionEnergyCost+" ⚡",new Color(.13f,.32f,.30f),ink,13,()=>{sweepConfirmation=true;RenderPage();});
+        sweep.interactable=NacarCampaignRewards.CanCompleteInstantly(previewRoute,highestUnlockedStage,CampaignStageCount,best,energy,ExpeditionEnergyCost);
+        Position(sweep.GetComponent<RectTransform>(),new Vector2(.76f,.045f),new Vector2(.95f,.095f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        if(sweepConfirmation) RenderSweepConfirmation();
+    }
+
+    private void RenderSweepConfirmation()
+    {
+        var veil=MakePanel(uiSafeRoot,"Instant completion confirmation",new Color(.008f,.025f,.03f,.96f));
+        Stretch(veil.rectTransform,0,0,0,0);
+        var card=MakeFramedPanel(veil.transform,"Confirm expedition");
+        Position(card.rectTransform,new Vector2(.25f,.26f),new Vector2(.75f,.74f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(card.transform,"Sweep title",25,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+        title.text="Concluir fase "+previewRoute.ToString("00");
+        Position(title.rectTransform,new Vector2(.06f,.74f),new Vector2(.94f,.94f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var detail=MakeText(card.transform,"Sweep details",17,gold,TextAnchor.MiddleCenter,FontStyle.Normal);
+        detail.text="Fase com 3 estrelas  ·  "+ExpeditionEnergyCost+" de energia\nReceba as recompensas da expedição imediatamente.";
+        Position(detail.rectTransform,new Vector2(.07f,.36f),new Vector2(.93f,.72f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var cancel=MakeButton(card.transform,"CANCELAR",new Color(.10f,.21f,.23f),ink,14,()=>{sweepConfirmation=false;RenderPage();});
+        Position(cancel.GetComponent<RectTransform>(),new Vector2(.08f,.10f),new Vector2(.47f,.28f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var confirm=MakeButton(card.transform,"CONCLUIR",new Color(.58f,.37f,.22f),ink,14,CompleteStageInstantly);
+        Position(confirm.GetComponent<RectTransform>(),new Vector2(.53f,.10f),new Vector2(.92f,.28f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+    }
+
+    private void CompleteStageInstantly()
+    {
+        RefreshEnergy();
+        int route=previewRoute;
+        int best=PlayerPrefs.GetInt("nacar_stage_stars_"+route.ToString("D4"),0);
+        sweepConfirmation=false;
+        if(!NacarCampaignRewards.CanCompleteInstantly(route,highestUnlockedStage,CampaignStageCount,best,energy,ExpeditionEnergyCost))
+        { notice="Não foi possível concluir a fase instantaneamente."; RenderPage(); return; }
+        energy-=ExpeditionEnergyCost;
+        stage=route; huntActive=false; campaignWave=3; round=0;
+        battleSession++; battleStarted=true;
+        WinBattle(true);
     }
 
     private static string[] CampaignBriefing(CampaignRegionRecord region,int route)
@@ -7033,7 +7073,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(!IsBattleSession(session)) yield break;
     }
 
-    private void WinBattle()
+    private void WinBattle(bool instant=false)
     {
         // A completed encounter may only grant its rewards once.
         if(!battleStarted || victoryPending) return;
@@ -7041,9 +7081,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PlayMusicCue("music-victory-sail-v01");
         if(!huntActive) highestUnlockedStage=NacarCampaignRewards.UnlockNext(highestUnlockedStage,stage,CampaignStageCount);
         victoryStage=CombatStage;
-        victoryRounds=round;
+        victoryRounds=instant?0:round;
         int survivors=crew.Count(id=>heroHp.ContainsKey(id) && heroHp[id]>0);
-        victoryStars=NacarCampaignRewards.Stars(survivors,crew.Count);
+        victoryStars=instant?3:NacarCampaignRewards.Stars(survivors,crew.Count);
         string starKey="nacar_stage_stars_"+victoryStage.ToString("D4");
         int previousBestStars=PlayerPrefs.GetInt(starKey,0);
         victoryStarPearls=huntActive?0:NacarCampaignRewards.NewStarPearls(victoryStars,previousBestStars);
@@ -7075,7 +7115,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         SaveGame();
         notice="";
         page=Page.Expedition;
-        SetWorldMode(true);
+        SetWorldMode(!instant,instant);
         RenderPage();
     }
 
@@ -7098,7 +7138,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         stars.text=string.Join("  ",Enumerable.Range(0,3).Select(i=>i<victoryStars?"<color=#F3CB70>★</color>":"<color=#526667>★</color>").ToArray());
         Position(stars.rectTransform,new Vector2(.30f,.70f),new Vector2(.70f,.81f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var rating=MakeText(card.transform,"Victory rating",13,muted,TextAnchor.MiddleCenter,FontStyle.Normal);
-        rating.text=victoryStars+" DE 3 ESTRELAS   ·   "+victoryRounds+" RODADAS   ·   "+campaignWave+" ONDAS SUPERADAS";
+        rating.text=victoryStars+" DE 3 ESTRELAS   ·   "+(victoryRounds==0?"CONCLUSÃO INSTANTÂNEA":victoryRounds+" RODADAS   ·   "+campaignWave+" ONDAS SUPERADAS");
         Position(rating.rectTransform,new Vector2(.08f,.65f),new Vector2(.92f,.70f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var rewardsTitle=MakeText(card.transform,"Victory rewards heading",13,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
         rewardsTitle.text=victoryRelicId>=0?(victoryDailyContractReward?"RECOMPENSAS  ·  CONTRATO + RELÍQUIA":"RECOMPENSAS  ·  RELÍQUIA DE ROTA"):victoryDailyContractReward?"RECOMPENSAS  ·  CONTRATO DO DIA CONCLUÍDO":"RECOMPENSAS RECEBIDAS";

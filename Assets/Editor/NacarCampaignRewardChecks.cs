@@ -13,6 +13,13 @@ public static class NacarCampaignRewardChecks
     {
         try
         {
+            Check(NacarCampaignRewards.CanCompleteInstantly(3,4,28,3,3,3),"Conclusão com estrelas e energia");
+            Check(!NacarCampaignRewards.CanCompleteInstantly(3,4,28,2,3,3) &&
+                !NacarCampaignRewards.CanCompleteInstantly(5,4,28,3,3,3) &&
+                !NacarCampaignRewards.CanCompleteInstantly(3,4,28,3,2,3) &&
+                !NacarCampaignRewards.CanCompleteInstantly(0,4,28,3,3,3) &&
+                !NacarCampaignRewards.CanCompleteInstantly(29,30,28,3,3,3) &&
+                !NacarCampaignRewards.CanCompleteInstantly(3,4,28,3,3,0),"Proteções da conclusão instantânea");
             Check(NacarCampaignRewards.Stars(3,3)==3 && NacarCampaignRewards.Stars(2,3)==2 &&
                 NacarCampaignRewards.Stars(1,3)==1 && NacarCampaignRewards.Stars(0,0)==0,"Estrelas");
             int best=0,pearls=0;

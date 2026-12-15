@@ -6,6 +6,11 @@ public static class NacarCampaignRewards
     public const int ExperiencePerLevel=100;
     public const int PearlsPerStar=3;
 
+    public static bool CanCompleteInstantly(int stage,int highestUnlocked,int total,int bestStars,int energy,int cost)
+    {
+        return stage>=1 && stage<=highestUnlocked && stage<=total && bestStars>=3 && cost>0 && energy>=cost;
+    }
+
     public static int Stars(int survivors,int crewCount)
     {
         if(crewCount<=0) return 0;
