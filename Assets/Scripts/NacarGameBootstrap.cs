@@ -3531,9 +3531,23 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             CampaignRegionRecord region=CampaignRegions[regionIndex];
             var row=MakePanel(list.transform,"Region atlas - "+region.key,new Color(.035f,.13f,.15f,.95f));
             Position(row.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,-(regionIndex+1)*rowHeight+5),new Vector2(0,-regionIndex*rowHeight-5));
+            var art=Resources.Load<Texture2D>("Campaign/Atlas/"+region.key);
+            if(art!=null)
+            {
+                var artObject=new GameObject("Vista da região",typeof(RectTransform),typeof(RawImage));
+                artObject.transform.SetParent(row.transform,false);
+                var image=artObject.GetComponent<RawImage>();
+                image.texture=art; image.color=new Color(.70f,.75f,.75f,1f); image.raycastTarget=false;
+                Position(image.rectTransform,new Vector2(.008f,.04f),new Vector2(.30f,.96f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+                var captionShade=MakePanel(row.transform,"Sombra do nome",new Color(.025f,.09f,.10f,.85f));
+                captionShade.raycastTarget=false;
+                Position(captionShade.rectTransform,new Vector2(.008f,.04f),new Vector2(.30f,.40f),new Vector2(0,0),Vector2.zero,Vector2.zero);
+            }
             var label=MakeText(row.transform,"Region label",16,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
             label.text=(regionIndex+1).ToString("00")+"  "+region.shortName;
-            Position(label.rectTransform,new Vector2(.025f,.14f),new Vector2(.30f,.86f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            label.resizeTextForBestFit=true; label.resizeTextMinSize=11; label.resizeTextMaxSize=16;
+            label.horizontalOverflow=HorizontalWrapMode.Wrap;
+            Position(label.rectTransform,new Vector2(.025f,.04f),new Vector2(.29f,.40f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
             for(int j=0;j<StagesPerRegion;j++)
             {
                 int route=regionIndex*StagesPerRegion+j+1;
