@@ -503,6 +503,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private readonly List<bool> revealBatchDuplicates = new List<bool>();
     private GameObject crewRevealRoot;
     private int selectedHero;
+    private int crewRoleFilter=-1;
+    private float crewScrollPosition=1f;
     private int selectedTarget;
     private AutomaticTargetPolicy automaticTargetPolicy;
     private readonly List<int> roundTurnOrder = new List<int>();
@@ -2484,13 +2486,24 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(left.rectTransform,new Vector2(.035f,.13f),new Vector2(.30f,.88f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var title=MakeText(left.transform,"Roster title",17,gold,TextAnchor.MiddleLeft,FontStyle.Bold); title.text="COLEÇÃO  /  "+owned.Count.ToString("00");
         Position(title.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(72,-86),new Vector2(-72,-54));
+        var filter=MakeButton(left.transform,crewRoleFilter<0?"FUNÇÃO  ·  TODAS":"FUNÇÃO  ·  "+((Role)crewRoleFilter).ToString().ToUpper(),new Color(.09f,.23f,.24f),gold,12,()=>
+        {
+            crewRoleFilter=crewRoleFilter>=3?-1:crewRoleFilter+1;
+            crewScrollPosition=1f;
+            var matches=owned.Where(id=>crewRoleFilter<0 || (int)Roster[id].role==crewRoleFilter).ToList();
+            if(matches.Count>0 && !matches.Contains(selectedHero)) selectedHero=matches[0];
+            RenderPage();
+        });
+        Position(filter.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(64,-131),new Vector2(-72,-92));
+        var visibleOwned=owned.Where(id=>crewRoleFilter<0 || (int)Roster[id].role==crewRoleFilter).ToList();
         var viewport=MakePanel(left.transform,"Roster viewport",new Color(.01f,.04f,.045f,.015f));
-        Position(viewport.rectTransform,new Vector2(0,0),new Vector2(1,1),new Vector2(.5f,.5f),new Vector2(64,64),new Vector2(-72,-112));
+        Position(viewport.rectTransform,new Vector2(0,0),new Vector2(1,1),new Vector2(.5f,.5f),new Vector2(64,64),new Vector2(-72,-140));
         var mask=viewport.gameObject.AddComponent<Mask>(); mask.showMaskGraphic=false;
         var scroll=viewport.gameObject.AddComponent<ScrollRect>(); scroll.horizontal=false; scroll.vertical=true; scroll.movementType=ScrollRect.MovementType.Clamped;
         var listObject=new GameObject("Crew roster content",typeof(RectTransform)); listObject.transform.SetParent(viewport.transform,false);
         var listRect=listObject.GetComponent<RectTransform>();
-        float listHeight=Mathf.Max(420f,owned.Count*45f);
+        const float rowHeight=56f;
+        float listHeight=Mathf.Max(420f,visibleOwned.Count*rowHeight);
         Position(listRect,new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,-listHeight),Vector2.zero);
         scroll.content=listRect; scroll.viewport=viewport.rectTransform;
         var scrollTrack=MakePanel(left.transform,"Roster scrollbar track",new Color(.015f,.055f,.06f,.90f));
@@ -2499,47 +2512,60 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(scrollHandle.rectTransform,Vector2.zero,Vector2.one,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var scrollbar=scrollTrack.gameObject.AddComponent<Scrollbar>(); scrollbar.direction=Scrollbar.Direction.BottomToTop; scrollbar.handleRect=scrollHandle.rectTransform; scrollbar.targetGraphic=scrollHandle;
         scroll.verticalScrollbar=scrollbar; scroll.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.AutoHide;
-        for(int i=0;i<owned.Count;i++)
+        for(int i=0;i<visibleOwned.Count;i++)
         {
-            int id=owned[i]; Hero h=Roster[id]; int row=i;
-            var card=MakeButton(listRect,"",selectedHero==id?new Color(.16f,.30f,.29f,.98f):new Color(.06f,.16f,.17f,.95f),ink,13,()=>{pendingSkillUpgrade=-1; selectedHero=owned[row];RenderPage();});
-            float rowTop=-i*45f;
-            Position(card.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,rowTop-45f),new Vector2(0,rowTop));
+            int id=visibleOwned[i]; Hero h=Roster[id];
+            var card=MakeButton(listRect,"",selectedHero==id?new Color(.16f,.30f,.29f,.98f):new Color(.06f,.16f,.17f,.95f),ink,13,()=>{pendingSkillUpgrade=-1; selectedHero=id;RenderPage();});
+            float rowTop=-i*rowHeight;
+            Position(card.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,rowTop-rowHeight+3),new Vector2(0,rowTop));
             var portrait=card.GetComponentInChildren<Text>();
             portrait.text=h.name.ToUpper()+"   ·   NV. "+levels[id]+"\n"+h.rarity.ToUpper()+"  /  "+h.role.ToString().ToUpper();
-            portrait.fontSize=11; portrait.alignment=TextAnchor.MiddleLeft;
+            portrait.fontSize=13; portrait.alignment=TextAnchor.MiddleLeft;
             Position(portrait.rectTransform,new Vector2(.21f,0),new Vector2(.98f,1),new Vector2(0,.5f),new Vector2(2,1),new Vector2(-2,-1));
             AddPortrait(card.transform,h,new Vector2(.025f,.08f),new Vector2(.17f,.92f));
             var rarityMark=MakePanel(card.transform,"Rarity marker",RarityColor(h.rarity));
             rarityMark.raycastTarget=false;
             Position(rarityMark.rectTransform,new Vector2(.18f,.12f),new Vector2(.195f,.88f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         }
+        Canvas.ForceUpdateCanvases();
+        scroll.verticalNormalizedPosition=crewScrollPosition;
+        scroll.onValueChanged.AddListener(value=>crewScrollPosition=value.y);
         RenderSelectedHero(selected,new Vector2(.31f,.17f),new Vector2(.62f,.90f));
         var info=MakeFramedPanel(content,"Hero details");
-        Position(info.rectTransform,new Vector2(.64f,.18f),new Vector2(.95f,.83f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
-        var name=MakeText(info.transform,"Hero name",32,ink,TextAnchor.MiddleLeft,FontStyle.Bold); name.text=selected.name;
-        Position(name.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(74,-82),new Vector2(-74,-36));
-        var heroTitle=MakeText(info.transform,"Hero title",17,gold,TextAnchor.MiddleLeft,FontStyle.Normal); heroTitle.text=selected.title;
-        Position(heroTitle.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(74,-112),new Vector2(-74,-84));
-        var rarity=MakeText(info.transform,"Hero rarity",12,gold,TextAnchor.MiddleLeft,FontStyle.Bold); rarity.text=selected.rarity.ToUpper()+"  ·  "+selected.role.ToString().ToUpper()+"\n"+selected.affinity.ToUpper()+"  ·  "+selected.faction.ToUpper();
-        Position(rarity.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(74,-164),new Vector2(-74,-118));
-        var bio=MakeText(info.transform,"Bio",17,muted,TextAnchor.UpperLeft,FontStyle.Normal); bio.text=selected.biography+"\n\nTécnica: "+selected.skill+".";
-        Position(bio.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(74,-254),new Vector2(-74,-170));
-        RenderProgressionTracks(info.transform,selected.id);
-        var stats=MakeText(info.transform,"Stats",16,ink,TextAnchor.UpperLeft,FontStyle.Normal); stats.text="VIDA   "+HeroMaxHp(selected.id)+"     ATAQUE   "+HeroAttack(selected.id)+"     VEL.   "+HeroSpeed(selected.id)+"\nNÍVEL   "+levels[selected.id]+" / "+LevelCap(selected.id)+"      ·      XP   "+(levels[selected.id]>=LevelCap(selected.id)?"LIMITE":xp[selected.id]+" / 100")+"\nMATERIAIS   Núcleos "+echoCores+"   Bruma "+tideMist+"   Selos "+skillSeals;
-        Position(stats.rectTransform,new Vector2(0,0),new Vector2(1,0),new Vector2(0,0),new Vector2(74,208),new Vector2(-74,348));
-        var train=MakeButton(info.transform,"TREINAR\n80 CONCHAS",new Color(.13f,.38f,.36f),Color.white,12,()=>TrainHero(selected.id));
-        Position(train.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(.235f,0),new Vector2(0,0),new Vector2(70,77),new Vector2(-4,137));
-        var promote=MakeButton(info.transform,"PROMOVER\n"+(ranks[selected.id]<6? (ranks[selected.id]*2)+" NÚCLEOS · "+(ranks[selected.id]*60)+" C":"MÁXIMO"),new Color(.36f,.29f,.18f),Color.white,11,()=>PromoteHero(selected.id));
-        Position(promote.GetComponent<RectTransform>(),new Vector2(.25f,0),new Vector2(.49f,0),new Vector2(0,0),new Vector2(0,77),new Vector2(-4,137));
+        Position(info.rectTransform,new Vector2(.63f,.14f),new Vector2(.97f,.91f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var detailViewport=MakePanel(info.transform,"Character detail viewport",new Color(.02f,.06f,.07f,.02f));
+        Position(detailViewport.rectTransform,Vector2.zero,Vector2.one,new Vector2(.5f,.5f),new Vector2(28,190),new Vector2(-28,-24));
+        detailViewport.gameObject.AddComponent<Mask>().showMaskGraphic=false;
+        var detailScroll=detailViewport.gameObject.AddComponent<ScrollRect>();
+        detailScroll.horizontal=false; detailScroll.vertical=true; detailScroll.movementType=ScrollRect.MovementType.Clamped;
+        var detailObject=new GameObject("Character detail content",typeof(RectTransform)); detailObject.transform.SetParent(detailViewport.transform,false);
+        var detailRect=detailObject.GetComponent<RectTransform>();
+        Position(detailRect,new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,-890),Vector2.zero);
+        detailScroll.content=detailRect; detailScroll.viewport=detailViewport.rectTransform;
+        Transform details=detailRect;
+        var name=MakeText(details,"Hero name",30,ink,TextAnchor.MiddleLeft,FontStyle.Bold); name.text=selected.name;
+        Position(name.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-45),new Vector2(-10,-3));
+        var heroTitle=MakeText(details,"Hero title",17,gold,TextAnchor.MiddleLeft,FontStyle.Normal); heroTitle.text=selected.title;
+        Position(heroTitle.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-78),new Vector2(-10,-46));
+        var rarity=MakeText(details,"Hero rarity",13,gold,TextAnchor.MiddleLeft,FontStyle.Bold); rarity.text=selected.rarity.ToUpper()+"  ·  "+selected.role.ToString().ToUpper()+"\n"+selected.affinity.ToUpper()+"  ·  "+selected.faction.ToUpper();
+        Position(rarity.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-130),new Vector2(-10,-80));
+        var bio=MakeText(details,"Bio",16,muted,TextAnchor.UpperLeft,FontStyle.Normal); bio.text=selected.biography+"\nTécnica: "+selected.skill+".";
+        Position(bio.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-245),new Vector2(-10,-140));
+        RenderProgressionTracks(details,selected.id);
+        var stats=MakeText(details,"Stats",16,ink,TextAnchor.UpperLeft,FontStyle.Normal); stats.text="VIDA   "+HeroMaxHp(selected.id)+"     ATAQUE   "+HeroAttack(selected.id)+"     VEL.   "+HeroSpeed(selected.id)+"\nNÍVEL   "+levels[selected.id]+" / "+LevelCap(selected.id)+"      ·      XP   "+(levels[selected.id]>=LevelCap(selected.id)?"LIMITE":xp[selected.id]+" / 100")+"\nMATERIAIS   Núcleos "+echoCores+"   Bruma "+tideMist+"   Selos "+skillSeals;
+        Position(stats.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(10,-840),new Vector2(-10,-700));
+        var train=MakeButton(info.transform,"TREINAR\n80 CONCHAS",new Color(.13f,.38f,.36f),Color.white,13,()=>TrainHero(selected.id));
+        Position(train.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(.5f,0),new Vector2(0,0),new Vector2(20,117),new Vector2(-4,165));
+        var promote=MakeButton(info.transform,"PROMOVER\n"+(ranks[selected.id]<6? (ranks[selected.id]*2)+" NÚCLEOS · "+(ranks[selected.id]*60)+" C":"MÁXIMO"),new Color(.36f,.29f,.18f),Color.white,12,()=>PromoteHero(selected.id));
+        Position(promote.GetComponent<RectTransform>(),new Vector2(.5f,0),new Vector2(1,0),new Vector2(0,0),new Vector2(4,117),new Vector2(-20,165));
         int nextAscension=ascensions[selected.id]+1;
-        var ascend=MakeButton(info.transform,"ASCENDER\n"+nextAscension+" BRUMA · "+(nextAscension*70)+" C",new Color(.20f,.31f,.42f),Color.white,11,()=>AscendHero(selected.id));
-        Position(ascend.GetComponent<RectTransform>(),new Vector2(.50f,0),new Vector2(.74f,0),new Vector2(0,0),new Vector2(0,77),new Vector2(-4,137));
-        var skill=MakeButton(info.transform,skillRanks[selected.id]>=5?"TÉCNICA\nMÁXIMO":"TÉCNICA +\n"+(skillRanks[selected.id]*2)+" SELOS · "+(skillRanks[selected.id]*90)+" C",new Color(.33f,.25f,.39f),Color.white,11,()=>{pendingSkillUpgrade=selected.id; RenderPage();});
+        var ascend=MakeButton(info.transform,"ASCENDER\n"+nextAscension+" BRUMA · "+(nextAscension*70)+" C",new Color(.20f,.31f,.42f),Color.white,12,()=>AscendHero(selected.id));
+        Position(ascend.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(.5f,0),new Vector2(0,0),new Vector2(20,65),new Vector2(-4,111));
+        var skill=MakeButton(info.transform,skillRanks[selected.id]>=5?"TÉCNICA\nMÁXIMO":"TÉCNICA +\n"+(skillRanks[selected.id]*2)+" SELOS · "+(skillRanks[selected.id]*90)+" C",new Color(.33f,.25f,.39f),Color.white,12,()=>{pendingSkillUpgrade=selected.id; RenderPage();});
         skill.interactable=skillRanks[selected.id]<5;
-        Position(skill.GetComponent<RectTransform>(),new Vector2(.75f,0),new Vector2(1,0),new Vector2(1,0),new Vector2(4,77),new Vector2(-18,137));
+        Position(skill.GetComponent<RectTransform>(),new Vector2(.5f,0),new Vector2(1,0),new Vector2(0,0),new Vector2(4,65),new Vector2(-20,111));
         var place=MakeButton(info.transform,crew.Contains(selected.id)?"NA TRIPULAÇÃO":"ADICIONAR À EQUIPE",new Color(.66f,.42f,.25f),Color.white,15,()=>ToggleCrew(selected.id));
-        Position(place.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(18,20),new Vector2(-18,70));
+        Position(place.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(20,12),new Vector2(-20,58));
         int factionCount=FactionCount(selected.id); int resonance=FactionResonancePercent(selected.id);
         var mlabel=MakeText(content,"Collection note",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal); mlabel.text="RESSONÂNCIA  /  "+selected.faction.ToUpper()+"   ·   "+factionCount+" NA TRIPULAÇÃO   ·   "+(resonance>0?"+"+resonance+"% VIDA E ATAQUE":"ADICIONE 2 PARA +4%, 3 PARA +8%");
         Position(mlabel.rectTransform,new Vector2(.34f,.13f),new Vector2(.95f,.18f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
@@ -2571,9 +2597,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         int cap=LevelCap(id);
         int ascensionCap=Math.Min(6,ranks[id]);
-        MakeProgressionTrack(parent,0f,.32f,"RUMO  "+ranks[id]+" / 6","NÍVEL "+levels[id]+" / "+cap,levels[id]-1,Math.Max(1,cap-1),new Color(.83f,.69f,.40f));
-        MakeProgressionTrack(parent,.34f,.66f,"ASCENSÃO  "+ascensions[id]+" / "+ascensionCap,levels[id]>=5?"ATRIBUTOS-BASE ↑":"DESBLOQUEIA NO NV. 5",ascensions[id],Math.Max(1,ascensionCap),new Color(.35f,.66f,.78f));
-        MakeProgressionTrack(parent,.68f,1f,"TÉCNICA  "+skillRanks[id]+" / 5","EFEITO POR GRAU",skillRanks[id]-1,4,new Color(.65f,.49f,.79f));
+        MakeProgressionTrack(parent,0f,1f,260,"RUMO  "+ranks[id]+" / 6","NÍVEL "+levels[id]+" / "+cap,levels[id]-1,Math.Max(1,cap-1),new Color(.83f,.69f,.40f));
+        MakeProgressionTrack(parent,0f,1f,405,"ASCENSÃO  "+ascensions[id]+" / "+ascensionCap,levels[id]>=5?"ATRIBUTOS-BASE ↑":"DESBLOQUEIA NO NV. 5",ascensions[id],Math.Max(1,ascensionCap),new Color(.35f,.66f,.78f));
+        MakeProgressionTrack(parent,0f,1f,550,"TÉCNICA  "+skillRanks[id]+" / 5","EFEITO POR GRAU",skillRanks[id]-1,4,new Color(.65f,.49f,.79f));
     }
 
     private float SkillDamageMultiplier(Hero hero)
@@ -2607,10 +2633,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         return "Dano base "+damage+extra;
     }
 
-    private void MakeProgressionTrack(Transform parent,float left,float right,string heading,string detail,int current,int total,Color accent)
+    private void MakeProgressionTrack(Transform parent,float left,float right,float top,string heading,string detail,int current,int total,Color accent)
     {
         var card=MakePanel(parent,"Progression track",new Color(.055f,.16f,.18f,.94f));
-        Position(card.rectTransform,new Vector2(left,1),new Vector2(right,1),new Vector2(0,1),new Vector2(0,-410),new Vector2(0,-260));
+        Position(card.rectTransform,new Vector2(left,1),new Vector2(right,1),new Vector2(0,1),new Vector2(8,-top-135),new Vector2(-8,-top));
         var title=MakeText(card.transform,"Track title",13,accent,TextAnchor.MiddleLeft,FontStyle.Bold); title.text=heading;
         Position(title.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(12,-42),new Vector2(-8,-10));
         var sub=MakeText(card.transform,"Track detail",11,muted,TextAnchor.MiddleLeft,FontStyle.Normal); sub.text=detail;
