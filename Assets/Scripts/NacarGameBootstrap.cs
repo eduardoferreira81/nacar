@@ -515,6 +515,25 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int campaignWave = 1;
     private int stage = 1;
     private const int StagesPerRegion=7;
+    private sealed class RouteCondition
+    {
+        public string name,description;
+        public float health,damage;
+        public RouteCondition(string name,string description,float health,float damage)
+        { this.name=name; this.description=description; this.health=health; this.damage=damage; }
+    }
+    private static readonly RouteCondition[] RouteConditions={
+        new RouteCondition("Rota livre","Condições normais.",1f,1f),
+        new RouteCondition("Casco reforçado","Inimigos têm 15% mais vida.",1.15f,1f),
+        new RouteCondition("Vento cortante","Inimigos causam 12% mais dano.",1f,1.12f),
+        new RouteCondition("Maré espessa","Inimigos têm 22% mais vida e 5% mais dano.",1.22f,1.05f),
+        new RouteCondition("Corrente hostil","Inimigos causam 20% mais dano.",1f,1.20f),
+        new RouteCondition("Cerco","Inimigos têm 15% mais vida e 15% mais dano.",1.15f,1.15f),
+        new RouteCondition("Travessia extrema","Inimigos têm 25% mais vida e 20% mais dano.",1.25f,1.20f)
+    };
+    private int previewRoute;
+    private RouteCondition CurrentRouteCondition { get { return RouteConditions[Mathf.Clamp((stage-1)%StagesPerRegion,0,RouteConditions.Length-1)]; } }
+    private int RouteEnemyDamage(int damage) { return Mathf.RoundToInt(damage*CurrentRouteCondition.damage); }
     private int highestUnlockedStage=1;
     private int CampaignStageCount { get { return CampaignRegions.Length*StagesPerRegion; } }
     private int enemy0SkillCooldown;
@@ -2101,6 +2120,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(battleStarted && next!=Page.Expedition && next!=Page.Settings)
             EndBattleSession();
         if(next!=Page.Crew) pendingSkillUpgrade=-1;
+        if(next==Page.Campaign) previewRoute=stage;
         if(next!=Page.Shop) pendingShopOffer=-1;
         Time.timeScale=next==Page.Settings?0f:1f;
         if(next!=Page.Expedition && next!=Page.Settings && victoryPending)
@@ -2228,7 +2248,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(mission.rectTransform,new Vector2(.04f,.17f),new Vector2(.39f,.41f),new Vector2(0,.5f),new Vector2(0,0),new Vector2(0,0));
         var mtitle=MakeText(mission.transform,"Mission title",20,ink,TextAnchor.MiddleLeft,FontStyle.Bold); mtitle.text="Expedição "+stage.ToString("00")+"  ·  "+BattleRegionName();
         Position(mtitle.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(24,-54),new Vector2(-22,-18));
-        var mdesc=MakeText(mission.transform,"Mission details",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal); mdesc.text="3 ondas  ·  Nível "+(2+(stage-1)*2)+"+  ·  "+ExpeditionEnergyCost+" energia\nRecompensa  90 Conchas  +  XP";
+        var mdesc=MakeText(mission.transform,"Mission details",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal); mdesc.text="3 ondas  ·  "+CurrentRouteCondition.name+"  ·  "+ExpeditionEnergyCost+" energia\nRecompensa  90 Conchas  +  XP";
         Position(mdesc.rectTransform,new Vector2(0,0),new Vector2(1,1),new Vector2(0,.5f),new Vector2(24,48),new Vector2(-22,-56));
         var enter=MakeButton(mission.transform,"INICIAR EXPEDIÇÃO     ›",new Color(.67f,.40f,.24f),Color.white,17,()=>ChangePage(Page.Expedition));
         Position(enter.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(20,8),new Vector2(-20,44));
@@ -2351,6 +2371,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void RenderCampaign()
     {
+        if(previewRoute<1 || previewRoute>highestUnlockedStage) previewRoute=stage;
         var title=MakeText(content,"Campaign map title",32,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
         title.text="Atlas das Correntes";
         Position(title.rectTransform,new Vector2(.05f,.79f),new Vector2(.73f,.90f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
@@ -2369,9 +2390,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             for(int j=0;j<StagesPerRegion;j++)
             {
                 int route=regionIndex*StagesPerRegion+j+1;
-                int stars=PlayerPrefs.GetInt("nacar_stage_stars_"+route.ToString("D4"),0);
+                int stars=Mathf.Clamp(PlayerPrefs.GetInt("nacar_stage_stars_"+route.ToString("D4"),0),0,3);
                 string caption=route.ToString("00")+"\n"+(stars>0?new string('★',stars):route<=highestUnlockedStage?"ABERTA":"FECHADA");
-                var button=MakeButton(row.transform,caption,route==stage?new Color(.48f,.34f,.23f):new Color(.09f,.24f,.25f),route<=highestUnlockedStage?ink:muted,12,()=>SelectCampaignStage(route));
+                var button=MakeButton(row.transform,caption,route==previewRoute?new Color(.48f,.34f,.23f):new Color(.09f,.24f,.25f),route<=highestUnlockedStage?ink:muted,12,()=>{previewRoute=route; RenderPage();});
                 float x=.31f+j*.097f;
                 Position(button.GetComponent<RectTransform>(),new Vector2(x,.12f),new Vector2(x+.09f,.88f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
                 button.interactable=route<=highestUnlockedStage;
@@ -2379,6 +2400,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         var back=MakeButton(content,"VOLTAR AO BASTIÃO",new Color(.055f,.15f,.16f),gold,14,()=>ChangePage(Page.Bastion));
         Position(back.GetComponent<RectTransform>(),new Vector2(.05f,.055f),new Vector2(.30f,.12f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        RouteCondition condition=RouteConditions[(previewRoute-1)%StagesPerRegion];
+        var detail=MakeText(content,"Route conditions",15,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+        detail.text="FASE "+previewRoute.ToString("00")+"  ·  "+condition.name+"\n"+condition.description;
+        Position(detail.rectTransform,new Vector2(.32f,.045f),new Vector2(.75f,.13f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var enter=MakeButton(content,"INICIAR  ·  "+ExpeditionEnergyCost+" ⚡",new Color(.66f,.42f,.25f),ink,14,()=>SelectCampaignStage(previewRoute));
+        Position(enter.GetComponent<RectTransform>(),new Vector2(.76f,.055f),new Vector2(.95f,.12f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
     }
 
     private void RenderShop()
@@ -3794,7 +3821,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(top.rectTransform,new Vector2(.035f,.77f),new Vector2(.37f,.92f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var title=MakeText(top.transform,"Stage title",20,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text=BattleRegionShortName().ToUpper()+"   /   FASE "+stage.ToString("00");
         Position(title.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(18,-48),new Vector2(-16,-14));
-        var subtitle=MakeText(top.transform,"Stage sub",13,muted,TextAnchor.MiddleLeft,FontStyle.Normal); subtitle.text="Onda  "+campaignWave+" de 3      ·      Rodada "+round+"      ·      RESSONÂNCIA +"+CrewResonancePercent()+"%";
+        var subtitle=MakeText(top.transform,"Stage sub",13,muted,TextAnchor.MiddleLeft,FontStyle.Normal); subtitle.text="Onda  "+campaignWave+" de 3      ·      Rodada "+round+"      ·      "+CurrentRouteCondition.name;
         Position(subtitle.rectTransform,new Vector2(0,0),new Vector2(1,1),new Vector2(0,1),new Vector2(18,-52),new Vector2(-16,-80));
         RenderBattleRoster();
         var action=MakePanel(content,"Battle actions",new Color(.025f,.09f,.10f,.94f));
@@ -4749,7 +4776,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int[][] baseHealth={new[]{120,135},new[]{148,162},new[]{192,218}};
         int index=Mathf.Clamp(wave-1,0,baseHealth.Length-1);
         float chapterScale=1f+Mathf.Max(0,stage-1)*.075f;
-        return baseHealth[index].Select(h=>Mathf.RoundToInt(h*chapterScale)).ToArray();
+        return baseHealth[index].Select(h=>Mathf.RoundToInt(h*chapterScale*CurrentRouteCondition.health)).ToArray();
     }
 
     private IEnumerator CompleteCurrentWave()
@@ -4860,7 +4887,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int totalDamage=0;
             foreach(int heroId in alive)
             {
-                int bossDamageToHero=AdjustAffinityDamage(region.bossDamage+Mathf.Max(0,stage-1)/2,region.enemyBossAffinity,Roster[heroId].affinity);
+                int bossDamageToHero=AdjustAffinityDamage(RouteEnemyDamage(region.bossDamage+Mathf.Max(0,stage-1)/2),region.enemyBossAffinity,Roster[heroId].affinity);
                 int barrierAbsorbed=Math.Min(wardPoints[heroId],bossDamageToHero);
                 wardPoints[heroId]-=barrierAbsorbed;
                 bossDamageToHero-=barrierAbsorbed;
@@ -4895,7 +4922,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             yield break;
         }
         int target=alive[UnityEngine.Random.Range(0,alive.Length)];
-        int damage=AdjustAffinityDamage(UnityEngine.Random.Range(10,17)+(campaignWave-1)*2+Mathf.Max(0,stage-1),EnemyAffinity(enemyIndex),Roster[target].affinity);
+        int damage=AdjustAffinityDamage(RouteEnemyDamage(UnityEngine.Random.Range(10,17)+(campaignWave-1)*2+Mathf.Max(0,stage-1)),EnemyAffinity(enemyIndex),Roster[target].affinity);
         int sourceId;
         string protector=wardSources.TryGetValue(target,out sourceId) && sourceId>=0 && sourceId<Roster.Length?Roster[sourceId].name:"tripulação";
         int absorbed=Math.Min(wardPoints[target],damage);
@@ -4929,7 +4956,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(region.enemy0SkillType=="delay")
         {
             int target=alive.OrderByDescending(id=>combatTurnMeters.ContainsKey(id)?combatTurnMeters[id]:0f).ThenBy(id=>id).First();
-            int skillDamage=AdjustAffinityDamage(region.enemy0SkillDamage+Mathf.Max(0,stage-1)/3,region.enemy0Affinity,Roster[target].affinity);
+            int skillDamage=AdjustAffinityDamage(RouteEnemyDamage(region.enemy0SkillDamage+Mathf.Max(0,stage-1)/3),region.enemy0Affinity,Roster[target].affinity);
             int wardAbsorbed=Math.Min(wardPoints[target],skillDamage);
             wardPoints[target]-=wardAbsorbed;
             int lifeDamage=skillDamage-wardAbsorbed;
@@ -4950,7 +4977,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         else if(region.enemy0SkillType=="pierce")
         {
             int target=alive.OrderByDescending(id=>wardPoints.ContainsKey(id)?wardPoints[id]:0).ThenBy(id=>id).First();
-            int skillDamage=AdjustAffinityDamage(region.enemy0SkillDamage+Mathf.Max(0,stage-1)/3,region.enemy0Affinity,Roster[target].affinity);
+            int skillDamage=AdjustAffinityDamage(RouteEnemyDamage(region.enemy0SkillDamage+Mathf.Max(0,stage-1)/3),region.enemy0Affinity,Roster[target].affinity);
             int wardAbsorbed=Math.Min(wardPoints[target],Mathf.CeilToInt(skillDamage*.35f));
             wardPoints[target]-=wardAbsorbed;
             int lifeDamage=skillDamage-wardAbsorbed;
@@ -4971,7 +4998,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int totalDamage=0;
             foreach(int heroId in alive)
             {
-                int skillDamage=AdjustAffinityDamage(region.enemy0SkillDamage+Mathf.Max(0,stage-1)/3,region.enemy0Affinity,Roster[heroId].affinity);
+                int skillDamage=AdjustAffinityDamage(RouteEnemyDamage(region.enemy0SkillDamage+Mathf.Max(0,stage-1)/3),region.enemy0Affinity,Roster[heroId].affinity);
                 int wardAbsorbed=Math.Min(wardPoints[heroId],skillDamage);
                 wardPoints[heroId]-=wardAbsorbed;
                 int lifeDamage=skillDamage-wardAbsorbed;

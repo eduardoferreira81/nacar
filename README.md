@@ -170,3 +170,7 @@ Ao salvar, o jogo mantém duas versões de uma cópia local do progresso com ver
 ## Coleção em telas menores
 
 A coleção ganhou filtro por função e preserva a posição da lista ao trocar de personagem. A ficha usa uma área rolável com trilhas de progressão em sequência e ações em duas linhas. A interface continua em paisagem com escala adaptativa.
+
+## Condições das rotas
+
+O Atlas permite selecionar uma fase desbloqueada e consultar suas condições antes de iniciar. As sete condições alteram a vida e o dano dos inimigos em todas as ondas, incluindo técnicas e chefes. O nome da condição aparece no combate.
