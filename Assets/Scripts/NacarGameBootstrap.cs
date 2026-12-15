@@ -140,6 +140,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public bool enemy;
         public bool billboard;
         public Transform focusAura;
+        public Vector3 motionOffset;
+        public int motionSequence;
     }
 
     private sealed class Relic
@@ -671,7 +673,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             var actor = collection[i];
             if (actor.root == null || !actor.root.gameObject.activeInHierarchy) continue;
             float bob = Mathf.Sin(time * (actor.enemy ? 1.45f : 1.1f) + actor.phase) * (actor.billboard ? .052f : .045f);
-            actor.root.position = new Vector3(actor.home.x, actor.home.y + bob, actor.home.z);
+            actor.root.localPosition = actor.home + Vector3.up*bob + actor.motionOffset;
             if(actor.billboard)
             {
                 float breath=1f+Mathf.Sin(time*(actor.enemy?1.52f:1.27f)+actor.phase*.71f)*.012f;
@@ -3697,6 +3699,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int id=CurrentHero(); Hero hero=Roster[id];
         if(tacticalCooldown.ContainsKey(id) && tacticalCooldown[id]>0) return;
         tacticalCooldown[id]=3;
+        bossChargeActorsNeeded.Remove(id);
+        PlayHeroSkillAnimation(id);
+        if(hero.role==Role.Vanguarda || hero.role==Role.Vigia) StartCoroutine(LungeActor(id,false));
         string result;
         if(hero.role==Role.Vanguarda)
         {
@@ -4144,12 +4149,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(target==null || target.root==null) return;
         Vector3 point=target.root.position+Vector3.up*(target.billboard?1.18f:1.35f);
         SpawnCombatNumber(point,damage,new Color(1f,.55f,.32f));
-        StartCoroutine(IncomingImpactEffect(point));
+        StartCoroutine(IncomingImpactEffect(point,target,damage));
     }
 
-    private IEnumerator IncomingImpactEffect(Vector3 point)
+    private IEnumerator IncomingImpactEffect(Vector3 point,VisualActor target,int damage)
     {
         yield return new WaitForSeconds(.16f);
+        if(target!=null && target.root!=null) StartCoroutine(ReactToHit(target,damage>=30));
         Color impact=new Color(1f,.48f,.25f);
         TriggerCameraShake(.055f);
         SpawnImpactBurst(point,impact,10,.85f);
@@ -4455,7 +4461,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         enemyHp[target]=Mathf.Max(0,enemyHp[target]-damage);
         VisualActor hitActor=actors.FirstOrDefault(x=>x.id==target && x.enemy);
         if(hitActor!=null && hitActor.root!=null)
+        {
             SpawnCombatNumber(hitActor.root.position+Vector3.up*(hitActor.billboard?1.65f:1.9f),applied,new Color(1f,.83f,.48f));
+            if(enemyHp[target]>0) StartCoroutine(ReactToHit(hitActor,damage>=35));
+        }
         if(enemyHp[target]<=0){enemiesAlive=Mathf.Max(0,enemiesAlive-1);enemyDragTurns[target]=0;enemyFractureTurns[target]=0;SetEnemyVisible(target,false);selectedTarget=1-target;}
         return applied;
     }
@@ -4464,11 +4473,40 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         VisualActor actor=actors.FirstOrDefault(x=>x.id==id && x.enemy==enemy);
         if(actor==null || actor.root==null) yield break;
-        Vector3 home=actor.home; Vector3 strike=home+(enemy?Vector3.back:Vector3.forward)*.5f;
-        float t=0;
-        while(t<.16f){t+=Time.deltaTime;actor.root.localPosition=Vector3.Lerp(home,strike,t/.16f);yield return null;}
-        t=0;
-        while(t<.18f){t+=Time.deltaTime;actor.root.localPosition=Vector3.Lerp(strike,home,t/.18f);yield return null;}
+        int sequence=++actor.motionSequence;
+        Vector3 direction=enemy?Vector3.back:Vector3.forward;
+        Vector3 start=actor.motionOffset;
+        Vector3 anticipation=-direction*.18f;
+        Vector3 strike=direction*.68f;
+        float elapsed=0f;
+        const float windup=.10f, impact=.13f, recovery=.23f;
+        while(elapsed<windup+impact+recovery && actor.root!=null && sequence==actor.motionSequence)
+        {
+            elapsed+=Time.deltaTime;
+            if(elapsed<windup) actor.motionOffset=Vector3.Lerp(start,anticipation,Mathf.SmoothStep(0,1,elapsed/windup));
+            else if(elapsed<windup+impact) actor.motionOffset=Vector3.Lerp(anticipation,strike,Mathf.SmoothStep(0,1,(elapsed-windup)/impact));
+            else actor.motionOffset=Vector3.Lerp(strike,Vector3.zero,Mathf.SmoothStep(0,1,(elapsed-windup-impact)/recovery));
+            yield return null;
+        }
+        if(sequence==actor.motionSequence) actor.motionOffset=Vector3.zero;
+    }
+
+    private IEnumerator ReactToHit(VisualActor actor,bool heavy)
+    {
+        if(actor==null || actor.root==null) yield break;
+        int sequence=++actor.motionSequence;
+        Vector3 start=actor.motionOffset;
+        Vector3 recoil=(actor.enemy?Vector3.forward:Vector3.back)*(heavy?.25f:.14f);
+        float elapsed=0f;
+        const float duration=.24f;
+        while(elapsed<duration && actor.root!=null && sequence==actor.motionSequence)
+        {
+            elapsed+=Time.deltaTime;
+            float t=Mathf.Clamp01(elapsed/duration);
+            actor.motionOffset=t<.25f?Vector3.Lerp(start,recoil,t*4f):Vector3.Lerp(recoil,Vector3.zero,Mathf.SmoothStep(0,1,(t-.25f)/.75f));
+            yield return null;
+        }
+        if(sequence==actor.motionSequence) actor.motionOffset=Vector3.zero;
     }
 
     private void SetEnemyVisible(int id,bool visible)
@@ -4540,7 +4578,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         float travel=region!=null && region.arenaAdvancesBetweenWaves?WaveAdvanceDistance():0f;
         Vector3 cameraStart=gameCamera==null?Vector3.zero:gameCamera.transform.position;
         var actorStarts=actors.Where(actor=>actor.root!=null)
-            .Select(actor=>new KeyValuePair<Transform,Vector3>(actor.root,actor.root.localPosition)).ToList();
+            .Select(actor=>new KeyValuePair<VisualActor,Vector3>(actor,actor.home)).ToList();
         notice=travel>0f?"A tripulação avança pela corrente para a próxima área.":"A próxima onda se aproxima.";
         enemyPhase=true;
         RenderPage();
@@ -4553,7 +4591,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             Vector3 offset=Vector3.forward*(travel*progress);
             if(gameCamera!=null) gameCamera.transform.position=cameraStart+offset;
             foreach(var actorStart in actorStarts)
-                if(actorStart.Key!=null) actorStart.Key.localPosition=actorStart.Value+offset;
+                if(actorStart.Key.root!=null) actorStart.Key.home=actorStart.Value+offset;
             yield return null;
         }
 

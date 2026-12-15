@@ -150,3 +150,7 @@ Cada entrada em `Assets/Resources/Characters/roster.json` pode definir `riggedMo
 ## Loja das Correntes
 
 A loja permite trocar Pérolas por energia, Núcleos de Eco, Bruma e Selos. Os preços e limites diários são exibidos antes da confirmação. As compras e a data de renovação são salvas localmente. As chances de relíquias seguem as raridades do catálogo. A loja usa moeda obtida no jogo e ainda não integra pagamentos reais.
+
+## Movimento no combate
+
+Os avanços e recuos agora usam deslocamentos próprios sobre a posição de formação. Golpes incluem preparação, avanço e retorno, com reação ao impacto para alvos vivos. A atualização de movimento preserva a posição durante o avanço entre ondas. As ações táticas também participam das respostas à carga do chefe.
