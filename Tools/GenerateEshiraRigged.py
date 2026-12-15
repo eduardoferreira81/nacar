@@ -327,6 +327,8 @@ def build_armature():
         "chest": ((0, 0, 1.38), (0, 0, 1.68), "spine"),
         "neck": ((0, 0, 1.62), (0, 0, 1.80), "chest"),
         "head": ((0, 0, 1.76), (0, 0, 2.18), "neck"),
+        "eye.L": ((-.061,.165,2.0),(-.061,.165,2.05),"head"),
+        "eye.R": ((.061,.165,2.0),(.061,.165,2.05),"head"),
         "upper_arm.L": ((-0.23, 0, 1.60), (-0.43, 0, 1.36), "chest"),
         "forearm.L": ((-0.43, 0, 1.36), (-0.53, 0.04, 1.12), "upper_arm.L"),
         "hand.L": ((-0.53, 0.04, 1.12), (-0.58, 0.10, 1.02), "forearm.L"),
@@ -397,6 +399,13 @@ def make_animations(arm):
     key_pose(arm, 41, {"chest": (0, 0, 0), "head": (0, 0, 0), "upper_arm.R": (0, 0, 0)})
     key_pose(arm, 61, {"chest": (-0.018, 0, 0), "head": (0, 0, 0.025), "upper_arm.R": (-0.02, 0, -0.035)})
     key_pose(arm, 81, {"chest": (0, 0, 0), "head": (0, 0, 0), "upper_arm.R": (0, 0, 0)})
+    # Eye bones point upward, so local Y scales the vertical opening.
+    for side in ("L","R"):
+        eye=arm.pose.bones["eye."+side]
+        for frame,opening in ((1,1),(28,1),(30,.07),(32,1),(63,1),(65,.07),(67,1),(81,1)):
+            eye.scale=(1,opening,1)
+            eye.keyframe_insert(data_path="scale",frame=frame,group=eye.name)
+        eye.scale=(1,1,1)
     cast = bpy.data.actions.new("Eshira_Cast")
     arm.animation_data.action = cast
     key_pose(arm, 1, neutral)
@@ -404,6 +413,12 @@ def make_animations(arm):
     key_pose(arm, 16, {"upper_arm.R": (0, -0.78, -0.12), "forearm.R": (0, -0.48, 0.06), "upper_arm.L": (0, 0.58, 0.12), "forearm.L": (0, 0.45, -0.08), "chest": (0.10, 0, 0)})
     key_pose(arm, 28, {"upper_arm.R": (0, -0.30, 0.06), "forearm.R": (0, -0.20, 0), "upper_arm.L": (0, 0.18, 0.04), "forearm.L": (0, 0.16, 0), "chest": (0.035, 0, 0)})
     key_pose(arm, 40, {})
+    for side in ("L","R"):
+        eye=arm.pose.bones["eye."+side]
+        for frame,opening in ((1,1),(19,1),(21,.07),(23,1),(40,1)):
+            eye.scale=(1,opening,1)
+            eye.keyframe_insert(data_path="scale",frame=frame,group=eye.name)
+        eye.scale=(1,1,1)
     arm.animation_data.action = idle
     scene.frame_start, scene.frame_end = 1, 81
     idle.use_fake_user = True
@@ -487,15 +502,16 @@ def build_character():
                     .012,"hair_pearl","head",[.5,.8,.55,.08])
     for side in (-1,1):
         sphere("Eshira | cheek curl", (side*.145,-.015,1.96), (.062,.12,.20), "hair", "head", 18, 12)
-        sphere("Eshira | eye white", (side*.061,.158,2.005), (.029,.016,.018), "eye", "head", 18, 12)
-        sphere("Eshira | iris", (side*.061,.173,2.005), (.014,.009,.015), "iris", "head", 16, 10)
-        sphere("Eshira | eye glint", (side*.056,.180,2.011), (.004,.003,.005), "ivory_light", "head", 10, 7)
+        eye_bone="eye."+("L" if side<0 else "R")
+        sphere("Eshira | eye white", (side*.061,.158,2.005), (.029,.016,.018), "eye", eye_bone, 18, 12)
+        sphere("Eshira | iris", (side*.061,.173,2.005), (.014,.009,.015), "iris", eye_bone, 16, 10)
+        sphere("Eshira | eye glint", (side*.056,.180,2.011), (.004,.003,.005), "ivory_light", eye_bone, 10, 7)
         segment("Eshira | brow", (side*.09,.151,2.043), (side*.035,.166,2.047), .009, "hair", "head", .007, 10)
         curved_tube("Eshira | upper eyelid", [(side*.034,.159,2.005),(side*.052,.173,2.022),
                     (side*.073,.168,2.020),(side*.091,.154,2.006)],
-                    .005,"hair","head",[.2,.9,.8,.1])
+                    .005,"hair",eye_bone,[.2,.9,.8,.1])
         curved_tube("Eshira | lower eyelid", [(side*.035,.159,1.999),(side*.060,.172,1.987),
-                    (side*.087,.154,1.999)],.004,"rose","head",[.1,.8,.1])
+                    (side*.087,.154,1.999)],.004,"rose",eye_bone,[.1,.8,.1])
         sphere("Eshira | cheek warmth", (side*.091,.135,1.96), (.027,.012,.018), "rose", "head", 12, 8)
         sphere("Eshira | shell earring", (side*.168,.02,1.89), (.035,.042,.06), "gold_light", "head", 16, 10)
         sphere("Eshira | earring pearl", (side*.175,.055,1.83), (.025,.026,.032), "mint", "head", 14, 9)

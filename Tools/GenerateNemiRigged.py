@@ -122,18 +122,19 @@ def add_costume_and_body():
     meshlib.sculpted_head("Nemi | face",(0,.022,1.97),"skin","head")
     meshlib.sphere("Nemi | wavy hair cap",(0,-.035,2.075),(.18,.145,.15),"hair","head",28,18)
     for side in (-1,1):
+        eye_bone="eye."+("L" if side<0 else "R")
         meshlib.sphere("Nemi | ear",(side*.16,.008,1.96),(.042,.035,.073),"skin","head",14,9)
-        meshlib.sphere("Nemi | eye white",(side*.061,.158,1.997),(.028,.014,.017),"eye","head",16,10)
-        meshlib.sphere("Nemi | jade iris",(side*.061,.171,1.997),(.013,.008,.014),"iris","head",14,9)
-        meshlib.sphere("Nemi | eye glint",(side*.057,.179,2.003),(.004,.003,.005),"ivory_light","head",10,7)
+        meshlib.sphere("Nemi | eye white",(side*.061,.158,1.997),(.028,.014,.017),"eye",eye_bone,16,10)
+        meshlib.sphere("Nemi | jade iris",(side*.061,.171,1.997),(.013,.008,.014),"iris",eye_bone,14,9)
+        meshlib.sphere("Nemi | eye glint",(side*.057,.179,2.003),(.004,.003,.005),"ivory_light",eye_bone,10,7)
         meshlib.segment("Nemi | brow",(side*.09,.148,2.037),(side*.035,.16,2.04),.008,"hair_light","head",.006,8)
         meshlib.curved_tube("Nemi | upper eyelid " + str(side),
             [(side*.034,.164,1.998),(side*.052,.172,2.014),
              (side*.073,.168,2.012),(side*.090,.155,1.999)],
-            .005,"hair_light","head",[.25,.85,.8,.15])
+            .005,"hair_light",eye_bone,[.25,.85,.8,.15])
         meshlib.curved_tube("Nemi | lower eyelid " + str(side),
             [(side*.035,.164,1.991),(side*.060,.171,1.981),(side*.087,.155,1.991)],
-            .004,"rose","head",[.15,.8,.15])
+            .004,"rose",eye_bone,[.15,.8,.15])
         meshlib.sphere("Nemi | cheek color",(side*.09,.134,1.95),(.025,.01,.016),"rose","head",12,8)
         meshlib.sphere("Nemi | shell earring",(side*.17,.01,1.88),(.03,.036,.05),"gold_light","head",14,9)
         meshlib.sphere("Nemi | pearl earring",(side*.175,.045,1.82),(.023,.023,.03),"mint","head",12,8)
