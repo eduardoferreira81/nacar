@@ -25,6 +25,14 @@ public static class NacarCombatRules
         if(marked) damage=Mathf.RoundToInt(damage*1.4f);
         return Mathf.Max(0,damage);
     }
+
+    // A second strike prefers the other living enemy and stops when the line is empty.
+    public static int SecondStrikeTarget(int first,int[] health)
+    {
+        if(health==null || first<0 || first>=health.Length) return -1;
+        for(int i=0;i<health.Length;i++) if(i!=first && health[i]>0) return i;
+        return health[first]>0?first:-1;
+    }
     public static int ScaleHealth(int health,int stage,float routeScale,float waveScale)
     {
         float chapter=1f+Mathf.Max(0,stage-1)*.075f;

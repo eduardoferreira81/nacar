@@ -5378,10 +5378,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             {
                 QueueStrikeEffect(heroId,target,strikeColor,true);
                 int first=DealHeroDamage(target,Mathf.RoundToInt(damage*SkillDamageMultiplier(hero)));
-                int secondTarget=enemyHp[1-target]>0?1-target:target;
-                QueueStrikeEffect(heroId,secondTarget,strikeColor,true);
-                int second=DealHeroDamage(secondTarget,Mathf.RoundToInt(damage*SkillDamageMultiplier(hero)));
-                notice=hero.name+" dispara "+hero.skill+" · dois impactos, "+(first+second)+" de dano.";
+                int secondTarget=NacarCombatRules.SecondStrikeTarget(target,enemyHp);
+                int second=0;
+                if(secondTarget>=0)
+                {
+                    QueueStrikeEffect(heroId,secondTarget,strikeColor,true);
+                    second=DealHeroDamage(secondTarget,Mathf.RoundToInt(damage*SkillDamageMultiplier(hero)));
+                }
+                notice=hero.name+" dispara "+hero.skill+" · "+(secondTarget>=0?"dois impactos":"um impacto")+", "+(first+second)+" de dano.";
                 skillCooldown[heroId]=2;
             }
             else if(special && hero.skillProfile=="drag-strike")
@@ -6186,7 +6190,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             SpawnCombatNumber(hitActor.root.position+Vector3.up*(hitActor.billboard?1.65f:1.9f),applied,new Color(1f,.83f,.48f));
             if(enemyHp[target]>0) StartCoroutine(ReactToHit(hitActor,damage>=35));
         }
-        if(enemyHp[target]<=0){enemiesAlive=Mathf.Max(0,enemiesAlive-1);enemyDragTurns[target]=0;enemyFractureTurns[target]=0;SetEnemyVisible(target,false);selectedTarget=1-target;}
+        if(enemyHp[target]<=0)
+        {
+            enemiesAlive=Mathf.Max(0,enemiesAlive-1);
+            enemyDragTurns[target]=0; enemyFractureTurns[target]=0;
+            if(markedEnemy==target) markedEnemy=-1;
+            SetEnemyVisible(target,false);
+            int next=NacarCombatRules.SecondStrikeTarget(target,enemyHp);
+            selectedTarget=next>=0?next:target;
+        }
         return applied;
     }
 
@@ -6209,7 +6221,17 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(hero.skillProfile=="relay-heal") return "\nCURA  "+(18+(rank-1)*4)+" / EQUIPE";
         int raw=Mathf.RoundToInt(Mathf.Max(8,HeroAttack(heroId)+(skillRanks[heroId]-1)*2)*SkillDamageMultiplier(hero));
         int first=PreviewHitDamage(heroId,target,raw);
-        if(hero.skillProfile=="double-strike") return "\n"+first+" DANO INICIAL";
+        if(hero.skillProfile=="double-strike")
+        {
+            int[] remaining=(int[])enemyHp.Clone();
+            remaining[target]=Mathf.Max(0,remaining[target]-first);
+            int next=NacarCombatRules.SecondStrikeTarget(target,remaining);
+            if(next<0) return "\n"+first+" DANO";
+            bool marked=markedEnemy==next && next!=target;
+            int second=NacarCombatRules.HitDamage(raw,hero.affinity,EnemyAffinity(next),
+                enemyFractureTurns[next]>0,marked);
+            return "\n"+first+" + "+second+" DANO";
+        }
         if(hero.skillProfile=="sweep") return "\n"+first+" DANO NO ALVO";
         return "\n"+first+" DE DANO";
     }

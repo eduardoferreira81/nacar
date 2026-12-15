@@ -303,6 +303,8 @@ Eshira e Nemi possuem ossos oculares animados para piscar em Idle e Cast. `Nacar
 
 Os botões de combate exibem o dano previsto contra o alvo selecionado e o tempo de recarga da técnica. Técnicas de suporte exibem cura ou barreira. O cálculo de cada impacto considera afinidade, ruptura e marca e é compartilhado com a resolução do golpe. Técnicas de múltiplos impactos identificam o valor inicial ou por alvo. O teste `NacarCombatChecks.RunFromCommandLine` verifica as regras de dano.
 
+Técnicas de dois impactos procuram um segundo inimigo vivo após o primeiro golpe. Quando resta apenas o alvo original, o segundo impacto ocorre se ele sobreviver. A previsão mostra os impactos possíveis e considera a marca consumida.
+
 O Códice exibe o elenco em uma grade rolável, com filtros por função e estado de recrutamento. Cada ficha mostra título, afinidade, facção, biografia e técnica, com acesso à tripulação ou convocação. Os filtros reiniciam a rolagem.
 
 Kallun possui uma primeira malha 3D com esqueleto, animações Idle e Cast e farol próprio. A fonte editável está em `Assets/Art/Characters/Kallun` e o gerador em `Tools/GenerateKallunRigged.py`. O modelo ainda é uma primeira passagem estilizada e precisa de acabamento artístico para atingir a qualidade visual final. Para renderizar a interface em lote, use `NacarCodexPreview.RenderFromCommandLine` no Unity.
