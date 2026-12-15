@@ -5,6 +5,39 @@ using UnityEngine;
 
 public static class NacarEshiraAssetSetup
 {
+    public static void PrepareSpiralKeeperFromCommandLine()
+    {
+        try
+        {
+            PrepareCharacterFromCommandLine("SpiralKeeper","spiral-keeper","Attack");
+            Debug.Log("SPIRAL_KEEPER_PIPELINE_COMPLETE");
+            EditorApplication.Exit(0);
+        }
+        catch(System.Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+    }
+
+    public static void PrepareStormConductorFromCommandLine()
+    {
+        try
+        {
+            PrepareCharacterFromCommandLine("StormConductor","storm-conductor","Attack");
+            Debug.Log("STORM_CONDUCTOR_PIPELINE_COMPLETE");
+            EditorApplication.Exit(0);
+        }
+        catch(System.Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+    }
+
+    public static void PrepareBrineRakerFromCommandLine()
+    {
+        try
+        {
+            PrepareCharacterFromCommandLine("BrineRaker","brine-raker","Attack");
+            Debug.Log("BRINE_RAKER_PIPELINE_COMPLETE");
+            EditorApplication.Exit(0);
+        }
+        catch(System.Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+    }
+
     private const string FbxPath="Assets/Resources/Characters/Models/eshira-rigged-v01.fbx";
 
     public static void ValidateAndBuildWindowsFromCommandLine()

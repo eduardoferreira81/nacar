@@ -27,6 +27,10 @@
       "bossDamage": 23,
       "enemy0ModelResource": "Characters/Models/SalineGuardianRigged",
       "enemy0ModelScale": 1.6,
+      "enemy1ModelResource": "Characters/Models/BrineRakerRigged",
+      "enemy1ModelScale": 1.55,
+      "bossModelResource": "Characters/Models/SalineGuardianRigged",
+      "bossModelScale": 1.95,
       "enemy0ArtResource": "Characters/Battle/saline-keeper-fullbody-v02",
       "enemy1ArtResource": "Characters/Battle/brine-raker-fullbody-v02",
       "enemy0Scale": 1.14,
@@ -138,6 +142,8 @@
     },
     {
       "key": "tormentas",
+      "enemy0ModelResource": "Characters/Models/StormConductorRigged",
+      "enemy0ModelScale": 1.6,
       "sceneryModules": [
         {"resource": "Campaign/Scenery/CondutorTormentas", "position": {"x": -4.6, "y": 0, "z": -2}, "rotation": {"x": 0, "y": 0, "z": 0}, "scale": 0.75},
         {"resource": "Campaign/Scenery/CondutorTormentas", "position": {"x": 4.6, "y": 0, "z": 4}, "rotation": {"x": 0, "y": 30, "z": 0}, "scale": 0.8},
@@ -205,6 +211,8 @@
     },
     {
       "key": "espiral",
+      "enemy0ModelResource": "Characters/Models/SpiralKeeperRigged",
+      "enemy0ModelScale": 1.6,
       "name": "Observatório Espiral",
       "shortName": "Observatório Espiral",
       "backdropResource": "Environments/spiral-observatory-panorama-v01",

@@ -7,6 +7,32 @@ using UnityEngine;
 
 public static class NacarRegionalArenaPreview
 {
+    public static void RenderTravelProofFromCommandLine()
+    {
+        RenderTexture target=null;
+        Texture2D pixels=null;
+        try
+        {
+            string root=Directory.GetParent(Application.dataPath).FullName;
+            string output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","Travel"));
+            Directory.CreateDirectory(output);
+            target=new RenderTexture(1440,810,24,RenderTextureFormat.ARGB32);
+            pixels=new Texture2D(1440,810,TextureFormat.RGB24,false);
+            string[] names={"vigilia","agulhas","tormentas","espiral"};
+            for(int region=0;region<names.Length;region++)
+                for(int wave=1;wave<=3;wave++)
+                    RenderRegion(1+region*7,names[region]+"-wave-"+wave,new[]{14,0,1},target,pixels,output,0,wave);
+            Debug.Log("NACAR_TRAVEL_PROOFS_READY "+output);
+        }
+        catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }
+        finally
+        {
+            if(pixels!=null) UnityEngine.Object.DestroyImmediate(pixels);
+            if(target!=null) { target.Release(); UnityEngine.Object.DestroyImmediate(target); }
+        }
+        EditorApplication.Exit(0);
+    }
+
     public static void RenderHorizonFromCommandLine()
     {
         RenderTexture target=null;

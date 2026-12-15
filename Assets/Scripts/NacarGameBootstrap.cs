@@ -524,7 +524,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private static void ValidateEnemyModel(string label,string path,float scale,List<string> errors)
     {
-        if(string.IsNullOrWhiteSpace(path)) return;
+        if(string.IsNullOrWhiteSpace(path)) { errors.Add(label+": modelo 3D de inimigo não configurado."); return; }
         if(float.IsNaN(scale) || float.IsInfinity(scale) || scale<=0f)
             errors.Add(label+": escala do inimigo 3D inválida.");
         var prefab=Resources.Load<GameObject>(path);

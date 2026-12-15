@@ -251,6 +251,8 @@ As regras compartilhadas de afinidade, escala de vida e iniciativa ficam em `Nac
 
 ## Cenários de combate
 
+Os encontros regionais usam modelos 3D rigados. Rastreador de Sal, Condutor Tempestário e Sentinela do Observatório têm fontes Blender próprias em `Assets/Art/Enemies` e geradores em `Tools`. A validação de produção exige um prefab com rig e animação Attack para cada posição de inimigo. As prévias das três ondas de cada região podem ser geradas com `NacarRegionalArenaPreview.RenderTravelProofFromCommandLine`.
+
 Os marcos de Vigília e Tormentas são prefabs 3D reutilizáveis em `Campaign/Scenery`. O campo `sceneryModules` posiciona cada peça por recurso, posição, rotação e escala. Os marcos podem ser substituídos por modelos artísticos novos sem alterar o combate. A transição de percurso usa uma curva suave de câmera com duração proporcional à distância. Os percursos atuais são curtos e cabem nos ambientes existentes. Uma rota mais longa exige ampliar a geometria e conferir a câmera em cada encontro.
 
 Cada região referencia um prefab 3D em `Assets/Resources/Campaign/Arenas` pelo campo `arenaPrefabResource` de `Assets/Resources/Campaign/regions.json`. Os arquivos Blender editáveis e os FBX ficam em `Assets/Art/Environments`. A câmera enquadra a geometria em perspectiva. O céu distante pode usar um panorama esférico, enquanto o piso e os elementos próximos são geometria 3D.
