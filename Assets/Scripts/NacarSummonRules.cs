@@ -20,4 +20,9 @@ public static class NacarSummonRules
         if(undiscoveredCount>0) return owned?0f:rarityChance/Math.Min(poolCount,undiscoveredCount);
         return rarityChance/poolCount;
     }
+
+    public static float RelicSlotProbability(float rarityChance,float totalWeight,int slotCount)
+    {
+        return rarityChance>0f && totalWeight>0f && slotCount>0?rarityChance/totalWeight/slotCount:0f;
+    }
 }

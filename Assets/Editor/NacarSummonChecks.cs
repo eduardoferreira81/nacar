@@ -23,6 +23,9 @@ public static class NacarSummonChecks
             Check(Mathf.Approximately(NacarSummonRules.IndividualProbability(.3f,3,2,false),.15f),"Inédito");
             Check(Mathf.Approximately(NacarSummonRules.IndividualProbability(.3f,3,0,true),.1f),"Duplicatas");
             Check(NacarSummonRules.IndividualProbability(.3f,0,0,false)==0f,"Pool vazio");
+            Check(Mathf.Approximately(NacarSummonRules.RelicSlotProbability(.3f,1f,3),.1f),"Relíquia por espaço");
+            Check(NacarSummonRules.RelicSlotProbability(.3f,0f,3)==0f,"Peso vazio");
+            Check(NacarSummonRules.RelicSlotProbability(.3f,1f,0)==0f,"Espaço vazio");
             Debug.Log("NACAR_SUMMON_CHECKS_PASSED "+checks);
             EditorApplication.Exit(0);
         }
