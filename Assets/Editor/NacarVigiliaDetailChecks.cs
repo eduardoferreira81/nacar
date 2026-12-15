@@ -28,6 +28,12 @@ public static class NacarVigiliaDetailChecks
             var skin=orun.GetComponentInChildren<SkinnedMeshRenderer>(true);
             if(!floor || !glass || animator==null || animator.runtimeAnimatorController==null || skin==null || skin.sharedMesh.vertexCount<5000)
                 throw new Exception("Piso, esmalte ou rig não foram importados corretamente.");
+            var bounds=new Bounds(); bool initialized=false;
+            foreach(var renderer in arena.GetComponentsInChildren<Renderer>(true))
+            {
+                if(!initialized) { bounds=renderer.bounds; initialized=true; } else bounds.Encapsulate(renderer.bounds);
+            }
+            if(!initialized || bounds.size.z<55f) throw new Exception("Percurso da Vigília sem extensão suficiente.");
             Debug.Log("NACAR_VIGILIA_DETAIL_CHECKS_PASSED"); EditorApplication.Exit(0);
         }
         catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }

@@ -33,21 +33,26 @@ for channel, (horizon, upper, lower, sunlight) in enumerate(zip(
         (.57,.72,.77), (.10,.28,.45), (.20,.37,.48), (.24,.11,.025))):
     sky[:, :, channel] = horizon*(1-blend)+np.where(alt > 0, upper, lower)*blend+warm*haze*sunlight
 
-# Larger banks establish depth, with smaller billows along the illuminated rims.
-bank = sum(noise(x,y)*weight for x,y,weight in (
-    (24,18,.31),(48,36,.23),(96,72,.17),(192,144,.12),
-    (384,288,.085),(768,576,.055),(1024,768,.03)))
-band = np.exp(-((alt+.17)/.26)**4)
-density = np.clip((bank-.435)*10, 0, 1)*band
-density = density*density*(3-2*density)
-light = np.clip(.58+(bank-np.roll(bank, 4, axis=0))*15+(bank-.5)*.65, 0, 1)
-for channel, (shade, lit, gold) in enumerate(zip((.34,.46,.54),(.83,.88,.88),(.12,.065,-.025))):
-    cloud = shade+(lit-shade)*light+warm*gold
-    sky[:, :, channel] = sky[:, :, channel]*(1-density*.92)+cloud*density*.92
+# Composite distant banks first. Broad forms remain legible at the battle FOV.
+for layer, (center, width, strength) in enumerate(((-.08,.17,.72),(-.30,.25,.88))):
+    bank = sum(noise(x,y)*weight for x,y,weight in (
+        (8,9,.38),(16,18,.25),(32,36,.17),(64,72,.10),
+        (128,144,.055),(256,288,.03),(512,576,.015)))
+    band = np.exp(-((alt-center)/width)**4)
+    density = np.clip((bank-.40)*7, 0, 1)*band
+    density = density*density*(3-2*density)
+    # Directional shading and atmospheric depth soften the undersides.
+    slope = bank-np.roll(bank, 7+layer*4, axis=0)
+    light = np.clip(.53+slope*10+(bank-.5)*.8, 0, 1)
+    for channel, (shade, lit, gold) in enumerate(zip((.31,.43,.52),(.88,.91,.89),(.12,.065,-.025))):
+        cloud = shade+(lit-shade)*light+warm*gold
+        cloud = cloud*(.82+layer*.18)+sky[:, :, channel]*(.18-layer*.18)
+        opacity = density*strength
+        sky[:, :, channel] = sky[:, :, channel]*(1-opacity)+cloud*opacity
 
 # Thin, high streaks leave open sky between the lower banks.
-wisps = (noise(72,160)*.55+noise(144,320)*.30+noise(288,640)*.15)
-opacity = np.clip((wisps-.65)*3, 0, .24)*np.exp(-((alt-.26)/.23)**2)
+wisps = (noise(24,100)*.55+noise(48,200)*.30+noise(96,400)*.15)
+opacity = np.clip((wisps-.62)*2, 0, .17)*np.exp(-((alt-.26)/.23)**2)
 for channel, value in enumerate((.82,.87,.88)):
     sky[:, :, channel] = sky[:, :, channel]*(1-opacity)+value*opacity
 

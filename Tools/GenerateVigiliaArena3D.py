@@ -334,7 +334,7 @@ def banner(x,y,z,width,height,lean=0):
 def causeway():
     # Continuous walkable terrace with layered, irregular basalt edges.
     rows=[]
-    for i in range(91):
+    for i in range(121):
         y=-38+i
         center=.8*math.sin(y*.10)
         left=17.8+1.7*math.sin(y*.23+.5)+.65*math.sin(y*.71)
@@ -376,7 +376,7 @@ def causeway():
             obj=bpy.data.objects.new("Terrace • layered basalt edge",mesh)
             bpy.context.collection.objects.link(obj)
     for side in (-1,1):
-        for start in range(-34,46,10):
+        for start in range(-34,76,10):
             points=[]
             for j in range(13):
                 y=start+j*.62
@@ -392,18 +392,18 @@ def cut_paving():
     verts=[]; faces=[]
     # A dark bed makes the narrow joints read as recessed mortar.
     bed=bpy.data.meshes.new("Pearlstone mortar bed")
-    bed.from_pydata([(-15.8,-37,.041),(15.8,-37,.041),(15.8,51,.041),(-15.8,51,.041)],[],[(0,1,2,3)])
+    bed.from_pydata([(-15.8,-37,.041),(15.8,-37,.041),(15.8,81,.041),(-15.8,81,.041)],[],[(0,1,2,3)])
     bed.materials.append(MATS["Basalt"]); bed.update()
     bed_obj=bpy.data.objects.new("Terrace • recessed mortar",bed)
     bpy.context.collection.objects.link(bed_obj)
     y=-37.0
-    while y<51.0:
+    while y<81.0:
         depth=rng.uniform(.72,1.02)
         x=-15.8-rng.uniform(0,1.3)
         while x<15.8:
             width=rng.uniform(1.05,1.85)
             x0=max(-15.8,x)+.012; x1=min(15.8,x+width)-.012
-            y0=y+.012; y1=min(51.0,y+depth)-.012
+            y0=y+.012; y1=min(81.0,y+depth)-.012
             if x1-x0>.12 and y1-y0>.12:
                 corner=rng.uniform(.025,.065)
                 outline=[(x0+corner,y0),(x1-corner,y0),(x1,y0+corner),(x1,y1-corner),
@@ -482,7 +482,7 @@ def build_arena():
 
     # Small porticoes along the route establish scale without crossing the
     # combat lane. Each has a recessed door, stepped plinth and carved lintel.
-    for side,y in ((-1,8),(1,19),(-1,32)):
+    for side,y in ((-1,8),(1,19),(-1,32),(1,48),(-1,64)):
         x=side*14.0
         for step in range(3):
             cube("Portico • stone step",(x,y,.10+step*.13),(3.0-step*.22,4.2-step*.22,.20),"PearlStone",.06)
@@ -528,7 +528,8 @@ def build_arena():
 
     # Curved arcades and beacon towers form strong 3D silhouettes along the
     # sides and at the far end; none is a camera-facing backdrop card.
-    for x,y,w,h in ((0,42.0,7.5,7.5),(-10.4,18.0,3.2,4.6),(10.4,27.0,3.2,4.6)):
+    for x,y,w,h in ((0,42.0,7.5,7.5),(-10.4,18.0,3.2,4.6),(10.4,27.0,3.2,4.6),
+                    (0,72.0,6.8,6.4)):
         carved_arcade(x,y,w,h)
         arch("Vigilia • brass meridian ribs",x,y-.16,.14,w*.84,h*.84,.10,"AgedBrass",48)
         for side in (-1,1):
@@ -538,7 +539,7 @@ def build_arena():
             uv_sphere("Arcade • sea-glass keystone",(x+side*w*.70,y-.40,h*.78),(.28,.18,.38),"SeaGlass",12,8)
 
     for x in (-12.8,12.8):
-        for y in (-22.0,-6.0,10.0,30.0):
+        for y in (-22.0,-6.0,10.0,30.0,50.0,68.0):
             make_lantern(x,y,.78)
         # Tall mast and billowing sail add scale and an original silhouette.
         mast_x=x*1.12
