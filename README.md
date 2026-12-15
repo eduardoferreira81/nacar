@@ -6,6 +6,10 @@ Protótipo Unity de um RPG de coleção e batalhas por turnos, para PC e celular
 
 ## Estado atual
 
+### Áudio das técnicas
+
+Os perfis de habilidade usam efeitos estéreo originais sintetizados por `Tools/GenerateSkillAudio.py`. As preferências oferecem volume separado para técnicas e uma amostra para audição. `NacarSkillAudioChecks.RunFromCommandLine` verifica os recursos de cada navegante.
+
 ### Efeitos de combate
 
 As técnicas ofensivas usam trajetórias em arco, pulso, espiral ou fratura conforme o perfil. Pérolas luminosas percorrem a trajetória durante a técnica. `NacarStrikeChecks.RunFromCommandLine` verifica os extremos e a validade das curvas.

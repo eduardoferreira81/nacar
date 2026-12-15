@@ -623,6 +623,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private Coroutine musicFade;
     private float musicMix=1f;
     private float sfxMix=1f;
+    private float skillMix=1f;
+    private AudioSource skillSource;
     private Page pageBeforeSettings=Page.Bastion;
     private readonly List<Button> footerButtons=new List<Button>();
     private readonly List<Image> footerMarkers=new List<Image>();
@@ -2782,8 +2784,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var intro=MakeText(content,"Settings introduction",15,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
         intro.text="Ajuste a música e os efeitos. A batalha fica pausada enquanto este painel estiver aberto.";
         Position(intro.rectTransform,new Vector2(.045f,.71f),new Vector2(.78f,.78f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-        RenderVolumeCard(content,new Vector2(.09f,.26f),new Vector2(.48f,.65f),"MÚSICA E AMBIÊNCIA","Trilha contínua e temas de vitória.",musicMix,new Color(.50f,.79f,.73f),SetMusicMix);
-        RenderVolumeCard(content,new Vector2(.52f,.26f),new Vector2(.91f,.65f),"EFEITOS SONOROS","Interface, golpes, técnicas e impactos.",sfxMix,new Color(.88f,.68f,.39f),SetSfxMix);
+        RenderVolumeCard(content,new Vector2(.045f,.26f),new Vector2(.34f,.65f),"MÚSICA E AMBIÊNCIA","Trilha contínua e temas de vitória.",musicMix,new Color(.50f,.79f,.73f),SetMusicMix);
+        RenderVolumeCard(content,new Vector2(.355f,.26f),new Vector2(.65f,.65f),"EFEITOS SONOROS","Interface, golpes e impactos.",sfxMix,new Color(.88f,.68f,.39f),SetSfxMix);
+        RenderVolumeCard(content,new Vector2(.665f,.26f),new Vector2(.96f,.65f),"TÉCNICAS","Sons das habilidades especiais.",skillMix,new Color(.67f,.64f,.94f),SetSkillMix);
+        var sample=MakeButton(content,"OUVIR TÉCNICA",new Color(.22f,.21f,.34f),ink,13,()=>PlaySfx(SkillAudioKey("resonance-strike")));
+        Position(sample.GetComponent<RectTransform>(),new Vector2(.70f,.17f),new Vector2(.93f,.24f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var back=MakeButton(content,"VOLTAR",new Color(.055f,.15f,.16f,.96f),gold,14,()=>ChangePage(pageBeforeSettings));
         Position(back.GetComponent<RectTransform>(),new Vector2(.39f,.13f),new Vector2(.61f,.13f),new Vector2(.5f,0),new Vector2(0,8),new Vector2(0,56));
     }
@@ -2825,6 +2830,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         sfxMix=Mathf.Clamp01(value);
         if(sfxSource!=null) sfxSource.volume=.48f*sfxMix;
         PlayerPrefs.SetFloat("nacar_sfx_mix",sfxMix); PlayerPrefs.Save();
+    }
+
+    private void SetSkillMix(float value)
+    {
+        skillMix=Mathf.Clamp01(value);
+        if(skillSource!=null) skillSource.volume=.48f*skillMix;
+        PlayerPrefs.SetFloat("nacar_skill_mix",skillMix); PlayerPrefs.Save();
     }
 
     private void RenderJourney()
@@ -4800,7 +4812,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         bossChargeActorsNeeded.Remove(heroId);
         if(special && hero.role==Role.Guardiao)
         {
-            PlaySfx("skill-ward-ring-v02");
+            PlaySfx(SkillAudioKey(hero.skillProfile));
             int ward=24+(skillRanks[heroId]-1)*6+hero.barrierBonus;
             foreach(int id in crew) if(heroHp[id]>0){wardPoints[id]+=ward;wardSources[id]=heroId;}
             PlayTeamSupportEffect(heroId,new Color(.44f,.76f,.96f),true);
@@ -4810,7 +4822,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         else if(special && hero.skillProfile=="heal-single")
         {
-            PlaySfx("skill-heal-chime-v02");
+            PlaySfx(SkillAudioKey(hero.skillProfile));
             PlayTeamSupportEffect(heroId,new Color(.45f,.91f,.86f),false);
             PlayNemiChartEffect(heroId);
             int lowest=crew.Where(id=>heroHp[id]>0).OrderBy(id=>heroHp[id]).FirstOrDefault();
@@ -4821,7 +4833,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         else if(special && hero.skillProfile=="heal-team")
         {
-            PlaySfx("skill-heal-chime-v02");
+            PlaySfx(SkillAudioKey(hero.skillProfile));
             PlayTeamSupportEffect(heroId,new Color(.55f,.94f,.78f),false);
             int healed=26+(skillRanks[heroId]-1)*5;
             foreach(int id in crew) RestoreHeroHealth(id,healed);
@@ -4830,7 +4842,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         else if(special && hero.skillProfile=="relay-heal")
         {
-            PlaySfx("skill-heal-chime-v02");
+            PlaySfx(SkillAudioKey(hero.skillProfile));
             PlayTeamSupportEffect(heroId,new Color(.43f,.93f,.86f),false);
             int healed=18+(skillRanks[heroId]-1)*4;
             int advanced=0;
@@ -4853,7 +4865,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         else if(hero.role==Role.Tecela && special)
         {
-            PlaySfx("skill-heal-chime-v02");
+            PlaySfx(SkillAudioKey(hero.skillProfile));
             PlayTeamSupportEffect(heroId,new Color(.55f,.94f,.78f),false);
             int lowest=crew.Where(id=>heroHp[id]>0).OrderBy(id=>heroHp[id]).FirstOrDefault();
             RestoreHeroHealth(lowest,38+(skillRanks[heroId]-1)*5);
@@ -4862,7 +4874,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         else
         {
-            PlaySfx(special?CombatSkillVoice(hero.skillProfile):"combat-blade-air-v02");
+            PlaySfx(special?SkillAudioKey(hero.skillProfile):"combat-blade-air-v02");
             int target=Mathf.Clamp(selectedTarget,0,1);
             int damage=Mathf.Max(8,HeroAttack(heroId)+(special?(skillRanks[heroId]-1)*2:0));
             Color strikeColor=Color.Lerp(hero.color,new Color(1f,.84f,.52f),special?.42f:.12f);
@@ -5103,20 +5115,16 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         StartCoroutine(StrikeEffect(from,to,tint,charged,style));
     }
 
-    private static string CombatSkillVoice(string profile)
+    private static string SkillAudioKey(string profile)
     {
         switch(profile)
         {
-            case "barrier": return "skill-ward-ring-v02";
-            case "heal-single":
-            case "heal-team":
-            case "relay-heal": return "skill-heal-chime-v02";
-            case "tempo-strike":
-            case "drag-strike": return "skill-tempo-pulse-v02";
-            case "fracture-strike": return "skill-fracture-crack-v02";
-            case "ward-strike": return "skill-ward-ring-v02";
-            case "resonance-strike": return "combat-glass-hit-v02";
-            default: return "skill-tide-rise-v02";
+            case "strike": case "barrier": case "heal-single": case "heal-team":
+            case "relay-heal": case "sweep": case "double-strike": case "drag-strike":
+            case "recoil-strike": case "fracture-strike": case "mark-strike":
+            case "heavy-strike": case "resonance-strike": case "tempo-strike": case "ward-strike":
+                return "skill-"+profile+"-v03";
+            default: return "skill-strike-v03";
         }
     }
 
@@ -6302,6 +6310,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         musicCueSource.playOnAwake=false; musicCueSource.loop=false; musicCueSource.spatialBlend=0f; musicCueSource.volume=.36f*musicMix;
         sfxSource=gameCamera.gameObject.AddComponent<AudioSource>();
         sfxSource.playOnAwake=false; sfxSource.loop=false; sfxSource.spatialBlend=0f; sfxSource.volume=.48f*sfxMix;
+        skillMix=Mathf.Clamp01(PlayerPrefs.GetFloat("nacar_skill_mix",1f));
+        skillSource=gameCamera.gameObject.AddComponent<AudioSource>();
+        skillSource.playOnAwake=false; skillSource.loop=false; skillSource.spatialBlend=0f; skillSource.volume=.48f*skillMix;
         RefreshMusicForPage();
     }
 
@@ -6362,7 +6373,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(clip!=null)
         {
             lastSfxTime[key]=Time.unscaledTime;
-            sfxSource.PlayOneShot(clip);
+            AudioSource source=key.StartsWith("skill-",StringComparison.Ordinal) && key.EndsWith("-v03",StringComparison.Ordinal)
+                ?skillSource:sfxSource;
+            if(source!=null) source.PlayOneShot(clip);
         }
     }
 
