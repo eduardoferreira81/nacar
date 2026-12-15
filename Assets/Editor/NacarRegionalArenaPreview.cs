@@ -7,6 +7,28 @@ using UnityEngine;
 
 public static class NacarRegionalArenaPreview
 {
+    public static void RenderIonMantaFromCommandLine()
+    {
+        RenderTexture target=null;
+        Texture2D pixels=null;
+        try
+        {
+            var root=Directory.GetParent(Application.dataPath).FullName;
+            var output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","RegionalArenas"));
+            Directory.CreateDirectory(output);
+            target=new RenderTexture(1440,810,24,RenderTextureFormat.ARGB32);
+            pixels=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
+            RenderRegion(15,"ion-manta-3d",new[]{0,1,2},target,pixels,output,0,3);
+            Debug.Log("NACAR_MANTA_PROOF_READY");
+        }
+        catch(Exception e){Debug.LogException(e); EditorApplication.Exit(1); return;}
+        finally
+        {
+            if(pixels!=null) UnityEngine.Object.DestroyImmediate(pixels);
+            if(target!=null) target.Release();
+        }
+        EditorApplication.Exit(0);
+    }
     public static void RenderSupportFromCommandLine()
     {
         RenderTexture target=null;

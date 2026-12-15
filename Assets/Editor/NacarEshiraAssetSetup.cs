@@ -13,6 +13,17 @@ public static class NacarEshiraAssetSetup
         NacarProjectSetup.BuildWindowsDevelopmentWindow();
     }
 
+    public static void PrepareIonMantaFromCommandLine()
+    {
+        try
+        {
+            PrepareCharacterFromCommandLine("IonManta","ion-manta","Attack");
+            Debug.Log("ION_MANTA_PIPELINE_COMPLETE");
+            EditorApplication.Exit(0);
+        }
+        catch(System.Exception e){Debug.LogException(e); EditorApplication.Exit(1);}
+    }
+
     public static void PrepareVaelariqFromCommandLine()
     {
         try

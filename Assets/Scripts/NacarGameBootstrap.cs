@@ -182,6 +182,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private static CampaignRegionRecord[] campaignRegions;
     private static readonly Dictionary<string,GameObject> heroModelCache=new Dictionary<string,GameObject>(StringComparer.Ordinal);
     private static GameObject salineGuardianPrefab;
+    private static GameObject ionMantaPrefab;
     private static string GuaranteeRarityLabel
     {
         get { return rarityRates==null?string.Empty:string.Join("+",rarityRates.Where(rate=>rate!=null && rate.guaranteeEligible).Select(rate=>rate.name)); }
@@ -4151,6 +4152,23 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         CampaignRegionRecord region=CurrentBattleRegion();
         int archetype=EnemyArchetype(id,campaignWave);
         bool boss=archetype==2;
+        if(region!=null && (region.key=="tormentas" || region.key=="espiral") && archetype!=0)
+        {
+            if(ionMantaPrefab==null) ionMantaPrefab=Resources.Load<GameObject>("Characters/Models/IonMantaRigged");
+            if(ionMantaPrefab!=null)
+            {
+                Transform model=Instantiate(ionMantaPrefab,arenaWorld.transform,false).transform;
+                model.name=boss?"Arauto 3D - "+region.name:"Manta de Íon 3D";
+                model.localPosition=position;
+                model.localRotation=Quaternion.identity;
+                float mantaScale=(boss?region.enemyBossScale:region.enemy1Scale)*1.55f;
+                model.localScale=Vector3.one*mantaScale;
+                var animator=model.GetComponentInChildren<Animator>(true);
+                if(animator!=null) animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
+                return new VisualActor{root=model,home=position,baseScale=model.localScale,
+                    baseRotation=model.rotation,phase=id*1.6f,id=id,enemy=true,billboard=false};
+            }
+        }
         if(archetype==0 && region!=null && region.key=="vigilia")
         {
             if(salineGuardianPrefab==null) salineGuardianPrefab=Resources.Load<GameObject>("Characters/Models/SalineGuardianRigged");
@@ -4602,7 +4620,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     }
     private void PlayEnemyAttackAnimation(int enemyId)
     {
-        if(enemyId!=0 || CurrentBattleRegion()==null || CurrentBattleRegion().key!="vigilia") return;
+        if(CurrentBattleRegion()==null) return;
         VisualActor actor=actors.FirstOrDefault(item=>item.id==enemyId && item.enemy);
         if(actor==null || actor.root==null) return;
         Animator animator=actor.root.GetComponentInChildren<Animator>(true);
