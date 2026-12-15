@@ -35,4 +35,12 @@ public static class NacarCampaignRewards
         while(xp>=ExperiencePerLevel && level<cap) { xp-=ExperiencePerLevel; level++; }
         if(level>=cap) xp=0;
     }
+
+    // XP retained after a victory, excluding progress discarded at the rank cap.
+    public static int AwardExperience(ref int level,ref int xp,int cap,int amount)
+    {
+        int beforeLevel=level,beforeXp=xp;
+        AddExperience(ref level,ref xp,cap,Math.Max(0,amount));
+        return Math.Max(0,(level-beforeLevel)*ExperiencePerLevel+xp-beforeXp);
+    }
 }

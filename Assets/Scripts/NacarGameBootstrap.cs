@@ -2938,6 +2938,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int victoryStars;
     private int victoryStarPearls;
     private int victoryRounds;
+    private readonly Dictionary<int,int> victoryExperience=new Dictionary<int,int>();
 
     private void RenderPage()
     {
@@ -6921,10 +6922,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         victoryDailyContractReward=!JourneyContractCompleteToday();
         victoryRelicId=-1;
         shells+=(huntActive?NacarExpeditionRules.Shells(huntTier):90)+(victoryDailyContractReward?60:0);
+        victoryExperience.Clear();
         foreach(int id in crew)
         {
             int level=levels[id],experience=xp[id];
-            NacarCampaignRewards.AddExperience(ref level,ref experience,LevelCap(id),NacarCampaignRewards.Experience);
+            victoryExperience[id]=NacarCampaignRewards.AwardExperience(ref level,ref experience,LevelCap(id),NacarCampaignRewards.Experience);
             levels[id]=level; xp[id]=experience;
             heroHp[id]=HeroMaxHp(id);
         }
@@ -6977,7 +6979,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         string milestoneLabel=victoryRelicId>=0?relics[victoryRelicId].name+"\n"+relics[victoryRelicId].rarity.ToUpper()+"  ·  "+relics[victoryRelicId].slot.ToUpper():"FASES ATÉ A PRÓXIMA RELÍQUIA";
         int baseShellReward=huntActive?NacarExpeditionRules.Shells(huntTier):90;
         int coreReward=huntActive?NacarExpeditionRules.Cores(huntTier):1;
-        string[] values={"+"+(baseShellReward+(victoryDailyContractReward?60:0)),"+"+NacarCampaignRewards.Experience,"+"+coreReward+" / +1 / +"+(victoryDailyContractReward?2:1),victoryStarPearls>0?"+"+victoryStarPearls:"—",huntActive?"GRAU "+huntTier:milestoneValue};
+        string xpReward=victoryExperience.Values.Count==0?"—":victoryExperience.Values.Distinct().Count()==1?
+            "+"+victoryExperience.Values.First():"VARIÁVEL";
+        string[] values={"+"+(baseShellReward+(victoryDailyContractReward?60:0)),xpReward,"+"+coreReward+" / +1 / +"+(victoryDailyContractReward?2:1),victoryStarPearls>0?"+"+victoryStarPearls:"—",huntActive?"GRAU "+huntTier:milestoneValue};
         string[] labels={victoryDailyContractReward?"CONCHAS · +60 CONTRATO":"CONCHAS","XP POR NAVEGANTE","NÚCLEOS · BRUMA · SELOS",victoryStarPearls>0?"PÉROLAS · ESTRELAS NOVAS":"SEM ESTRELA NOVA",huntActive?"CAÇADA CONCLUÍDA":milestoneLabel};
         Color[] accents={gold,new Color(.57f,.83f,.76f),new Color(.72f,.62f,.89f),victoryStarPearls>0?gold:muted,victoryRelicId>=0?RarityColor(relics[victoryRelicId].rarity):new Color(.49f,.78f,.87f)};
         for(int i=0;i<5;i++)
@@ -6990,6 +6994,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             var label=MakeText(reward.transform,"Reward label",11,muted,TextAnchor.MiddleCenter,FontStyle.Bold); label.text=labels[i];
             Position(label.rectTransform,new Vector2(.03f,.08f),new Vector2(.97f,.43f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         }
+        var xpDetail=MakeText(card.transform,"Experience per navigator",12,muted,TextAnchor.MiddleCenter,FontStyle.Normal);
+        xpDetail.text=string.Join("   ·   ",crew.Where(victoryExperience.ContainsKey).Select(id=>Roster[id].name+" +"+victoryExperience[id]+" XP").ToArray());
+        Position(xpDetail.rectTransform,new Vector2(.05f,.235f),new Vector2(.95f,.285f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         RefreshEnergy();
         var energyStatus=MakeText(card.transform,"Victory energy status",12,muted,TextAnchor.MiddleCenter,FontStyle.Normal);
         energyStatus.text="ENERGIA  "+energy+" / "+MaxEnergy+"     ·     CADA NOVA EXPEDIÇÃO CUSTA "+ExpeditionEnergyCost+"     ·     +1 A CADA 10 MIN";
@@ -6997,10 +7004,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
         string nextLabel=huntActive?(huntTier>=NacarExpeditionRules.MaxTier?"VOLTAR ÀS CAÇADAS":energy>=ExpeditionEnergyCost?"PRÓXIMO GRAU  ·  "+ExpeditionEnergyCost+" ⚡":"PRÓXIMO GRAU  ·  AGUARDE ENERGIA"):stage>=CampaignStageCount?"VOLTAR AO ATLAS":energy>=ExpeditionEnergyCost?"PRÓXIMA FASE   ·   "+ExpeditionEnergyCost+" ⚡":"PRÓXIMA FASE   ·   AGUARDE ENERGIA";
         var next=MakeButton(card.transform,nextLabel,new Color(.66f,.42f,.25f),Color.white,14,()=>ContinueVictory(true));
-        Position(next.GetComponent<RectTransform>(),new Vector2(.04f,.16f),new Vector2(.49f,.27f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        Position(next.GetComponent<RectTransform>(),new Vector2(.04f,.14f),new Vector2(.49f,.23f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         string repeatLabel=energy>=ExpeditionEnergyCost?"REPETIR FASE   ·   "+ExpeditionEnergyCost+" ⚡":"REPETIR FASE   ·   AGUARDE ENERGIA";
         var repeat=MakeButton(card.transform,repeatLabel,new Color(.12f,.31f,.32f),Color.white,14,()=>ContinueVictory(false));
-        Position(repeat.GetComponent<RectTransform>(),new Vector2(.51f,.16f),new Vector2(.96f,.27f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        Position(repeat.GetComponent<RectTransform>(),new Vector2(.51f,.14f),new Vector2(.96f,.23f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var changeCrew=MakeButton(card.transform,"TROCAR TRIPULAÇÃO",new Color(.10f,.21f,.24f),ink,13,VictoryChangeCrew);
         Position(changeCrew.GetComponent<RectTransform>(),new Vector2(.04f,.04f),new Vector2(.49f,.15f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var bastion=MakeButton(card.transform,"VOLTAR AO BASTIÃO",new Color(.07f,.15f,.17f),muted,13,VictoryReturnToBastion);

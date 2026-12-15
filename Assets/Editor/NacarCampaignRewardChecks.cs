@@ -40,6 +40,13 @@ public static class NacarCampaignRewardChecks
             Check(level==10 && xp==0,"Limite de nível");
             NacarCampaignRewards.AddExperience(ref level,ref xp,10,55);
             Check(level==10 && xp==0,"XP no limite");
+            level=9; xp=80;
+            Check(NacarCampaignRewards.AwardExperience(ref level,ref xp,10,55)==20 && level==10 && xp==0,
+                "XP retida ao atingir o limite");
+            Check(NacarCampaignRewards.AwardExperience(ref level,ref xp,10,55)==0,"XP no Rumo máximo");
+            level=1; xp=70;
+            Check(NacarCampaignRewards.AwardExperience(ref level,ref xp,10,55)==55 && level==2 && xp==25,
+                "XP retida ao subir de nível");
             Debug.Log("NACAR_CAMPAIGN_REWARD_CHECKS_PASSED");
             EditorApplication.Exit(0);
         }
