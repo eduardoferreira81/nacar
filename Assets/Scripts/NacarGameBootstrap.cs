@@ -745,6 +745,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int codexOwnershipFilter=0;
     private int codexSelected=-1;
     private int pendingRecruit=-1;
+    private int fragmentTarget=-1;
+    private bool revealFromFragments;
+    private readonly Dictionary<int,int> fragmentCounts=new Dictionary<int,int>();
     private bool revealDirectRecruit;
     private float codexScrollPosition=1f;
     private int selectedTarget;
@@ -1571,6 +1574,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             ParseIds(PlayerPrefs.GetString("nacar_crew", "0,1,2"), crew);
         }
         if (owned.Count == 0) owned.AddRange(new[] { 0, 1, 2 });
+        fragmentTarget=PlayerPrefs.GetInt("nacar_fragment_target",-1);
+        if(fragmentTarget<0 || fragmentTarget>=Roster.Length || owned.Contains(fragmentTarget)) fragmentTarget=-1;
+        foreach(Hero h in Roster)
+            fragmentCounts[h.id]=Mathf.Clamp(PlayerPrefs.GetInt("nacar_fragments_"+h.id,0),0,NacarFragmentHunt.Required(h.rarity));
         crew.RemoveAll(id=>!owned.Contains(id));
         if(crew.Count>3) crew.RemoveRange(3,crew.Count-3);
         if (crew.Count == 0) crew.AddRange(owned.Take(3));
@@ -1775,7 +1782,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private static void ProgressKeys(List<string> integerKeys,List<string> stringKeys)
     {
-        integerKeys.AddRange(new[]{"nacar_journey_guide","nacar_login_claims","nacar_login_day"});
+        integerKeys.AddRange(new[]{"nacar_journey_guide","nacar_login_claims","nacar_login_day","nacar_fragment_target"});
+        foreach(Hero h in Roster) integerKeys.Add("nacar_fragments_"+h.id);
         integerKeys.AddRange(new[]{"nacar_initialized","nacar_shells","nacar_pearls","nacar_echo_cores","nacar_tide_mist","nacar_skill_seals","nacar_stage","nacar_unlocked_stage","nacar_relic_milestone_stage","nacar_energy","nacar_observed_day","nacar_journey_contract_day","nacar_daily_task_day","nacar_daily_summons","nacar_daily_improvements","nacar_daily_claimed","nacar_shop_day","nacar_shop_purchases","nacar_summons","nacar_auto_target_policy"});
         integerKeys.Add("nacar_campaign_difficulty");
         for(int d=1;d<NacarCampaignDifficulty.Count;d++) integerKeys.Add("nacar_difficulty_"+d+"_progress");
@@ -1843,6 +1851,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PlayerPrefs.SetInt("nacar_daily_claimed", dailyTaskClaimedMask);
         PlayerPrefs.SetInt("nacar_login_claims",loginCalendarClaims);
         PlayerPrefs.SetInt("nacar_login_day",loginCalendarDay);
+        PlayerPrefs.SetInt("nacar_fragment_target",fragmentTarget);
+        foreach(var pair in fragmentCounts) PlayerPrefs.SetInt("nacar_fragments_"+pair.Key,pair.Value);
         PlayerPrefs.SetInt("nacar_shop_day",shopDay);
         PlayerPrefs.SetInt("nacar_shop_purchases",shopPurchases);
         PlayerPrefs.SetString("nacar_energy_tick", energyLastRechargeUnix.ToString());
@@ -3326,6 +3336,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int victoryStage;
     private int victoryStars;
     private int victoryStarPearls;
+    private int victoryFragments, victoryFragmentTarget=-1;
     private int victoryRounds;
     private readonly Dictionary<int,int> victoryExperience=new Dictionary<int,int>();
 
@@ -4890,7 +4901,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         RecordDailySummons(1);
         int id=PickHero();
         bool duplicate=owned.Contains(id);
-        if(!duplicate) owned.Add(id);
+        if(!duplicate) RegisterFragmentDiscovery(id);
         else pearls+=12;
         SaveGame();
         notice="";
@@ -4918,7 +4929,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             summons++;
             int id=PickHero();
             bool duplicate=owned.Contains(id);
-            if(!duplicate) owned.Add(id);
+            if(!duplicate) RegisterFragmentDiscovery(id);
             else pearls+=12;
             revealBatchIds.Add(id);
             revealBatchDuplicates.Add(duplicate);
@@ -4945,7 +4956,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int id=PickGuaranteedHighHero();
         pearls-=cost;
         bool duplicate=owned.Contains(id);
-        if(!duplicate) owned.Add(id);
+        if(!duplicate) RegisterFragmentDiscovery(id);
         else pearls+=12;
         SaveGame();
         notice="";
@@ -5140,7 +5151,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         AddFullBodyIllustration(card.transform,hero,new Vector2(.025f,.08f),new Vector2(.47f,.96f));
 
         var stamp=MakeText(card.transform,"Reveal stamp",12,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
-        stamp.text=revealDirectRecruit?"CÓDICE   /   RECRUTAMENTO DIRETO":revealFromPearlExchange?"FRAGMENTO DO MERIDIANO   /   ROTA GARANTIDA":"BÚSSOLA DO MERIDIANO   /   REGISTRO DE ROTA";
+        stamp.text=revealFromFragments?"CÓDICE   /   FRAGMENTOS DE ROTA":revealDirectRecruit?"CÓDICE   /   RECRUTAMENTO DIRETO":revealFromPearlExchange?"FRAGMENTO DO MERIDIANO   /   ROTA GARANTIDA":"BÚSSOLA DO MERIDIANO   /   REGISTRO DE ROTA";
         Position(stamp.rectTransform,new Vector2(.52f,.84f),new Vector2(.95f,.91f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var rarity=MakeText(card.transform,"Reveal rarity",18,accent,TextAnchor.MiddleLeft,FontStyle.Bold);
         rarity.text=hero.rarity.ToUpper()+"   ·   "+hero.role.ToString().ToUpper();
@@ -5162,7 +5173,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Stretch(resultText.rectTransform,14,8,14,8);
         var guarantee=MakeText(card.transform,"Summon guarantee progress",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
         int callsUntilGuarantee=10-(summons%10);
-        guarantee.text=revealDirectRecruit?"RECRUTAMENTO GARANTIDO   /   CHAMADAS PRESERVADAS":revealFromPearlExchange
+        guarantee.text=revealFromFragments?"RECRUTAMENTO POR FRAGMENTOS   /   CHAMADAS PRESERVADAS":revealDirectRecruit?"RECRUTAMENTO GARANTIDO   /   CHAMADAS PRESERVADAS":revealFromPearlExchange
             ?"TROCA DE 60 PÉROLAS   /   FORA DA GARANTIA POR CHAMADAS"
             :"PRÓXIMA GARANTIA "+GuaranteeRarityLabel+"   /   "+callsUntilGuarantee+" CHAMADA"+(callsUntilGuarantee==1?"":"S");
         Position(guarantee.rectTransform,new Vector2(.52f,.15f),new Vector2(.95f,.20f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
@@ -5347,6 +5358,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         revealHeroId=-1;
         revealFromPearlExchange=false;
         revealDirectRecruit=false;
+        revealFromFragments=false;
         revealBatchIds.Clear(); revealBatchDuplicates.Clear();
         revealBatchSelected=-1;
         revealBatchDetail=false;
@@ -5785,6 +5797,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var subtitle=MakeText(content,"Codex subtitle",16,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
         subtitle.text="Cada retrato guarda uma rota. Descubra a tripulação completa.";
         Position(subtitle.rectTransform,new Vector2(.06f,.73f),new Vector2(.85f,.78f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        string tracking=fragmentTarget>=0 && fragmentTarget<Roster.Length
+            ?Roster[fragmentTarget].name+" · "+fragmentCounts[fragmentTarget]+" / "+NacarFragmentHunt.Required(Roster[fragmentTarget].rarity)
+            :"Escolha um navegante para rastrear fragmentos nas expedições.";
+        var trackingText=MakeText(content,"Rastreamento",13,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+        trackingText.text="RASTREAMENTO  ·  "+tracking;
+        Position(trackingText.rectTransform,new Vector2(.06f,.86f),new Vector2(.94f,.92f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         string[] ownershipLabels={"TODOS","RECRUTADOS","NÃO RECRUTADOS"};
         var roleFilter=MakeButton(content,codexRoleFilter<0?"FUNÇÃO  ·  TODAS":"FUNÇÃO  ·  "+((Role)codexRoleFilter).ToString().ToUpper(),
             new Color(.09f,.23f,.24f),gold,13,()=>{codexRoleFilter=codexRoleFilter>=3?-1:codexRoleFilter+1;codexScrollPosition=1f;RenderPage();});
@@ -5868,9 +5886,24 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(bio.rectTransform,new Vector2(.40f,.32f),new Vector2(.95f,.63f),new Vector2(0,1),Vector2.zero,Vector2.zero);
         var skill=MakeText(panel.transform,"Skill",15,gold,TextAnchor.MiddleLeft,FontStyle.Bold); skill.text="TÉCNICA  ·  "+h.skill;
         Position(skill.rectTransform,new Vector2(.40f,.20f),new Vector2(.95f,.32f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        bool recruited=owned.Contains(h.id);
+        if(!recruited)
+        {
+            int required=NacarFragmentHunt.Required(h.rarity);
+            fragmentCounts.TryGetValue(h.id,out int fragments);
+            var progress=MakeText(panel.transform,"Fragmentos",13,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
+            progress.text="FRAGMENTOS  ·  "+fragments+" / "+required+(fragmentTarget==h.id?"  ·  ALVO ATIVO":"");
+            Position(progress.rectTransform,new Vector2(.05f,.17f),new Vector2(.39f,.23f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            var target=MakeButton(panel.transform,NacarFragmentHunt.CanRecruit(fragments,required,false)?"RECRUTAR POR FRAGMENTOS":
+                fragmentTarget==h.id?"ALVO ATIVO":"RASTREAR FRAGMENTOS",new Color(.12f,.30f,.32f),gold,12,()=>SelectFragmentTarget(h.id));
+            Position(target.GetComponent<RectTransform>(),new Vector2(.40f,.20f),new Vector2(.95f,.30f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            target.interactable=fragmentTarget!=h.id || NacarFragmentHunt.CanRecruit(fragments,required,false);
+            skill.text="TÉCNICA  ·  "+h.skill;
+            Position(skill.rectTransform,new Vector2(.40f,.31f),new Vector2(.95f,.39f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            Position(bio.rectTransform,new Vector2(.40f,.40f),new Vector2(.95f,.63f),new Vector2(0,1),Vector2.zero,Vector2.zero);
+        }
         var close=MakeButton(panel.transform,"FECHAR",new Color(.09f,.23f,.24f),gold,14,()=>{codexSelected=-1;RenderPage();});
         Position(close.GetComponent<RectTransform>(),new Vector2(.05f,.05f),new Vector2(.36f,.17f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
-        bool recruited=owned.Contains(h.id);
         var action=MakeButton(panel.transform,recruited?"ABRIR TRIPULAÇÃO":"RECRUTAR · "+NacarRecruitExchange.Cost(h.rarity)+" PÉROLAS",new Color(.55f,.34f,.20f),Color.white,14,()=>{
             codexSelected=-1;
             if(recruited){selectedHero=h.id;crewRoleFilter=-1;crewSearch="";crewScrollPosition=1;ChangePage(Page.Crew);}
@@ -5896,13 +5929,39 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
     }
 
+    private void RegisterFragmentDiscovery(int id)
+    {
+        if(!owned.Contains(id)) owned.Add(id);
+        fragmentCounts[id]=0;
+        if(fragmentTarget==id) fragmentTarget=-1;
+    }
+
+    private void SelectFragmentTarget(int id)
+    {
+        if(id<0 || id>=Roster.Length || owned.Contains(id)) return;
+        fragmentCounts.TryGetValue(id,out int fragments);
+        if(NacarFragmentHunt.CanRecruit(fragments,NacarFragmentHunt.Required(Roster[id].rarity),false))
+        {
+            RegisterFragmentDiscovery(id);
+            pendingRecruit=-1; codexSelected=-1; selectedHero=id;
+            revealHeroId=id; revealDuplicate=false; revealFromPearlExchange=false; revealDirectRecruit=true; revealFromFragments=true;
+            PlaySfx("ui-recruit-reveal-v01"); SaveGame();
+            page=Page.Summon; SetWorldMode(true); RenderPage();
+            return;
+        }
+        fragmentTarget=id;
+        SaveGame(); notice="Rastreamento ativo · conclua expedições para obter fragmentos."; RenderPage();
+    }
+
     private void ConfirmDirectRecruit(int id)
     {
         if(id<0 || id>=Roster.Length || pendingRecruit!=id) return;
         Hero hero=Roster[id];
         if(!NacarRecruitExchange.TryRecruit(hero.rarity,id,owned,ref pearls)) return;
+        RegisterFragmentDiscovery(id);
         pendingRecruit=-1; codexSelected=-1; selectedHero=id;
         revealHeroId=id; revealDuplicate=false; revealFromPearlExchange=false; revealDirectRecruit=true;
+        revealFromFragments=false;
         PlaySfx("ui-recruit-reveal-v01"); SaveGame();
         page=Page.Summon; SetWorldMode(true); RenderPage();
     }
@@ -8486,6 +8545,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         victoryRounds=instant?0:round;
         int survivors=crew.Count(id=>heroHp.ContainsKey(id) && heroHp[id]>0);
         victoryStars=instant?3:NacarCampaignRewards.Stars(survivors,crew.Count);
+        victoryFragments=0; victoryFragmentTarget=-1;
+        if(fragmentTarget>=0 && fragmentTarget<Roster.Length && !owned.Contains(fragmentTarget))
+        {
+            int id=fragmentTarget, required=NacarFragmentHunt.Required(Roster[id].rarity);
+            fragmentCounts.TryGetValue(id,out int before);
+            int after=NacarFragmentHunt.Earn(before,required,victoryBatchCount,huntActive);
+            fragmentCounts[id]=after;
+            victoryFragments=after-before; victoryFragmentTarget=id;
+        }
         string starKey=NacarCampaignDifficulty.StarsKey(victoryStage,campaignDifficulty);
         int previousBestStars=PlayerPrefs.GetInt(starKey,0);
         victoryStarPearls=huntActive?0:NacarCampaignRewards.NewStarPearls(victoryStars,previousBestStars);
@@ -8622,6 +8690,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         var xpDetail=MakeText(card.transform,"Experience per navigator",12,muted,TextAnchor.MiddleCenter,FontStyle.Normal);
         xpDetail.text=string.Join("   ·   ",crew.Where(victoryExperience.ContainsKey).Select(id=>Roster[id].name+" +"+victoryExperience[id]+" XP").ToArray());
+        if(victoryFragmentTarget>=0 && victoryFragmentTarget<Roster.Length)
+            xpDetail.text+="   ·   "+Roster[victoryFragmentTarget].name+" +"+victoryFragments+" FRAG.";
+        xpDetail.resizeTextForBestFit=true; xpDetail.resizeTextMinSize=9; xpDetail.resizeTextMaxSize=12;
         Position(xpDetail.rectTransform,new Vector2(.05f,.22f),new Vector2(.95f,.255f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         RefreshEnergy();
         var energyStatus=MakeText(card.transform,"Victory energy status",12,muted,TextAnchor.MiddleCenter,FontStyle.Normal);

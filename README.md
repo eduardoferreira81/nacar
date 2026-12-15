@@ -1,5 +1,9 @@
 # Nácar: Ecos da Corrente
 
+## Fragmentos de rota
+
+No Códice, selecione um navegante ainda não recrutado e escolha Rastrear fragmentos. Vitórias de campanha concedem um fragmento por conclusão e Caçadas concedem dois. Conclusões instantâneas contam individualmente. A troca de alvo preserva os fragmentos anteriores. São necessários 10, 15, 20 ou 30 fragmentos conforme a raridade. O recrutamento por fragmentos preserva o contador de convocação. Ao obter o navegante por outro caminho, seus fragmentos são encerrados. As quantidades são valores iniciais de balanceamento. `NacarFragmentHuntChecks.RunFromCommandLine` verifica as regras.
+
 ## Confirmação da Loja
 
 A confirmação mostra o saldo de Pérolas após a compra e a energia que será recebida. Quando a carga excede o limite, a tela informa o descarte. A compra de energia isolada fica indisponível com a reserva cheia. `NacarShopChecks.RunFromCommandLine` verifica esses limites.

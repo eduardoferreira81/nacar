@@ -394,7 +394,7 @@ public static class NacarCodexPreview
             string root=Directory.GetParent(Application.dataPath).FullName;
             string output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","UI"));
             Directory.CreateDirectory(output);
-            for(int view=0;view<4;view++)
+            for(int view=0;view<5;view++)
             {
                 if(view==1)
                 {
@@ -409,6 +409,15 @@ public static class NacarCodexPreview
                     Set(bootstrap,"codexSort",1);
                     Invoke(bootstrap,"RenderPage");
                 }
+                if(view==4)
+                {
+                    page.SetValue(bootstrap,Enum.Parse(page.FieldType,"Codex"));
+                    Set(bootstrap,"codexSelected",3);
+                    Set(bootstrap,"fragmentTarget",3);
+                    var counts=(System.Collections.Generic.Dictionary<int,int>)typeof(NacarGameBootstrap).GetField("fragmentCounts",Flags).GetValue(bootstrap);
+                    counts[3]=7;
+                    Invoke(bootstrap,"RenderPage");
+                }
                 Canvas.ForceUpdateCanvases();
                 camera.Render();
                 RenderTexture old=RenderTexture.active;
@@ -416,7 +425,7 @@ public static class NacarCodexPreview
                 if(pixels==null) pixels=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
                 pixels.ReadPixels(new Rect(0,0,target.width,target.height),0,0);
                 pixels.Apply(); RenderTexture.active=old;
-                string[] names={"nacar-codex-grid.png","nacar-codex-detail.png","nacar-crew-search.png","nacar-crew-filtered.png"};
+                string[] names={"nacar-codex-grid.png","nacar-codex-detail.png","nacar-crew-search.png","nacar-crew-filtered.png","nacar-fragment-tracking.png"};
                 File.WriteAllBytes(Path.Combine(output,names[view]),pixels.EncodeToPNG());
             }
             Debug.Log("NACAR_CODEX_PREVIEWS_READY");
