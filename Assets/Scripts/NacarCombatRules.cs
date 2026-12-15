@@ -22,6 +22,25 @@ public static class NacarCombatRules
         float chapter=1f+Mathf.Max(0,stage-1)*.075f;
         return Mathf.Max(1,Mathf.RoundToInt(health*chapter*routeScale*waveScale));
     }
+    // Prefer exposed targets for mobile enemies, with stable ties for repeatable encounters.
+    public static int SelectEnemyTarget(IList<int> living,Func<int,float> healthFraction,
+        Func<int,int> affinity,Func<int,int> ward,int archetype)
+    {
+        if(living.Count==0) return -1;
+        int best=living[0];
+        float bestScore=float.NegativeInfinity;
+        foreach(int id in living)
+        {
+            float score=0f;
+            if(archetype==1)
+                score=(1f-Mathf.Clamp01(healthFraction(id)))*.65f+affinity(id)*.30f-(ward(id)>0?.12f:0f);
+            else if(archetype==0)
+                score=affinity(id)*.25f+(ward(id)>0?.18f:0f)+(1f-Mathf.Clamp01(healthFraction(id)))*.15f;
+            if(score>bestScore || (Mathf.Approximately(score,bestScore) && id<best))
+            { best=id; bestScore=score; }
+        }
+        return best;
+    }
     // Actor keys are nonnegative for crew and -1/-2 for enemies.
     public static int AdvanceInitiative(IList<int> living,Dictionary<int,float> meters,Func<int,int> speed)
     {

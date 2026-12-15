@@ -32,6 +32,11 @@ public static class NacarCombatChecks
         Equal(120,NacarCombatRules.ScaleHealth(120,1,1f,1f),"Vida inicial");
         Equal(172,NacarCombatRules.ScaleHealth(120,5,1.15f,.96f),"Vida composta");
         Equal(1,NacarCombatRules.ScaleHealth(0,1,1f,1f),"Vida mínima");
+        Equal(-1,NacarCombatRules.SelectEnemyTarget(new int[0],id=>1f,id=>0,id=>0,1),"Sem alvo");
+        Equal(2,NacarCombatRules.SelectEnemyTarget(new[]{0,2},id=>id==2?.2f:1f,id=>0,id=>0,1),"Alvo ferido");
+        Equal(0,NacarCombatRules.SelectEnemyTarget(new[]{0,2},id=>1f,id=>id==0?1:-1,id=>0,1),"Vantagem elemental");
+        Equal(1,NacarCombatRules.SelectEnemyTarget(new[]{3,1},id=>1f,id=>0,id=>0,0),"Desempate estável");
+        Equal(2,NacarCombatRules.SelectEnemyTarget(new[]{0,2},id=>1f,id=>0,id=>id==2?10:0,0),"Sentinela busca barreira");
         var actors=new List<int>{0,1,-1};
         var meters=new Dictionary<int,float>();
         Func<int,int> speed=id=>id==0?30:id==1?20:25;

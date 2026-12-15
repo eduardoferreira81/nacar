@@ -5719,8 +5719,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             AdvanceTurn();
             yield break;
         }
-        int target=alive[UnityEngine.Random.Range(0,alive.Length)];
         int archetype=EnemyArchetype(enemyIndex,campaignWave);
+        int target=NacarCombatRules.SelectEnemyTarget(alive,
+            id=>heroHp[id]/(float)Mathf.Max(1,HeroMaxHp(id)),
+            id=>NacarCombatRules.AffinityRelation(EnemyAffinity(enemyIndex),Roster[id].affinity),
+            id=>wardPoints.ContainsKey(id)?wardPoints[id]:0,archetype);
         int damage=AdjustAffinityDamage(RouteEnemyDamage(UnityEngine.Random.Range(10,17)+(campaignWave-1)*2+
             Mathf.Max(0,stage-1)+(archetype==0?2:0)),EnemyAffinity(enemyIndex),Roster[target].affinity);
         int sourceId;
