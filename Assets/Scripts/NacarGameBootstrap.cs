@@ -637,6 +637,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private bool revealFromPearlExchange;
     private readonly List<int> revealBatchIds = new List<int>();
     private readonly List<bool> revealBatchDuplicates = new List<bool>();
+    private int revealBatchSelected=-1;
+    private bool revealBatchAnimated;
     private GameObject crewRevealRoot;
     private int selectedHero;
     private int crewRoleFilter=-1;
@@ -3587,6 +3589,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         if(shells<200){notice="Faltam Conchas. Complete uma expedição para receber mais.";RenderPage();return;}
         revealBatchIds.Clear(); revealBatchDuplicates.Clear();
+        revealBatchSelected=-1;
         PlaySfx("ui-recruit-reveal-v01");
         shells-=200; summons++;
         RecordDailySummons(1);
@@ -3611,6 +3614,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PlaySfx("ui-recruit-reveal-v01");
         shells-=cost;
         revealBatchIds.Clear(); revealBatchDuplicates.Clear();
+        revealBatchSelected=-1;
+        revealBatchAnimated=false;
         for(int i=0;i<calls;i++)
         {
             summons++;
@@ -3625,6 +3630,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         SaveGame();
         notice="";
         int firstNew=revealBatchDuplicates.FindIndex(isDuplicate=>!isDuplicate);
+        revealBatchSelected=NacarRevealRules.FirstNew(revealBatchDuplicates);
         selectedHero=firstNew>=0?revealBatchIds[firstNew]:revealBatchIds[0];
         revealHeroId=revealBatchIds[0];
         revealDuplicate=false;
@@ -3637,6 +3643,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         const int cost=60;
         if(pearls<cost){notice="A rota garantida requer 60 Pérolas de Maré.";RenderPage();return;}
         revealBatchIds.Clear(); revealBatchDuplicates.Clear();
+        revealBatchSelected=-1;
         PlaySfx("ui-recruit-reveal-v01");
         int id=PickGuaranteedHighHero();
         pearls-=cost;
@@ -3682,7 +3689,19 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             Position(card.rectTransform,new Vector2(x,y),new Vector2(x+.184f,y+.31f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
             card.transform.localScale=Vector3.one*.78f;
             cards[i]=card.transform;
+            int index=i;
+            var select=card.gameObject.AddComponent<Button>();
+            select.targetGraphic=card;
+            select.onClick.AddListener(()=>{revealBatchSelected=index;RenderPage();});
+            if(i==revealBatchSelected)
+            {
+                var highlight=MakePanel(card.transform,"Selected route outline",new Color(accent.r,accent.g,accent.b,.85f));
+                highlight.raycastTarget=false;
+                Position(highlight.rectTransform,new Vector2(.02f,.975f),new Vector2(1,1),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            }
             var rarityBand=MakePanel(card.transform,"Rarity band",accent);
+            if(i==revealBatchSelected) rarityBand.color=Color.Lerp(accent,Color.white,.45f);
+            rarityBand.raycastTarget=false;
             Position(rarityBand.rectTransform,new Vector2(0,0),new Vector2(.018f,1),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
             var rarity=MakeText(card.transform,"Route rarity",12,accent,TextAnchor.MiddleCenter,FontStyle.Bold);
             rarity.text=hero.rarity.ToUpper()+"  ·  "+hero.role.ToString().ToUpper();
@@ -3696,12 +3715,23 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             result.text=duplicate?"ECO  +12 PÉROLAS":"NOVA ROTA";
             Position(result.rectTransform,new Vector2(.04f,.015f),new Vector2(.96f,.085f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         }
-        bool hasNew=newCount>0;
+        int selected=NacarRevealRules.ClampSelection(revealBatchSelected,revealBatchIds.Count);
+        Hero inspected=Roster[revealBatchIds[selected]];
+        var detail=MakeText(veil.transform,"Selected route details",14,gold,TextAnchor.MiddleCenter,FontStyle.Bold);
+        detail.text=inspected.name.ToUpper()+"  ·  "+inspected.title+"  /  "+inspected.skill+"  ·  VIDA "+inspected.hp+"  ATQ "+inspected.attack+"  VEL "+inspected.speed;
+        Position(detail.rectTransform,new Vector2(.04f,.125f),new Vector2(.96f,.165f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        bool hasNew=!revealBatchDuplicates[selected];
         var close=MakeButton(veil.transform,hasNew?"VER NA TRIPULAÇÃO":"CONTINUAR",new Color(.66f,.42f,.25f),Color.white,18,DismissCrewReveal);
         Position(close.GetComponent<RectTransform>(),new Vector2(.36f,.055f),new Vector2(.64f,.125f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var group=veil.gameObject.AddComponent<CanvasGroup>();
-        group.alpha=0f;
-        StartCoroutine(AnimateCrewBatchReveal(group,cards));
+        group.alpha=1f;
+        if(!revealBatchAnimated)
+        {
+            revealBatchAnimated=true;
+            group.alpha=0f;
+            StartCoroutine(AnimateCrewBatchReveal(group,cards));
+        }
+        else foreach(var card in cards) card.localScale=Vector3.one;
     }
 
     private IEnumerator AnimateCrewBatchReveal(CanvasGroup group,Transform[] cards)
@@ -3959,12 +3989,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void DismissCrewReveal()
     {
         bool batch=revealBatchIds.Count>0;
-        int firstNew=batch?revealBatchDuplicates.FindIndex(isDuplicate=>!isDuplicate):-1;
-        bool goToCrew=batch?firstNew>=0:!revealDuplicate;
-        int id=batch?(firstNew>=0?revealBatchIds[firstNew]:revealBatchIds[0]):revealHeroId;
+        int inspected=batch?NacarRevealRules.ClampSelection(revealBatchSelected,revealBatchIds.Count):-1;
+        bool goToCrew=batch?!revealBatchDuplicates[inspected]:!revealDuplicate;
+        int id=batch?revealBatchIds[inspected]:revealHeroId;
         revealHeroId=-1;
         revealFromPearlExchange=false;
         revealBatchIds.Clear(); revealBatchDuplicates.Clear();
+        revealBatchSelected=-1;
         if(crewRevealRoot!=null) Destroy(crewRevealRoot);
         crewRevealRoot=null;
         notice="";

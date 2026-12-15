@@ -6,6 +6,8 @@ Protótipo Unity de um RPG de coleção e batalhas por turnos, para PC e celular
 
 ## Estado atual
 
+Na revelação de dez rotas, selecione um cartão para consultar título, técnica e atributos. O botão de tripulação abre o navegante selecionado quando ele é novo. A seleção inicial destaca a primeira descoberta. `NacarRevealChecks.RunFromCommandLine` verifica os limites da seleção.
+
 ### Áudio das técnicas
 
 Os perfis de habilidade usam efeitos estéreo originais sintetizados por `Tools/GenerateSkillAudio.py`. As preferências oferecem volume separado para técnicas e uma amostra para audição. `NacarSkillAudioChecks.RunFromCommandLine` verifica os recursos de cada navegante.
