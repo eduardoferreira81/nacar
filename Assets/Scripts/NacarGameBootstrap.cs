@@ -769,6 +769,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int shopDay;
     private int shopPurchases;
     private int pendingShopOffer=-1;
+    private bool shopBundles;
     private int pendingSummonAction=-1;
     private bool summonOddsOpen;
     private bool summonOddsGuaranteed;
@@ -780,14 +781,22 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         public string name,description;
         public int cost,limit,amount;
+        public int bundleKind=-1, energyAmount, coreAmount, mistAmount, sealAmount;
         public ShopOffer(string name,string description,int cost,int limit,int amount)
         { this.name=name; this.description=description; this.cost=cost; this.limit=limit; this.amount=amount; }
+        public ShopOffer(string name,string description,int cost,int limit,int bundleKind,int energy,int cores,int mist,int seals)
+            :this(name,description,cost,limit,0)
+        { this.bundleKind=bundleKind; energyAmount=energy; coreAmount=cores; mistAmount=mist; sealAmount=seals; }
     }
     private static readonly ShopOffer[] ShopOffers={
         new ShopOffer("Carga de Energia","Recupera até 10 de energia.",160,2,10),
         new ShopOffer("Núcleos de Eco","Materiais para promover navegantes.",180,3,2),
         new ShopOffer("Bruma de Ascensão","Materiais para ascender navegantes.",160,3,2),
-        new ShopOffer("Selos de Técnica","Materiais para aprimorar habilidades.",140,3,2)
+        new ShopOffer("Selos de Técnica","Materiais para aprimorar habilidades.",140,3,2),
+        new ShopOffer("Pacote de Expedição","10 Energia, 1 Núcleo de Eco e 1 Selo de Técnica.",260,2,0,10,1,0,1),
+        new ShopOffer("Pacote de Ascensão","3 Brumas de Ascensão e 2 Núcleos de Eco.",390,2,1,0,2,3,0),
+        new ShopOffer("Pacote de Técnicas","4 Selos de Técnica e 1 Bruma de Ascensão.",320,2,2,0,0,1,4),
+        new ShopOffer("Reserva da Tripulação","10 Energia, 2 Brumas e 2 Selos de Técnica.",420,1,3,10,0,2,2)
     };
     private bool victoryDailyContractReward;
     private int victoryRelicId=-1;
@@ -1668,12 +1677,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int today=CurrentLocalDayStamp();
         if(shopDay!=today) { shopDay=today; shopPurchases=0; }
     }
-    private int ShopPurchaseCount(int offer) { return (shopPurchases>>(offer*4))&15; }
+    private int ShopPurchaseCount(int offer) { return NacarShopRules.Count(shopPurchases,offer); }
     private bool CanBuyShopOffer(int offer)
     {
         if(offer<0 || offer>=ShopOffers.Length) return false;
         ShopOffer item=ShopOffers[offer];
-        return pearls>=item.cost && ShopPurchaseCount(offer)<item.limit && (offer!=0 || energy<MaxEnergy);
+        return NacarShopRules.CanBuy(shopPurchases,offer,item.limit,pearls,item.cost) && (offer!=0 || energy<MaxEnergy);
     }
     private void ConfirmShopOffer(int offer)
     {
@@ -1681,13 +1690,17 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(!CanBuyShopOffer(offer)) { pendingShopOffer=-1; notice="Oferta indisponível. Confira saldo e limite diário."; RenderPage(); return; }
         ShopOffer item=ShopOffers[offer];
         pearls-=item.cost;
-        shopPurchases+=1<<(offer*4);
+        shopPurchases=NacarShopRules.Record(shopPurchases,offer,item.limit,pearls+item.cost,item.cost);
         switch(offer)
         {
             case 0: energy=Mathf.Min(MaxEnergy,energy+item.amount); break;
             case 1: echoCores+=item.amount; break;
             case 2: tideMist+=item.amount; break;
             case 3: skillSeals+=item.amount; break;
+            default:
+                energy=Mathf.Min(MaxEnergy,energy+item.energyAmount);
+                echoCores+=item.coreAmount; tideMist+=item.mistAmount; skillSeals+=item.sealAmount;
+                break;
         }
         pendingShopOffer=-1;
         SaveGame();
@@ -3448,13 +3461,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         title.text="Loja das Correntes";
         Position(title.rectTransform,new Vector2(.05f,.80f),new Vector2(.78f,.91f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var intro=MakeText(content,"Shop description",15,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
-        intro.text="Troque Pérolas por recursos. As ofertas se renovam à meia-noite local.";
+        intro.text="Troque Pérolas por recursos. Limites diários renovam à meia-noite local.";
         Position(intro.rectTransform,new Vector2(.05f,.73f),new Vector2(.93f,.80f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-        for(int i=0;i<ShopOffers.Length;i++)
+        for(int i=shopBundles?4:0;i<(shopBundles?8:4);i++)
         {
             int offer=i;
             ShopOffer item=ShopOffers[i];
-            float x=.05f+(i%2)*.46f, y=i<2?.43f:.18f;
+            float x=.05f+(i%2)*.46f, y=i%4<2?.43f:.18f;
             var card=MakeFramedPanel(content,"Shop offer - "+item.name);
             Position(card.rectTransform,new Vector2(x,y),new Vector2(x+.44f,y+.23f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
             var heading=MakeText(card.transform,"Offer title",22,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
@@ -3468,6 +3481,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             Position(buy.GetComponent<RectTransform>(),new Vector2(.08f,.08f),new Vector2(.92f,.38f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
             buy.interactable=CanBuyShopOffer(i);
         }
+        var singles=MakeButton(content,"RECURSOS",shopBundles?new Color(.10f,.19f,.20f):new Color(.29f,.35f,.45f),ink,13,()=>{shopBundles=false; RenderPage();});
+        Position(singles.GetComponent<RectTransform>(),new Vector2(.53f,.075f),new Vector2(.72f,.14f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var packs=MakeButton(content,"PACOTES",shopBundles?new Color(.29f,.35f,.45f):new Color(.10f,.19f,.20f),ink,13,()=>{shopBundles=true; RenderPage();});
+        Position(packs.GetComponent<RectTransform>(),new Vector2(.74f,.075f),new Vector2(.94f,.14f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var back=MakeButton(content,"VOLTAR AO BASTIÃO",new Color(.07f,.15f,.17f),gold,14,()=>ChangePage(Page.Bastion));
         Position(back.GetComponent<RectTransform>(),new Vector2(.05f,.075f),new Vector2(.32f,.14f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         if(pendingShopOffer>=0 && pendingShopOffer<ShopOffers.Length)
@@ -3477,7 +3494,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             var veil=MakePanel(content,"Shop confirmation",new Color(.01f,.025f,.03f,.98f));
             Stretch(veil.rectTransform,0,0,0,0);
             var prompt=MakeText(veil.transform,"Confirm offer",24,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
-            prompt.text="Comprar "+item.name+" por "+item.cost+" Pérolas?";
+            prompt.text="Comprar "+item.name+" por "+item.cost+" Pérolas?"+
+                (item.energyAmount>0?"\nEnergia limitada ao máximo de "+MaxEnergy+".":"");
             Position(prompt.rectTransform,new Vector2(.12f,.53f),new Vector2(.88f,.68f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
             var confirm=MakeButton(veil.transform,"CONFIRMAR",new Color(.29f,.35f,.45f),ink,16,()=>ConfirmShopOffer(offer));
             Position(confirm.GetComponent<RectTransform>(),new Vector2(.19f,.32f),new Vector2(.48f,.43f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
