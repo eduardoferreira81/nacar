@@ -238,3 +238,7 @@ Saelu possui modelo 3D com esqueleto, arco, aljava e animações Idle e Attack. 
 Maela possui modelo 3D com esqueleto, lança de lâmina dupla e animações Idle e Attack. A fonte está em `Assets/Art/Characters/Maela` e o gerador em `Tools/GenerateMaelaRigged.py`. A prévia pode ser renderizada com `NacarRegionalArenaPreview.RenderMaelaFromCommandLine`.
 
 Yori possui modelo 3D com esqueleto, três sinos e animações Idle e Cast. A fonte está em `Assets/Art/Characters/Yori` e o gerador em `Tools/GenerateYoriRigged.py`. A prévia pode ser renderizada com `NacarRegionalArenaPreview.RenderYoriFromCommandLine`.
+
+## Efeitos de suporte
+
+A cura exibe o valor efetivamente recuperado em verde e uma espiral de pérolas no aliado. A proteção persistente apresenta seis pérolas orbitais. Os efeitos acompanham os pontos de vida e de barreira existentes. A validação de compilação cobre Windows e Android; a aparência dos efeitos durante uma partida ainda requer inspeção visual.

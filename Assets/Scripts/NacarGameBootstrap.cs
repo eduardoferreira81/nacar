@@ -4258,7 +4258,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         else if(hero.role==Role.Tecela)
         {
             int amount=20+(skillRanks[id]-1)*3;
-            foreach(int ally in crew) if(heroHp[ally]>0) heroHp[ally]=Mathf.Min(HeroMaxHp(ally),heroHp[ally]+amount);
+            foreach(int ally in crew) RestoreHeroHealth(ally,amount);
             PlayTeamSupportEffect(id,hero.color,false);
             result="cura de "+amount+" para a tripulação";
         }
@@ -4301,7 +4301,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             PlayNemiChartEffect(heroId);
             int lowest=crew.Where(id=>heroHp[id]>0).OrderBy(id=>heroHp[id]).FirstOrDefault();
             int healed=38+(skillRanks[heroId]-1)*5;
-            heroHp[lowest]=Math.Min(HeroMaxHp(lowest),heroHp[lowest]+healed);
+            RestoreHeroHealth(lowest,healed);
             notice=hero.name+" entoa "+hero.skill+" e envia uma corrente de cura pela tripulação.";
             skillCooldown[heroId]=2;
         }
@@ -4310,7 +4310,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             PlaySfx("skill-nacre-heal-v01");
             PlayTeamSupportEffect(heroId,new Color(.55f,.94f,.78f),false);
             int healed=26+(skillRanks[heroId]-1)*5;
-            foreach(int id in crew) if(heroHp[id]>0) heroHp[id]=Math.Min(HeroMaxHp(id),heroHp[id]+healed);
+            foreach(int id in crew) RestoreHeroHealth(id,healed);
             notice=hero.name+" toca "+hero.skill+" e restaura toda a equipe.";
             skillCooldown[heroId]=2;
         }
@@ -4322,7 +4322,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int advanced=0;
             foreach(int allyId in crew.Where(id=>heroHp.ContainsKey(id) && heroHp[id]>0))
             {
-                heroHp[allyId]=Math.Min(HeroMaxHp(allyId),heroHp[allyId]+healed);
+                RestoreHeroHealth(allyId,healed);
                 if(allyId==heroId) continue;
                 combatTurnMeters[allyId]=Mathf.Min(100f,(combatTurnMeters.ContainsKey(allyId)?combatTurnMeters[allyId]:0f)+24f);
                 VisualActor ally=actors.FirstOrDefault(actor=>actor.id==allyId && !actor.enemy);
@@ -4342,7 +4342,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             PlaySfx("skill-nacre-heal-v01");
             PlayTeamSupportEffect(heroId,new Color(.55f,.94f,.78f),false);
             int lowest=crew.Where(id=>heroHp[id]>0).OrderBy(id=>heroHp[id]).FirstOrDefault();
-            heroHp[lowest]=Math.Min(HeroMaxHp(lowest),heroHp[lowest]+38+(skillRanks[heroId]-1)*5);
+            RestoreHeroHealth(lowest,38+(skillRanks[heroId]-1)*5);
             notice=hero.name+" usa "+hero.skill+" e restaura a tripulação.";
             skillCooldown[heroId]=2;
         }
@@ -4417,7 +4417,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 QueueStrikeEffect(heroId,target,strikeColor,true);
                 int dealt=DealHeroDamage(target,Mathf.RoundToInt(damage*SkillDamageMultiplier(hero)));
                 int restored=Mathf.CeilToInt(dealt*(.28f+(skillRanks[heroId]-1)*.025f));
-                heroHp[heroId]=Mathf.Min(HeroMaxHp(heroId),heroHp[heroId]+restored);
+                RestoreHeroHealth(heroId,restored);
                 VisualActor actor=actors.FirstOrDefault(x=>x.id==heroId && !x.enemy);
                 if(actor!=null && actor.root!=null)
                 {
@@ -4705,6 +4705,69 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         SpawnGroundRipple(point,impact,.72f);
     }
 
+    private int RestoreHeroHealth(int id,int amount)
+    {
+        if(!heroHp.ContainsKey(id) || heroHp[id]<=0 || amount<=0) return 0;
+        int restored=Mathf.Min(amount,Mathf.Max(0,HeroMaxHp(id)-heroHp[id]));
+        heroHp[id]+=restored;
+        if(restored>0)
+        {
+            VisualActor actor=actors.FirstOrDefault(a=>a.id==id && !a.enemy);
+            if(actor!=null && actor.root!=null)
+            {
+                Vector3 point=actor.root.position+Vector3.up*(actor.billboard?1.65f:1.9f);
+                SpawnCombatNumber(point,restored,new Color(.38f,.98f,.70f),true);
+                SpawnHealingSpiral(point-Vector3.up*.85f);
+            }
+        }
+        return restored;
+    }
+
+    private void SpawnHealingSpiral(Vector3 center)
+    {
+        // Rising motes trace two opposing helices around the healed ally.
+        var root=new GameObject("Healing current");
+        root.transform.position=center;
+        var motes=new Transform[10];
+        var material=CreateVfxMaterial();
+        material.color=new Color(.43f,1f,.74f);
+        for(int i=0;i<motes.Length;i++)
+        {
+            var mote=GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            mote.name="Healing pearl";
+            mote.transform.SetParent(root.transform,false);
+            var collider=mote.GetComponent<Collider>();
+            if(collider!=null) Destroy(collider);
+            mote.GetComponent<Renderer>().sharedMaterial=material;
+            motes[i]=mote.transform;
+        }
+        StartCoroutine(AnimateHealingSpiral(root,motes,material));
+    }
+
+    private IEnumerator AnimateHealingSpiral(GameObject root,Transform[] motes,Material material)
+    {
+        float elapsed=0f;
+        const float duration=1.2f;
+        while(root!=null && elapsed<duration)
+        {
+            elapsed+=Time.deltaTime;
+            float t=Mathf.Clamp01(elapsed/duration);
+            for(int i=0;i<motes.Length;i++)
+            {
+                if(motes[i]==null) continue;
+                float phase=Mathf.Clamp01(t*1.35f-(i/2)*.07f);
+                float angle=phase*Mathf.PI*2.5f+(i%2)*Mathf.PI;
+                float radius=.65f*(1f-phase*.38f);
+                motes[i].localPosition=new Vector3(Mathf.Cos(angle)*radius,phase*1.65f,Mathf.Sin(angle)*radius);
+                float size=.11f*Mathf.Sin(phase*Mathf.PI);
+                motes[i].localScale=Vector3.one*Mathf.Max(.001f,size);
+            }
+            yield return null;
+        }
+        if(root!=null) Destroy(root);
+        if(material!=null) Destroy(material);
+    }
+
     private void PlayTeamSupportEffect(int casterId,Color tint,bool shield)
     {
         foreach(int id in crew)
@@ -4795,6 +4858,17 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var outer=CreateTorus("Ward orbit - outer",root.transform,new Vector3(0,1.28f,.12f),.76f,.038f,48,wardColor,.88f,true);
         var inner=CreateTorus("Ward orbit - inner",root.transform,new Vector3(0,1.28f,.15f),.62f,.027f,48,new Color(.77f,.94f,1f),.82f,true);
         inner.transform.localRotation=Quaternion.Euler(0,0,38f);
+        // Small pearls mark the protective field's circumference.
+        for(int i=0;i<6;i++)
+        {
+            float angle=i*Mathf.PI/3f;
+            var pearl=Primitive(PrimitiveType.Sphere,"Ward pearl",outer.transform,
+                new Vector3(Mathf.Cos(angle)*.76f,Mathf.Sin(angle)*.76f,0f),
+                new Vector3(.065f,.065f,.065f),Color.Lerp(wardColor,Color.white,.45f),.88f);
+            var collider=pearl.GetComponent<Collider>();
+            if(collider!=null) Destroy(collider);
+            AddWorldGlow(pearl.GetComponent<Renderer>(),wardColor);
+        }
         wardVisuals[heroId]=root;
         StartCoroutine(AnimateWardVisual(heroId,root.transform,outer.transform,inner.transform));
     }
@@ -4957,7 +5031,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         cameraShakeRoutine=null;
     }
 
-    private void SpawnCombatNumber(Vector3 position,int amount,Color tint)
+    private void SpawnCombatNumber(Vector3 position,int amount,Color tint,bool healing=false)
     {
         if(canvas==null || gameCamera==null) return;
         Vector3 screen=gameCamera.WorldToScreenPoint(position+Vector3.up*.32f);
@@ -4965,8 +5039,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Vector2 localPoint;
         RectTransform canvasRect=canvas.transform as RectTransform;
         if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect,new Vector2(screen.x,screen.y),null,out localPoint)) return;
-        var text=MakeText(canvas.transform,"Floating damage number",38,tint,TextAnchor.MiddleCenter,FontStyle.Bold);
-        text.text="−"+amount;
+        var text=MakeText(canvas.transform,healing?"Floating healing number":"Floating damage number",38,tint,TextAnchor.MiddleCenter,FontStyle.Bold);
+        if(healing) localPoint.x+=20f;
+        text.text=healing?"+"+amount:"−"+amount;
         text.rectTransform.sizeDelta=new Vector2(180,72);
         text.rectTransform.anchoredPosition=localPoint;
         var outline=text.gameObject.AddComponent<Outline>();
