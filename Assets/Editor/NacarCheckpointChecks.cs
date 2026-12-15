@@ -30,6 +30,10 @@ public static class NacarCheckpointChecks
             if(Valid(Read(json.Replace("\"wave\":2","\"wave\":4"))) ||
                Valid(Read(json.Replace("\"crew\":[0,1,2]","\"crew\":[0,0,2]"))) ||
                Valid(Read(json.Replace("\"active\":0","\"active\":999"))) ||
+               Valid(Read(json.Replace("\"active\":0","\"active\":1"))) ||
+               Valid(Read(json.Replace("[0,20,10]","[0,200,10]"))) ||
+               Valid(Read(json.Replace("\"meters\":[0,20,10]","\"guards\":[1],\"meters\":[0,20,10]"))) ||
+               Valid(Read(json.Replace("\"meters\":[0,20,10]","\"guards\":[0,0],\"meters\":[0,20,10]"))) ||
                Valid(Read(json.Replace("\"enemies\":[50,0]","\"enemies\":[0,0]"))) || Valid(null))
                 throw new Exception("Ponto de retomada inválido aceito.");
             // Exercise capture and scene reconstruction without touching the progress files.
@@ -54,14 +58,24 @@ public static class NacarCheckpointChecks
                 var cooldown=(Dictionary<int,int>)Get("skillCooldown");
                 int remaining=hp[0]-15;
                 hp[0]=remaining; wards[0]=9; cooldown[0]=2;
+                var guards=(HashSet<int>)Get("guarding"); guards.Add(0);
                 ((int[])Get("enemyHp"))[0]=37;
                 Call("SaveBattleCheckpoint");
-                hp[0]=1; wards[0]=0; cooldown[0]=0;
+                hp[0]=1; wards[0]=0; cooldown[0]=0; guards.Clear();
                 ((int[])Get("enemyHp"))[0]=1;
                 if(!(bool)type.GetMethod("RestoreBattleCheckpoint",flags).Invoke(game,null) ||
                    hp[0]!=remaining || wards[0]!=9 || cooldown[0]!=2 || ((int[])Get("enemyHp"))[0]!=37 ||
-                   (int)Get("activeTurnActor")!=0 || ((System.Collections.IList)Get("actors")).Count!=5)
+                   (int)Get("activeTurnActor")!=0 || !guards.Contains(0) || ((System.Collections.IList)Get("actors")).Count!=5)
                     throw new Exception("Reconstrução do combate divergente.");
+                var actors=(System.Collections.IList)Get("actors");
+                var actorType=type.GetNestedType("VisualActor",BindingFlags.NonPublic);
+                var rootField=actorType.GetField("root");
+                var crewRoot=(Transform)rootField.GetValue(actors[0]);
+                var enemyRoot=(Transform)rootField.GetValue(actors[actors.Count-1]);
+                type.GetMethod("ReplaceWaveEnemies",flags).Invoke(game,null);
+                if(actors.Count!=5 || (Transform)rootField.GetValue(actors[0])!=crewRoot ||
+                   (Transform)rootField.GetValue(actors[actors.Count-1])==enemyRoot || enemyRoot.gameObject.activeSelf)
+                    throw new Exception("A troca de onda precisa preservar a tripulação e substituir os inimigos.");
                 Call("ClearBattleCheckpoint");
                 if(PlayerPrefs.HasKey("nacar_battle_checkpoint")) throw new Exception("Ponto de retomada não removido.");
             }

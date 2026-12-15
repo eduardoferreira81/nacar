@@ -855,14 +855,19 @@ public sealed class NacarGameBootstrap : MonoBehaviour
            c.enemies==null || c.enemies.Length!=2 || c.enemySkills==null || c.enemySkills.Length!=2 ||
            c.drag==null || c.drag.Length!=2 || c.fracture==null || c.fracture.Length!=2 ||
            c.actorsDone==null || c.chargeNeeded==null || c.meterIds==null || c.meters==null || c.meterIds.Length!=c.meters.Length ||
-           c.meterIds.Distinct().Count()!=c.meterIds.Length || c.meters.Any(v=>float.IsNaN(v)||float.IsInfinity(v)||v<0) ||
+           c.meterIds.Distinct().Count()!=c.meterIds.Length || c.meters.Any(v=>float.IsNaN(v)||float.IsInfinity(v)||v<0 || v>100.01f) ||
            c.heroHealth.Any(v=>v<0) || c.enemies.Any(v=>v<0) || !c.heroHealth.Any(v=>v>0) || !c.enemies.Any(v=>v>0)) return false;
         bool Actor(int id)=>c.crew.Contains(id) || id==-1 || id==-2;
+        bool Living(int id)=>id>=0 ? Array.IndexOf(c.crew,id)>=0 && c.heroHealth[Array.IndexOf(c.crew,id)]>0 :
+            (id==-1 && c.enemies[0]>0) || (id==-2 && c.enemies[1]>0);
         return c.difficulty>=0 && c.difficulty<NacarCampaignDifficulty.Count && (c.hunt || DifficultyUnlocked(c.difficulty)) &&
                (!c.hunt || (HuntRegionUnlocked(c.huntRegion) && c.huntTier>=1 && c.huntTier<=NacarExpeditionRules.MaxTier)) &&
-               Actor(c.active) && c.meterIds.All(Actor) && c.actorsDone.All(Actor) && c.chargeNeeded.All(c.crew.Contains) &&
-               c.wardOwners.All(id=>id==0 || c.crew.Contains(id)) && (c.guards==null || c.guards.All(c.crew.Contains)) &&
+               Actor(c.active) && Living(c.active) && c.meterIds.All(Actor) && c.meterIds.Contains(c.active) &&
+               c.actorsDone.All(Actor) && c.chargeNeeded.All(c.crew.Contains) &&
+               c.wardOwners.All(id=>id==0 || c.crew.Contains(id)) &&
+               (c.guards==null || c.guards.Distinct().Count()==c.guards.Length && c.guards.All(id=>c.crew.Contains(id) && Living(id))) &&
                c.wards.All(v=>v>=0) && c.skills.All(v=>v>=0) && c.tactics.All(v=>v>=0) &&
+               c.enemySkills.All(v=>v>=0) && c.drag.All(v=>v>=0) && c.fracture.All(v=>v>=0) &&
                (c.active>=0 ? c.heroHealth[Array.IndexOf(c.crew,c.active)]>0 : c.enemies[-c.active-1]>0) &&
                c.selected>=0 && c.selected<2 && c.marked>=-1 && c.marked<2;
     }
@@ -5248,6 +5253,26 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             NacarRegionalLighting.SetActorLayer(actor.root);
             actors.Add(actor);
         }
+        CreateEnemyActors();
+        foreach(var actor in actors) if(actor.root!=null)
+            actor.root.gameObject.SetActive(actor.enemy || !heroHp.ContainsKey(actor.id) || heroHp[actor.id]>0);
+        foreach(int id in crew) if(wardPoints.ContainsKey(id) && wardPoints[id]>0 && heroHp.ContainsKey(id) && heroHp[id]>0) SyncWardVisual(id);
+    }
+
+    // Keep the same crew objects and their animation state throughout a route.
+    private void ReplaceWaveEnemies()
+    {
+        for(int i=actors.Count-1;i>=0;i--)
+        {
+            if(!actors[i].enemy) continue;
+            if(actors[i].root!=null) { actors[i].root.gameObject.SetActive(false); Destroy(actors[i].root.gameObject); }
+            actors.RemoveAt(i);
+        }
+        CreateEnemyActors();
+    }
+
+    private void CreateEnemyActors()
+    {
         for(int i=0;i<2;i++)
         {
             Vector3 pos=NacarFormation.Enemy(i)+new Vector3(CampaignLateralOffset(),0f,CampaignPathOffset());
@@ -5268,9 +5293,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             NacarRegionalLighting.SetActorLayer(actor.root);
             actors.Add(actor);
         }
-        foreach(var actor in actors) if(actor.root!=null)
-            actor.root.gameObject.SetActive(actor.enemy || !heroHp.ContainsKey(actor.id) || heroHp[actor.id]>0);
-        foreach(int id in crew) if(wardPoints.ContainsKey(id) && wardPoints[id]>0 && heroHp.ContainsKey(id) && heroHp[id]>0) SyncWardVisual(id);
     }
 
     private static Quaternion BattleFacing(Vector3 direction)
@@ -7121,7 +7143,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         foreach(int id in crew)
             if(heroHp[id]>0) heroHp[id]=Math.Min(HeroMaxHp(id),heroHp[id]+Mathf.CeilToInt(HeroMaxHp(id)*.08f));
         PrepareRoundTurnOrder();
-        CreateBattleActors();
+        ReplaceWaveEnemies();
         var nextWave=WaveProfile(campaignWave);
         notice="Onda "+(campaignWave-1)+" superada. A tripulação se recompõe antes de "+
             (nextWave==null?"onda "+campaignWave:nextWave.name)+".";
