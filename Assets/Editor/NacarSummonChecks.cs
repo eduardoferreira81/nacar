@@ -63,6 +63,11 @@ public static class NacarSummonChecks
             Check(Near(NacarSummonRules.ExpectedDiscoveries(10,0,10,.12,.8),9*.12+.8),"Média sem esgotamento");
             Check(Near(NacarSummonRules.ExpectedDiscoveries(2,0,10,1,1),2),"Esgotamento");
             Check(Near(NacarSummonRules.ExpectedDiscoveries(4,9,20,0,1),2),"Garantias sucessivas");
+            Check(Near(NacarSummonRules.OwnedHeroInBatch(2,1,0,1,1,1),0),"Duplicata antes de esgotar inéditos");
+            Check(Near(NacarSummonRules.OwnedHeroInBatch(2,1,0,2,1,1),.5),"Duplicata após descoberta no lote");
+            Check(Near(NacarSummonRules.OwnedHeroInBatch(2,0,0,3,1,1),1-Math.Pow(.5,3)),"Coleção completa");
+            Check(Near(NacarSummonRules.OwnedHeroInBatch(2,1,9,2,0,1),0),"Garantia única no lote");
+            Check(Near(NacarSummonRules.OwnedHeroInBatch(2,1,8,2,1,1),.5),"Garantia após descoberta");
             Debug.Log("NACAR_SUMMON_CHECKS_PASSED "+checks);
             EditorApplication.Exit(0);
         }

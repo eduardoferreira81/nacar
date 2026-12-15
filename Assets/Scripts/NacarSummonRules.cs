@@ -79,4 +79,30 @@ public static class NacarSummonRules
         for(int found=1;found<=cap;found++) expected+=found*probabilities[found];
         return expected;
     }
+
+    // A previously owned hero can be drawn after the last undiscovered hero
+    // of its rarity is found during the same batch.
+    public static double OwnedHeroInBatch(int poolCount,int undiscovered,int completedCalls,int count,
+        double normalChance,double guaranteedChance)
+    {
+        if(poolCount<=0 || undiscovered<0 || undiscovered>=poolCount || count<=0) return 0;
+        var noHit=new double[undiscovered+1];
+        noHit[undiscovered]=1;
+        for(int draw=1;draw<=count;draw++)
+        {
+            bool guarantee=CallsUntilGuarantee(completedCalls)==((draw-1)%10)+1;
+            double p=Math.Max(0,Math.Min(1,guarantee?guaranteedChance:normalChance));
+            var next=new double[undiscovered+1];
+            next[0]+=noHit[0]*(1-p/poolCount);
+            for(int remaining=1;remaining<=undiscovered;remaining++)
+            {
+                next[remaining]+=noHit[remaining]*(1-p);
+                next[remaining-1]+=noHit[remaining]*p;
+            }
+            noHit=next;
+        }
+        double survival=0;
+        foreach(double probability in noHit) survival+=probability;
+        return Math.Max(0,Math.Min(1,1-survival));
+    }
 }

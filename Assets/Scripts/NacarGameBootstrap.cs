@@ -4472,7 +4472,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 double expected=NacarSummonRules.ExpectedDiscoveries(freshPool.Length,summons,10,rate.chance,guaranteed);
                 entries.Add(rate.name.ToUpper()+"  ·  "+expected.ToString("0.##",CultureInfo.GetCultureInfo("pt-BR"))+" inéditos em média");
                 foreach(var hero in bundlePool)
-                    entries.Add("    "+hero.name+"  ·  "+(owned.Contains(hero.id)?0:expected/Math.Max(1,freshPool.Length)).ToString("0.##%",CultureInfo.GetCultureInfo("pt-BR"))+" no lote");
+                {
+                    double individual=owned.Contains(hero.id)
+                        ?NacarSummonRules.OwnedHeroInBatch(bundlePool.Length,freshPool.Length,summons,10,rate.chance,guaranteed)
+                        :expected/Math.Max(1,freshPool.Length);
+                    entries.Add("    "+hero.name+"  ·  "+individual.ToString("0.##%",CultureInfo.GetCultureInfo("pt-BR"))+" no lote");
+                }
                 continue;
             }
             if(!summonRelicOdds && summonOddsGuaranteed && !rate.guaranteeEligible) continue;
