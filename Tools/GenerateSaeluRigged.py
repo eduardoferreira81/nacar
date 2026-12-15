@@ -52,12 +52,14 @@ for side,suffix in ((-1,"L"),(1,"R")):
         g.torus("Boot binding",(side*.15,0,z),.064,.011,"gold","shin."+suffix,"horizontal",20,6)
     g.sphere("Boot",(side*.15,.08,.105),(.09,.20,.105),"hide","foot."+suffix)
 g.segment("Neck",(0,0,1.60),(0,0,1.78),.077,"skin","neck")
-g.sphere("Face",(0,.01,1.95),(.16,.145,.21),"skin","head",32,20)
+g.sculpted_head("Face",(0,.01,1.95),"skin","head")
 g.sphere("Hair",(0,-.04,2.06),(.18,.15,.15),"hair","head")
 g.sphere("Nose",(0,.15,1.95),(.032,.042,.045),"skin","head")
 for side in (-1,1):
-    g.sphere("Eye",(side*.061,.145,1.99),(.035,.018,.019),"eye","head",18,12)
-    g.sphere("Iris",(side*.061,.16,1.99),(.014,.009,.015),"wind","head",16,10)
+    eye_bone="eye.L" if side<0 else "eye.R"
+    g.sphere("Eye",(side*.061,.145,1.99),(.035,.018,.019),"eye",eye_bone,18,12)
+    g.sphere("Iris",(side*.061,.16,1.99),(.014,.009,.015),"wind",eye_bone,16,10)
+    g.curved_tube("Upper eyelid",[(side*.028,.15,1.994),(side*.060,.164,2.011),(side*.096,.14,1.995)],.008,"hair","head",[.3,1,.3])
     g.segment("Brow",(side*.10,.15,2.03),(side*.03,.16,2.035),.012,"hair","head")
 g.torus("Circlet",(0,0,2.10),.17,.018,"gold","head","horizontal",36,8)
 g.sphere("Forehead glass",(0,.15,2.10),(.047,.022,.05),"wind","head")
@@ -87,15 +89,24 @@ g.attach_rig(arm,parts); g.join_skin_meshes(parts).name="Saelu_SkinnedMesh"
 arm.animation_data_create()
 names=("chest","head","upper_arm.R","forearm.R","upper_arm.L","forearm.L")
 neutral={n:(0,0,0) for n in names}
+def blink(frames):
+    for side in ("L","R"):
+        eye=arm.pose.bones["eye."+side]
+        for frame,opening in frames:
+            eye.scale=(1,opening,1)
+            eye.keyframe_insert(data_path="scale",frame=frame,group=eye.name)
+        eye.scale=(1,1,1)
 idle=bpy.data.actions.new("Saelu_Idle"); idle.use_fake_user=True; arm.animation_data.action=idle
 for frame,pose in [(1,neutral),(21,{"chest":(.018,0,0),"head":(0,0,.03)}),
                    (41,neutral),(61,{"chest":(-.018,0,0)}),(81,neutral)]:
     g.key_pose(arm,frame,pose)
+blink(((1,1),(27,1),(29,.07),(31,1),(62,1),(64,.07),(66,1),(81,1)))
 attack=bpy.data.actions.new("Saelu_Attack"); attack.use_fake_user=True; arm.animation_data.action=attack
 for frame,pose in [(1,neutral),(9,{"upper_arm.L":(0,.55,0),"forearm.L":(0,.2,0),"upper_arm.R":(0,.35,0)}),
                    (17,{"upper_arm.L":(0,.9,0),"forearm.R":(0,-.65,0),"chest":(0,0,-.15)}),
                    (24,{"upper_arm.L":(0,.9,0),"upper_arm.R":(0,-.4,0)}),(40,neutral)]:
     g.key_pose(arm,frame,pose)
+blink(((1,1),(18,1),(20,.07),(22,1),(40,1)))
 arm.animation_data.action=idle
 bpy.context.scene.frame_start=1; bpy.context.scene.frame_end=81; bpy.context.scene.frame_set(1)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(source,"saelu-rigged-source-v01.blend"))
