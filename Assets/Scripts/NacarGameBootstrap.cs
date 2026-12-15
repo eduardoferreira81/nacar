@@ -5240,8 +5240,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private Vector3Int EquipmentPreview(int heroId,int relicId)
     {
-        Relic target=relics[relicId];
         var current=relics.Where(x=>x.equippedHero==heroId).ToArray();
+        return EquipmentPreview(heroId,relicId,current);
+    }
+
+    private Vector3Int EquipmentPreview(int heroId,int relicId,Relic[] current)
+    {
+        Relic target=relics[relicId];
         bool remove=target.equippedHero==heroId;
         var after=NacarEquipmentRules.AfterEquip(current.Select(EquipmentPiece),EquipmentPiece(target),remove);
         int oldCount=NacarEquipmentRules.MatchingPieces(current.Select(EquipmentPiece));
@@ -5254,6 +5259,23 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int health=NacarEquipmentRules.WithBonus(baseHealth+after.Sum(x=>x.health),faction,NacarEquipmentRules.VitalityResonance(newCount))-
             NacarEquipmentRules.WithBonus(baseHealth+current.Sum(x=>x.health),faction,NacarEquipmentRules.VitalityResonance(oldCount));
         return new Vector3Int(attack,health,after.Sum(x=>x.speed)-current.Sum(x=>x.speed));
+    }
+
+    private int RecommendedRelic(int heroId)
+    {
+        int bestIndex=-1;
+        double best=0;
+        int attack=HeroAttack(heroId),health=HeroMaxHp(heroId),speed=HeroSpeed(heroId);
+        var current=relics.Where(x=>x.equippedHero==heroId).ToArray();
+        for(int i=0;i<relics.Count;i++)
+        {
+            Relic relic=relics[i];
+            if(relic.equippedHero!=-1 || !NacarEquipmentRules.CanSalvage(relic.slot,relic.equippedHero)) continue;
+            Vector3Int delta=EquipmentPreview(heroId,i,current);
+            double score=NacarEquipmentRecommendation.Score(delta.x,delta.y,delta.z,attack,health,speed);
+            if(NacarEquipmentRecommendation.Better(score,best)) { best=score; bestIndex=i; }
+        }
+        return bestIndex;
     }
 
     private static string Signed(int value) { return value>0?"+"+value:value.ToString(); }
@@ -5428,6 +5450,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(resonance.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(28,-147),new Vector2(-28,-115));
         var heroButton=MakeButton(panel.transform,"TROCAR NAVEGANTE",new Color(.12f,.27f,.29f),ink,13,()=>ChangePage(Page.Crew));
         Position(heroButton.GetComponent<RectTransform>(),new Vector2(.72f,1),new Vector2(.96f,1),new Vector2(.5f,1),new Vector2(0,-72),new Vector2(0,-36));
+        int recommended=RecommendedRelic(selectedHero);
+        var recommendation=MakeButton(panel.transform,recommended>=0?"SUGERIR MELHORIA":"SEM MELHORIAS",
+            new Color(.24f,.32f,.25f),gold,13,()=>{if(recommended>=0){pendingRelic=recommended;RenderPage();}});
+        recommendation.interactable=recommended>=0;
+        Position(recommendation.GetComponent<RectTransform>(),new Vector2(.45f,1),new Vector2(.70f,1),new Vector2(.5f,1),new Vector2(0,-72),new Vector2(0,-36));
         string[] filters={"TODAS","NA BOLSA","NAVEGANTE","LENTE","CASCO","SELO"};
         string[] orders={"RECENTES","RARIDADE","GRAU","VELOCIDADE"};
         var filterButton=MakeButton(panel.transform,"FILTRO · "+filters[relicFilter],new Color(.10f,.24f,.25f),gold,13,()=>

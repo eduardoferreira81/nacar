@@ -33,6 +33,12 @@ public static class NacarEquipmentChecks
             Check(NacarEquipmentRules.MatchingPieces(NacarEquipmentRules.AfterEquip(equipped,seal,true))==2,"Remoção");
             Check(NacarEquipmentRules.WithBonus(100,4,6)==110 &&
                   NacarEquipmentRules.WithBonus(100,4,0)==104,"Prévia com bônus");
+            double attackGain=NacarEquipmentRecommendation.Score(10,0,0,100,200,25);
+            double speedGain=NacarEquipmentRecommendation.Score(0,0,2,100,200,25);
+            Check(NacarEquipmentRecommendation.Better(attackGain,speedGain) &&
+                  !NacarEquipmentRecommendation.Better(0,0) &&
+                  !NacarEquipmentRecommendation.Better(NacarEquipmentRecommendation.Score(-5,-10,-1,100,200,25),0) &&
+                  NacarEquipmentRecommendation.Score(1,1,1,0,0,0)>0,"Recomendação de equipamento");
             var upgraded=NacarEquipmentRules.Upgrade(seal,0);
             Check(upgraded.attack==5 && upgraded.health==14 && upgraded.speed==3,"Aprimoramento preserva velocidade");
             Check(NacarEquipmentRules.UpgradeCost(0)==40 && NacarEquipmentRules.UpgradeCost(4)==200 &&
