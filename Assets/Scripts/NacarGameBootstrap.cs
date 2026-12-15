@@ -676,7 +676,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int RouteEnemyDamage(int damage) { return Mathf.RoundToInt(damage*CurrentRouteCondition.damage); }
     private int highestUnlockedStage=1;
     private int CampaignStageCount { get { return CampaignRegions.Length*StagesPerRegion; } }
-    private int enemy0SkillCooldown;
+    private readonly int[] enemySkillCooldown=new int[2];
     private const int MaxEnergy=20;
     private const int ExpeditionEnergyCost=3;
     private const long EnergyRechargeSeconds=600;
@@ -1388,9 +1388,28 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private CampaignWaveRecord WaveProfile(int wave)
     {
-        var region=CurrentBattleRegion();
+        return ResolveWave(CurrentBattleRegion(),stage,wave);
+    }
+
+    private static readonly Dictionary<CampaignWaveRecord,CampaignWaveRecord[]> resolvedWaves=
+        new Dictionary<CampaignWaveRecord,CampaignWaveRecord[]>();
+
+    private static CampaignWaveRecord ResolveWave(CampaignRegionRecord region,int route,int wave)
+    {
         if(region==null || region.waves==null || region.waves.Length==0) return null;
-        return region.waves[Mathf.Clamp(wave-1,0,region.waves.Length-1)];
+        var source=region.waves[Mathf.Clamp(wave-1,0,region.waves.Length-1)];
+        if(source==null) return null;
+        int index=Mathf.Max(0,route-1)%StagesPerRegion;
+        if(!resolvedWaves.TryGetValue(source,out CampaignWaveRecord[] variants))
+            resolvedWaves[source]=variants=new CampaignWaveRecord[StagesPerRegion];
+        if(variants[index]!=null) return variants[index];
+        return variants[index]=new CampaignWaveRecord {
+            name=source.name,
+            firstArchetype=NacarRouteRules.Formation(index,wave,0,source.firstArchetype),
+            secondArchetype=NacarRouteRules.Formation(index,wave,1,source.secondArchetype),
+            firstHealth=source.firstHealth*NacarRouteRules.HealthFactor(index,wave,0),
+            secondHealth=source.secondHealth*NacarRouteRules.HealthFactor(index,wave,1)
+        };
     }
 
     // 0 is the regional keeper, 1 the mobile scout, 2 the boss.
@@ -2891,7 +2910,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         CampaignRegionRecord previewRegion=CampaignRegions.Length==0?null:CampaignRegions[Mathf.Clamp((previewRoute-1)/StagesPerRegion,0,CampaignRegions.Length-1)];
         var briefing=MakeFramedPanel(content,"Resumo da expedição");
         Position(briefing.rectTransform,new Vector2(.05f,.61f),new Vector2(.95f,.72f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
-        string[] waveLines=CampaignBriefing(previewRegion);
+        string[] waveLines=CampaignBriefing(previewRegion,previewRoute);
         for(int i=0;i<waveLines.Length;i++)
         {
             var briefingText=MakeText(briefing.transform,"Onda prevista "+(i+1),13,ink,TextAnchor.MiddleLeft,FontStyle.Normal);
@@ -2906,13 +2925,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(enter.GetComponent<RectTransform>(),new Vector2(.76f,.055f),new Vector2(.95f,.12f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
     }
 
-    private static string[] CampaignBriefing(CampaignRegionRecord region)
+    private static string[] CampaignBriefing(CampaignRegionRecord region,int route)
     {
         if(region==null || region.waves==null) return new[]{"Sem informações de encontros."};
         var lines=new List<string>();
         for(int i=0;i<region.waves.Length;i++)
         {
-            var wave=region.waves[i];
+            var wave=ResolveWave(region,route,i+1);
             if(wave==null) continue;
             string Enemy(int type) { return type==0?region.enemy0Name:type==2?region.enemy1BossName:region.enemy1Name; }
             lines.Add("ONDA "+(i+1)+"  ·  "+wave.name+"\n"+Enemy(wave.firstArchetype)+" / "+Enemy(wave.secondArchetype));
@@ -4186,7 +4205,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         bossAttackCharged=false;
         bossChargeActorsNeeded.Clear();
         ClearBossChargeVisual();
-        enemy0SkillCooldown=2;
+        for(int i=0;i<enemySkillCooldown.Length;i++) enemySkillCooldown[i]=2;
         foreach(int id in Roster.Select(h=>h.id)) wardPoints[id]=0;
         wardSources.Clear();
         foreach(var h in Roster) heroHp[h.id]=HeroMaxHp(h.id);
@@ -5632,7 +5651,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             round++;
             actorsThisRound.Clear();
             foreach(int id in crew) if(skillCooldown.ContainsKey(id) && skillCooldown[id]>0) skillCooldown[id]--;
-            if(enemy0SkillCooldown>0) enemy0SkillCooldown--;
+            for(int i=0;i<enemySkillCooldown.Length;i++) if(enemySkillCooldown[i]>0) enemySkillCooldown[i]--;
         }
         PrepareRoundTurnOrder();
         enemyPhase=activeTurnActor<0;
@@ -5725,6 +5744,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         if(gameCamera!=null) gameCamera.transform.position=cameraStart+Vector3.forward*travel;
         campaignWave++;
+        for(int i=0;i<enemySkillCooldown.Length;i++) enemySkillCooldown[i]=1;
         bossAttackCharged=false;
         bossChargeActorsNeeded.Clear();
         ClearBossChargeVisual();
@@ -5823,9 +5843,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             AdvanceTurn();
             yield break;
         }
-        if(enemyIndex==0 && EnemyArchetype(enemyIndex,campaignWave)==0 && campaignWave>=2 && region!=null && enemy0SkillCooldown<=0)
+        if(EnemyArchetype(enemyIndex,campaignWave)==0 && campaignWave>=2 && region!=null && enemySkillCooldown[enemyIndex]<=0)
         {
-            yield return EnemyRegionTechnique(alive,region);
+            yield return EnemyRegionTechnique(alive,region,enemyIndex);
             if(!IsBattleSession(session)) yield break;
             enemyPhase=false;
             AdvanceTurn();
@@ -5858,13 +5878,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         AdvanceTurn();
     }
 
-    private IEnumerator EnemyRegionTechnique(int[] alive,CampaignRegionRecord region)
+    private IEnumerator EnemyRegionTechnique(int[] alive,CampaignRegionRecord region,int enemyIndex)
     {
         int session=battleSession;
-        enemy0SkillCooldown=3;
+        enemySkillCooldown[enemyIndex]=3;
         Color tint=BossChargeColor(region);
-        PlayEnemyAttackAnimation(0);
-        StartCoroutine(LungeActor(0,true));
+        PlayEnemyAttackAnimation(enemyIndex);
+        StartCoroutine(LungeActor(enemyIndex,true));
         PlaySfx("skill-current-burst-v01");
 
         if(region.enemy0SkillType=="delay")

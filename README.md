@@ -14,6 +14,8 @@ Relíquias ocupam os espaços Lente, Casco e Selo. Selos concedem velocidade con
 
 Cada região pode usar um cenário 3D contínuo ou uma arena fixa. Nas regiões com avanço, a câmera e a formação percorrem o mesmo mundo entre as ondas. O Observatório Espiral permanece no mesmo lugar.
 
+As sete rotas de cada região têm formações e multiplicadores de vida próprios. O atlas mostra os mesmos inimigos que aparecem no combate. Guardiões em qualquer um dos dois espaços podem usar a técnica regional, com recarga individual. `NacarRouteChecks.RunFromCommandLine` verifica as formações das quatro regiões.
+
 As quatro regiões têm partículas ambientais em espaço 3D nas margens da rota. Cor e movimento variam por região. Os emissores são pausados quando a região fica oculta e retomados quando ela reaparece. A verificação `NacarAtmosphereChecks.RunFromCommandLine` confere os perfis, os limites laterais e a retomada.
 
 O catálogo `Assets/Resources/Campaign/regions.json` define `arenaPrefabResource`, `arenaAdvancesBetweenWaves` e os três `encounterOffsets` em unidades do mundo no eixo Z. O primeiro deslocamento é zero. O campo opcional `sceneryModules` permite posicionar prefabs reutilizáveis com `resource`, `position`, `rotation` em graus e `scale` uniforme. Os caminhos são relativos a Resources e dispensam a extensão.
