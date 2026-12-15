@@ -1,5 +1,9 @@
 # Nácar: Ecos da Corrente
 
+## Caminhada nos percursos
+
+A orientação dos navegantes acompanha a tangente da curva e a cadência usa a distância percorrida. Um único integrante da formação marca os passos sonoros para evitar sobreposição. `footstepSurface` seleciona o som regional de pedra, ardósia ou tempestade. Os sons são gerados por `Tools/GenerateTravelFootsteps.py`. A caminhada continua procedural e ainda não ajusta os pés ao relevo.
+
 ## Comparação de formação
 
 Na coleção, selecione um navegante fora da equipe e use Comparar e adicionar. A tela permite escolher a vaga e consultar vida, ataque, velocidade e a mudança na ressonância de facção antes de confirmar. `NacarFormationComparisonChecks.RunFromCommandLine` verifica a projeção e os bônus.

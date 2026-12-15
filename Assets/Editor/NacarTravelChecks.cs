@@ -48,6 +48,24 @@ public static class NacarTravelChecks
                NacarTravelCamera.Duration(8)<=NacarTravelCamera.Duration(2))
                 throw new Exception("A trajetória da câmera não preservou os pontos de encontro.");
             Vector3 displacement=new Vector3(1.3f,0,4f);
+            foreach(Vector3 route in new[]{displacement,new Vector3(-3,0,18),Vector3.zero})
+            {
+                float previous=0f;
+                for(int sample=1;sample<=20;sample++)
+                {
+                    float progress=sample/20f;
+                    float distance=NacarTravelCamera.TravelDistance(route,.6f,progress);
+                    var heading=NacarTravelCamera.TravelHeading(route,.6f,progress);
+                    var delta=NacarTravelCamera.RouteOffset(route,.6f,progress)-NacarTravelCamera.RouteOffset(route,.6f,progress-.001f);
+                    if(distance+0.0001f<previous || (delta.sqrMagnitude>.000001f && Vector3.Dot(heading,delta.normalized)<.99f))
+                        throw new Exception("Passos e orientação precisam acompanhar a curva.");
+                    previous=distance;
+                }
+                if(previous+.001f<route.magnitude || NacarTravelCamera.TravelDistance(route,.6f,0)!=0f)
+                    throw new Exception("Distância percorrida inválida.");
+            }
+            if(NacarTravelCamera.TravelHeading(Vector3.zero,0,.5f)!=Vector3.zero)
+                throw new Exception("Percurso parado não deve orientar a caminhada.");
             Quaternion framing=Quaternion.Euler(24,12,0);
             if(Quaternion.Angle(framing,NacarTravelCamera.Rotation(framing,displacement,-.4f,0))>.01f ||
                Quaternion.Angle(framing,NacarTravelCamera.Rotation(framing,displacement,-.4f,1))>.01f ||
@@ -106,6 +124,14 @@ public static class NacarTravelChecks
                 throw new Exception("Repetição inválida aceita.");
             foreach(string path in new[]{"Campaign/Scenery/BalizaVigilia","Campaign/Scenery/CondutorTormentas","Campaign/Scenery/MarcoOrbital"})
                 if(Resources.Load<GameObject>(path)==null) throw new Exception("Marco de percurso ausente: "+path);
+            var stepKey=typeof(NacarGameBootstrap).GetMethod("TravelFootstepKey",BindingFlags.Static|BindingFlags.NonPublic);
+            foreach(string surface in new[]{"pearlstone","slate","storm"})
+            {
+                string key=(string)stepKey.Invoke(null,new object[]{surface});
+                var clip=Resources.Load<AudioClip>("Audio/"+key);
+                if(clip==null || clip.length<.1f || clip.length>.5f)
+                    throw new Exception("Som de passos ausente ou inválido: "+surface);
+            }
             var orbital=Resources.Load<GameObject>("Campaign/Scenery/MarcoOrbital");
             var renderers=orbital.GetComponentsInChildren<MeshRenderer>(true);
             if(renderers.Length!=3 || orbital.GetComponentsInChildren<Collider>(true).Length!=0)
@@ -142,6 +168,7 @@ public static class NacarTravelChecks
             }
             Set("root",root.transform);
             Set("travelStride",.5f);
+            Set("travelDistance",.3f);
             Set("home",new Vector3(0,0,.3f));
             list.Add(actor);
             type.GetMethod("ApplyTravelLegs",flags).Invoke(null,new object[]{list});

@@ -2,6 +2,7 @@
   "regions": [
     {
       "key": "vigilia",
+      "footstepSurface": "pearlstone",
       "sceneryModules": [
         {"resource": "Campaign/Scenery/TrechoTerraço", "position": {"x": 0, "y": 0.018, "z": 30}, "rotation": {"x": 0, "y": 0, "z": 0}, "scale": 1, "repeatCount": 2, "repeatOffset": {"x": 0, "y": 0, "z": 8}},
         {"resource": "Campaign/Scenery/BalizaVigilia", "position": {"x": -7.4, "y": 0, "z": -1}, "rotation": {"x": 0, "y": 0, "z": 0}, "scale": 0.8},
@@ -76,6 +77,7 @@
     },
     {
       "key": "agulhas",
+      "footstepSurface": "slate",
       "enemy1ModelResource": "Characters/Models/NeedleMantaRigged",
       "enemy1ModelScale": 1.5,
       "bossModelResource": "Characters/Models/NeedleMantaRigged",
@@ -149,6 +151,7 @@
     },
     {
       "key": "tormentas",
+      "footstepSurface": "storm",
       "enemy0ModelResource": "Characters/Models/StormConductorRigged",
       "enemy0ModelScale": 1.6,
       "sceneryModules": [
@@ -221,6 +224,7 @@
     },
     {
       "key": "espiral",
+      "footstepSurface": "pearlstone",
       "sceneryModules": [
         {"resource": "Campaign/Scenery/MarcoOrbital", "position": {"x": -8, "y": 0, "z": 4}, "rotation": {"x": 0, "y": 30, "z": 0}, "scale": 0.85},
         {"resource": "Campaign/Scenery/MarcoOrbital", "position": {"x": 8, "y": 0, "z": 4}, "rotation": {"x": 0, "y": -30, "z": 0}, "scale": 0.85}

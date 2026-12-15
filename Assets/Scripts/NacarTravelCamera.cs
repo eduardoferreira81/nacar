@@ -20,6 +20,32 @@ public static class NacarTravelCamera
         return displacement * ease + Vector3.right * (Mathf.Sin(t * Mathf.PI) * bend);
     }
 
+    // Heading follows the curve even when a route bends sideways.
+    public static Vector3 TravelHeading(Vector3 displacement, float bend, float progress)
+    {
+        float t=Mathf.Clamp01(progress);
+        Vector3 tangent=displacement*(6f*t*(1f-t)) +
+            Vector3.right*(Mathf.PI*bend*Mathf.Cos(t*Mathf.PI));
+        tangent.y=0f;
+        if(tangent.sqrMagnitude<.0001f) { tangent=displacement; tangent.y=0f; }
+        return tangent.sqrMagnitude>.0001f?tangent.normalized:Vector3.zero;
+    }
+
+    // Estimate distance along the same curve so steps remain consistent on short and long routes.
+    public static float TravelDistance(Vector3 displacement, float bend, float progress)
+    {
+        float t=Mathf.Clamp01(progress), distance=0f;
+        Vector3 previous=Vector3.zero;
+        const int samples=12;
+        for(int i=1;i<=samples;i++)
+        {
+            Vector3 point=RouteOffset(displacement,bend,t*i/samples);
+            distance+=Vector3.Distance(previous,point);
+            previous=point;
+        }
+        return distance;
+    }
+
     public static Vector3 Position(Vector3 start, Vector3 right, Vector3 displacement, float bend, float progress)
     {
         float t = Mathf.Clamp01(progress);

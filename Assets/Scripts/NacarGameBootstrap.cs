@@ -86,6 +86,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public string skyResource;
         public string horizonStyle;
         public string horizonPrefabResource;
+        public string footstepSurface;
         public bool arenaAdvancesBetweenWaves;
         public float waveAdvanceDistance;
         public float[] encounterOffsets;
@@ -185,6 +186,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public Vector3 motionOffset;
         public int motionSequence;
         public float travelStride;
+        public float travelDistance;
+        public Vector3 travelHeading;
         public Transform thighLeft,thighRight,shinLeft,shinRight,footLeft,footRight;
         public bool checkedLegBones;
         public Quaternion[] savedLegRotations;
@@ -1241,7 +1244,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             float bob = Mathf.Sin(time * (actor.enemy ? 1.45f : 1.1f) + actor.phase) * (actor.billboard ? .052f : .045f);
             // A small step rhythm keeps the formation alive while its world position advances.
             float stride=actor.travelStride;
-            float stepLift=Mathf.Abs(Mathf.Sin(stride*Mathf.PI*2f))*.065f*Mathf.Clamp01(stride*8f)*Mathf.Clamp01((1f-stride)*8f);
+            float stepLift=Mathf.Abs(Mathf.Sin(actor.travelDistance*5.6f+actor.phase*.25f))*.065f*TravelBlend(stride);
             actor.root.localPosition = actor.home + Vector3.up*(bob+stepLift) + actor.motionOffset;
             if(actor.billboard)
             {
@@ -1253,7 +1256,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             else
             {
                 float turn=TravelBlend(actor.travelStride);
-                Quaternion walkFacing=Quaternion.Euler(0f,180f,0f);
+                Quaternion walkFacing=actor.travelHeading.sqrMagnitude>.0001f?BattleFacing(actor.travelHeading):actor.baseRotation;
                 actor.root.rotation=Quaternion.Slerp(actor.baseRotation,walkFacing,turn);
             }
             if(actor.fallStarted>=0f)
@@ -1403,7 +1406,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             saved[3]=actor.thighRight.localRotation; saved[4]=actor.shinRight.localRotation;
             saved[5]=actor.footRight!=null?actor.footRight.localRotation:Quaternion.identity;
             actor.legsModified=true;
-            float phase=actor.home.z*5.6f+actor.phase*.25f;
+            float phase=actor.travelDistance*5.6f+actor.phase*.25f;
             ApplyWalkLeg(actor.thighLeft,actor.shinLeft,actor.footLeft,phase,blend,actor.root.right);
             ApplyWalkLeg(actor.thighRight,actor.shinRight,actor.footRight,phase+Mathf.PI,blend,actor.root.right);
         }
@@ -7418,6 +7421,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Vector3 cameraRight=gameCamera==null?Vector3.right:gameCamera.transform.right;
         var actorStarts=actors.Where(actor=>actor.root!=null)
             .Select(actor=>new KeyValuePair<VisualActor,Vector3>(actor,actor.home)).ToList();
+        int footstepLeader=actorStarts.FindIndex(pair=>!pair.Key.enemy && pair.Key.root.gameObject.activeSelf);
+        int lastStep=-1;
         notice=travel>0f?"A tripulação avança pela corrente para a próxima área.":"A próxima onda se aproxima.";
         enemyPhase=true;
         RenderPage();
@@ -7447,6 +7452,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 float progress=Mathf.Clamp01((elapsed/travelDuration-delay)/(1f-delay));
                 actorStart.Key.home=actorStart.Value+NacarTravelCamera.RouteOffset(displacement,bend,progress);
                 actorStart.Key.travelStride=travel>0f?progress:0f;
+                actorStart.Key.travelDistance=NacarTravelCamera.TravelDistance(displacement,bend,progress);
+                actorStart.Key.travelHeading=NacarTravelCamera.TravelHeading(displacement,bend,progress);
+                int step=Mathf.FloorToInt(actorStart.Key.travelDistance/.56f);
+                if(i==footstepLeader && travel>0f && step>0 && step!=lastStep && progress<.97f)
+                {
+                    lastStep=step;
+                    PlaySfx(TravelFootstepKey(region==null?null:region.footstepSurface));
+                }
             }
             yield return null;
         }
@@ -7456,6 +7469,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(actorStart.Key.enemy) continue;
             actorStart.Key.home=actorStart.Value+displacement;
             actorStart.Key.travelStride=0f;
+            actorStart.Key.travelDistance=0f;
+            actorStart.Key.travelHeading=Vector3.zero;
         }
         if(gameCamera!=null)
         {
@@ -8038,6 +8053,16 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         clip=Resources.Load<AudioClip>("Audio/"+key);
         if(clip!=null) audioClips[key]=clip;
         return clip;
+    }
+
+    private static string TravelFootstepKey(string surface)
+    {
+        switch(surface)
+        {
+            case "slate": return "travel-step-slate-v01";
+            case "storm": return "travel-step-storm-v01";
+            default: return "travel-step-pearlstone-v01";
+        }
     }
 
     private void PlaySfx(string key)
