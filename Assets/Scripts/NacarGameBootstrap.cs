@@ -4723,7 +4723,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         return restored;
     }
 
-    private void SpawnHealingSpiral(Vector3 center)
+    private GameObject SpawnHealingSpiral(Vector3 center,bool animate=true)
     {
         // Rising motes trace two opposing helices around the healed ally.
         var root=new GameObject("Healing current");
@@ -4731,6 +4731,26 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var motes=new Transform[10];
         var material=CreateVfxMaterial();
         material.color=new Color(.43f,1f,.74f);
+        // The shared material also drives the ribbons around the rising pearls.
+        var ribbons=new LineRenderer[2];
+        for(int strand=0;strand<ribbons.Length;strand++)
+        {
+            var ribbonObject=new GameObject("Healing ribbon");
+            ribbonObject.transform.SetParent(root.transform,false);
+            var ribbon=ribbonObject.AddComponent<LineRenderer>();
+            ribbons[strand]=ribbon;
+            ribbon.useWorldSpace=false; ribbon.positionCount=33;
+            ribbon.widthMultiplier=.042f; ribbon.numCapVertices=3;
+            ribbon.material=material;
+            ribbon.startColor=new Color(.65f,1f,.78f,.92f);
+            ribbon.endColor=new Color(.25f,.9f,.70f,.12f);
+            for(int j=0;j<33;j++)
+            {
+                float t=j/32f, angle=t*Mathf.PI*2.5f+strand*Mathf.PI;
+                float radius=.65f*(1f-t*.38f);
+                ribbon.SetPosition(j,new Vector3(Mathf.Cos(angle)*radius,t*1.65f,Mathf.Sin(angle)*radius));
+            }
+        }
         for(int i=0;i<motes.Length;i++)
         {
             var mote=GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -4741,10 +4761,26 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             mote.GetComponent<Renderer>().sharedMaterial=material;
             motes[i]=mote.transform;
         }
-        StartCoroutine(AnimateHealingSpiral(root,motes,material));
+        ApplyHealingSpiralPose(motes,.45f);
+        if(animate) StartCoroutine(AnimateHealingSpiral(root,motes,ribbons,material));
+        return root;
     }
 
-    private IEnumerator AnimateHealingSpiral(GameObject root,Transform[] motes,Material material)
+    private static void ApplyHealingSpiralPose(Transform[] motes,float t)
+    {
+        for(int i=0;i<motes.Length;i++)
+        {
+            if(motes[i]==null) continue;
+            float phase=Mathf.Clamp01(t*1.35f-(i/2)*.07f);
+            float angle=phase*Mathf.PI*2.5f+(i%2)*Mathf.PI;
+            float radius=.65f*(1f-phase*.38f);
+            motes[i].localPosition=new Vector3(Mathf.Cos(angle)*radius,phase*1.65f,Mathf.Sin(angle)*radius);
+            float size=.15f*Mathf.Sin(phase*Mathf.PI);
+            motes[i].localScale=Vector3.one*Mathf.Max(.001f,size);
+        }
+    }
+
+    private IEnumerator AnimateHealingSpiral(GameObject root,Transform[] motes,LineRenderer[] ribbons,Material material)
     {
         float elapsed=0f;
         const float duration=1.2f;
@@ -4752,15 +4788,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             elapsed+=Time.deltaTime;
             float t=Mathf.Clamp01(elapsed/duration);
-            for(int i=0;i<motes.Length;i++)
+            ApplyHealingSpiralPose(motes,t);
+            foreach(var ribbon in ribbons)
             {
-                if(motes[i]==null) continue;
-                float phase=Mathf.Clamp01(t*1.35f-(i/2)*.07f);
-                float angle=phase*Mathf.PI*2.5f+(i%2)*Mathf.PI;
-                float radius=.65f*(1f-phase*.38f);
-                motes[i].localPosition=new Vector3(Mathf.Cos(angle)*radius,phase*1.65f,Mathf.Sin(angle)*radius);
-                float size=.11f*Mathf.Sin(phase*Mathf.PI);
-                motes[i].localScale=Vector3.one*Mathf.Max(.001f,size);
+                ribbon.transform.localRotation=Quaternion.Euler(0f,t*210f,0f);
+                float reveal=Mathf.Sin(Mathf.Clamp01(t)*Mathf.PI);
+                ribbon.widthMultiplier=.045f*reveal;
             }
             yield return null;
         }
@@ -4870,7 +4903,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             AddWorldGlow(pearl.GetComponent<Renderer>(),wardColor);
         }
         wardVisuals[heroId]=root;
-        StartCoroutine(AnimateWardVisual(heroId,root.transform,outer.transform,inner.transform));
+        if(Application.isPlaying) StartCoroutine(AnimateWardVisual(heroId,root.transform,outer.transform,inner.transform));
     }
 
     private void ClearWardVisual(int heroId)

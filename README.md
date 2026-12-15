@@ -242,3 +242,5 @@ Yori possui modelo 3D com esqueleto, três sinos e animações Idle e Cast. A fo
 ## Efeitos de suporte
 
 A cura exibe o valor efetivamente recuperado em verde e uma espiral de pérolas no aliado. A proteção persistente apresenta seis pérolas orbitais. Os efeitos acompanham os pontos de vida e de barreira existentes. A validação de compilação cobre Windows e Android; a aparência dos efeitos durante uma partida ainda requer inspeção visual.
+
+A prévia dos efeitos de suporte pode ser gerada em lote com `NacarRegionalArenaPreview.RenderSupportFromCommandLine`. A espiral de cura usa dois fios luminosos e pérolas animadas. A prévia estática usa a mesma função de posicionamento das pérolas empregada em execução.

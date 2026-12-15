@@ -7,6 +7,29 @@ using UnityEngine;
 
 public static class NacarRegionalArenaPreview
 {
+    public static void RenderSupportFromCommandLine()
+    {
+        RenderTexture target=null;
+        Texture2D pixels=null;
+        try
+        {
+            var root=Directory.GetParent(Application.dataPath).FullName;
+            var output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","RegionalArenas"));
+            Directory.CreateDirectory(output);
+            target=new RenderTexture(1440,810,24,RenderTextureFormat.ARGB32);
+            pixels=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
+            RenderRegion(1,"support-effects",new[]{8,5,0},target,pixels,output,0,1);
+            Debug.Log("NACAR_SUPPORT_PROOF_READY");
+        }
+        catch(Exception e){Debug.LogException(e); EditorApplication.Exit(1); return;}
+        finally
+        {
+            if(pixels!=null) UnityEngine.Object.DestroyImmediate(pixels);
+            if(target!=null) target.Release();
+        }
+        EditorApplication.Exit(0);
+    }
+
     public static void RenderYoriFromCommandLine()
     {
         RenderCharacterProof(8,"yori-3d");
@@ -449,6 +472,21 @@ public static class NacarRegionalArenaPreview
             }
             camera.aspect=16f/9f;
             camera.targetTexture=target;
+            if(key=="support-effects")
+            {
+                var ward=(System.Collections.Generic.Dictionary<int,int>)GetField(bootstrap,"wardPoints");
+                ward[5]=30;
+                Invoke(bootstrap,"SyncWardVisual",5);
+                var actors=(System.Collections.IList)GetField(bootstrap,"actors");
+                object actor=actors[0];
+                var root=(Transform)actor.GetType().GetField("root").GetValue(actor);
+                var spiral=(GameObject)typeof(NacarGameBootstrap).GetMethod("SpawnHealingSpiral",BindingFlags.Instance|BindingFlags.NonPublic)
+                    .Invoke(bootstrap,new object[]{root.position+Vector3.up*.95f,false});
+                spiral.transform.SetParent(host.transform,true);
+                var motes=spiral.GetComponentsInChildren<Transform>().Where(t=>t.name=="Healing pearl").ToArray();
+                typeof(NacarGameBootstrap).GetMethod("ApplyHealingSpiralPose",BindingFlags.Static|BindingFlags.NonPublic)
+                    .Invoke(null,new object[]{motes,.68f});
+            }
             camera.Render();
             RenderTexture.active=target;
             pixels.ReadPixels(new Rect(0,0,target.width,target.height),0,0);
