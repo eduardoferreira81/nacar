@@ -295,6 +295,8 @@ A iluminação de combate usa luz solar e névoa de distância configuradas por 
 
 ## Códice e Kallun
 
+Orun possui face esculpida e piscadas nos clips Idle e Guard. `NacarBlinkChecks.ImportOrunAndCheckFromCommandLine` reconstrói o prefab e verifica as curvas oculares.
+
 Tavi possui face esculpida e pálpebras ligadas aos ossos oculares. As animações Idle e Attack incluem piscadas. O gerador está em `Tools/GenerateTaviRigged.py` e `NacarBlinkChecks.RunFromCommandLine` verifica as curvas importadas.
 
 Nemi recebeu uma malha facial com perfil de mandíbula e maçãs do rosto, pálpebras, nariz e lábios modelados. O gerador compartilhado oferece `sculpted_head` para novos modelos. A validação do rig e da animação Cast permanece no pipeline de Nemi. Para regenerar sem renderizar o retrato no Blender, defina `NACAR_SKIP_PORTRAIT=1`.

@@ -54,13 +54,17 @@ for side, suffix in ((-1,"L"),(1,"R")):
     g.curved_tube("Cuirass rib",[(side*.035,.23,1.17),(side*.13,.24,1.31),
                   (side*.23,.20,1.49)],.017,"edge","chest")
 g.segment("Neck",(0,0,1.60),(0,0,1.78),.085,"skin","neck")
-g.sphere("Face",(0,.01,1.95),(.17,.15,.22),"skin","head",32,20)
+g.sculpted_head("Orun | face",(0,.01,1.95),"skin","head")
 g.sphere("Hair crown",(0,-.045,2.08),(.19,.16,.15),"hair","head")
-g.sphere("Nose",(0,.155,1.95),(.034,.042,.047),"skin","head")
+g.sphere("Nose bridge",(0,.15,1.975),(.022,.028,.05),"skin","head")
+g.sphere("Nose tip",(0,.173,1.948),(.031,.028,.026),"skin","head")
 g.sphere("Beard",(0,.10,1.81),(.12,.075,.13),"hair","head")
 for side in (-1,1):
-    g.sphere("Eye",(side*.064,.145,1.99),(.036,.018,.019),"eye","head",18,12)
-    g.sphere("Iris",(side*.064,.160,1.99),(.015,.009,.016),"dark","head",16,10)
+    eye_bone="eye."+("L" if side<0 else "R")
+    g.sphere("Eye",(side*.064,.145,1.99),(.030,.016,.017),"eye",eye_bone,18,12)
+    g.sphere("Iris",(side*.064,.160,1.99),(.015,.009,.016),"dark",eye_bone,16,10)
+    g.curved_tube("Upper lid",[(side*.035,.148,1.99),(side*.064,.163,2.007),
+                  (side*.094,.144,1.99)],.006,"hair",eye_bone,[.1,1,.1])
     g.segment("Brow",(side*.10,.15,2.035),(side*.027,.16,2.04),.012,"hair","head")
     g.curved_tube("Beard strand",[(side*.055,.16,1.85),(side*.05,.17,1.78),
                   (side*.025,.13,1.71)],.014,"hair","head",[1,1,.1])
@@ -86,12 +90,24 @@ idle=bpy.data.actions.new("Orun_Idle"); idle.use_fake_user=True; arm.animation_d
 for frame,pose in [(1,neutral),(21,{"chest":(.018,0,0),"head":(0,0,.035)}),
                    (41,neutral),(61,{"chest":(-.018,0,0)}),(81,neutral)]:
     g.key_pose(arm,frame,pose)
+for side in ("L","R"):
+    eye=arm.pose.bones["eye."+side]
+    for frame,opening in ((1,1),(34,1),(36,.07),(38,1),(71,1),(73,.07),(75,1),(81,1)):
+        eye.scale=(1,opening,1)
+        eye.keyframe_insert(data_path="scale",frame=frame,group=eye.name)
+    eye.scale=(1,1,1)
 guard=bpy.data.actions.new("Orun_Guard"); guard.use_fake_user=True; arm.animation_data.action=guard
 for frame,pose in [(1,neutral),(10,{"upper_arm.L":(0,.55,-.28),"forearm.L":(0,.42,0),
                                      "chest":(0,0,-.12)}),
                    (19,{"upper_arm.L":(0,.72,-.25),"forearm.L":(0,.38,0),"chest":(.08,0,-.15)}),
                    (29,{"upper_arm.L":(0,.28,-.12)}),(40,neutral)]:
     g.key_pose(arm,frame,pose)
+for side in ("L","R"):
+    eye=arm.pose.bones["eye."+side]
+    for frame,opening in ((1,1),(19,1),(21,.07),(23,1),(40,1)):
+        eye.scale=(1,opening,1)
+        eye.keyframe_insert(data_path="scale",frame=frame,group=eye.name)
+    eye.scale=(1,1,1)
 arm.animation_data.action=idle
 bpy.context.scene.frame_start=1; bpy.context.scene.frame_end=81; bpy.context.scene.frame_set(1)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(source,"orun-rigged-source-v01.blend"))
