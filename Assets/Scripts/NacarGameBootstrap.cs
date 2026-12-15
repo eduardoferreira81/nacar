@@ -2034,6 +2034,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         instance.transform.localPosition=Vector3.zero;
         instance.transform.localRotation=Quaternion.identity;
         instance.transform.localScale=Vector3.one;
+        NacarRegionalAtmosphere.Build(region.horizonStyle ?? region.key,instance.transform);
         instance.SetActive(false);
         regionalArenaModels[region.key]=instance;
         if(!string.IsNullOrWhiteSpace(region.horizonPrefabResource))

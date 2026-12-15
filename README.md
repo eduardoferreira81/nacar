@@ -10,6 +10,8 @@ Protótipo Unity de um RPG de coleção e batalhas por turnos, para PC e celular
 
 Cada região pode usar um cenário 3D contínuo ou uma arena fixa. Nas regiões com avanço, a câmera e a formação percorrem o mesmo mundo entre as ondas. O Observatório Espiral permanece no mesmo lugar.
 
+As quatro regiões têm partículas ambientais em espaço 3D nas margens da rota. Cor e movimento variam por região. Os emissores são pausados quando a região fica oculta e retomados quando ela reaparece. A verificação `NacarAtmosphereChecks.RunFromCommandLine` confere os perfis, os limites laterais e a retomada.
+
 O catálogo `Assets/Resources/Campaign/regions.json` define `arenaPrefabResource`, `arenaAdvancesBetweenWaves` e os três `encounterOffsets` em unidades do mundo no eixo Z. O primeiro deslocamento é zero. O campo opcional `sceneryModules` permite posicionar prefabs reutilizáveis com `resource`, `position`, `rotation` em graus e `scale` uniforme. Os caminhos são relativos a Resources e dispensam a extensão.
 
 As Agulhas já usam os módulos 3D AgulhaCristalina e ArcoQuebrado. Os prefabs ficam em `Assets/Resources/Campaign/Scenery` e podem ser recriados pelo menu Nácar/Cenários/Gerar módulos das Agulhas no editor. Para adicionar um cenário, crie seu prefab, registre a região e defina os pontos de encontro compatíveis com o comprimento do ambiente. O céu panorâmico distante continua separado da geometria jogável.
