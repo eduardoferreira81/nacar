@@ -813,6 +813,96 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int battleSpeed=1;
     private Coroutine autoBattleRoutine;
     private int battleSession;
+    [Serializable]
+    private sealed class BattleCheckpoint
+    {
+        public int version=1,stage,huntRegion,huntTier,wave,round,active,selected,marked;
+        public bool hunt,bossCharged;
+        public int[] crew,heroHealth,wards,wardOwners,skills,tactics,enemies,enemySkills,drag,fracture,actorsDone,chargeNeeded,meterIds;
+        public float[] meters;
+    }
+    private BattleCheckpoint checkpoint;
+
+    private bool ValidCheckpoint(BattleCheckpoint c)
+    {
+        if(c==null || c.version!=1 || c.stage<1 || c.stage>CampaignStageCount || c.wave<1 || c.wave>3 || c.round<1 ||
+           c.crew==null || c.crew.Length<1 || c.crew.Length>3 || c.crew.Distinct().Count()!=c.crew.Length ||
+           c.crew.Any(id=>!owned.Contains(id)) || c.heroHealth==null || c.heroHealth.Length!=c.crew.Length ||
+           c.wards==null || c.wards.Length!=c.crew.Length || c.wardOwners==null || c.wardOwners.Length!=c.crew.Length ||
+           c.skills==null || c.skills.Length!=c.crew.Length || c.tactics==null || c.tactics.Length!=c.crew.Length ||
+           c.enemies==null || c.enemies.Length!=2 || c.enemySkills==null || c.enemySkills.Length!=2 ||
+           c.drag==null || c.drag.Length!=2 || c.fracture==null || c.fracture.Length!=2 ||
+           c.actorsDone==null || c.chargeNeeded==null || c.meterIds==null || c.meters==null || c.meterIds.Length!=c.meters.Length ||
+           c.meterIds.Distinct().Count()!=c.meterIds.Length || c.meters.Any(v=>float.IsNaN(v)||float.IsInfinity(v)||v<0) ||
+           c.heroHealth.Any(v=>v<0) || c.enemies.Any(v=>v<0) || !c.heroHealth.Any(v=>v>0) || !c.enemies.Any(v=>v>0)) return false;
+        bool Actor(int id)=>c.crew.Contains(id) || id==-1 || id==-2;
+        return (!c.hunt || (HuntRegionUnlocked(c.huntRegion) && c.huntTier>=1 && c.huntTier<=NacarExpeditionRules.MaxTier)) &&
+               Actor(c.active) && c.meterIds.All(Actor) && c.actorsDone.All(Actor) && c.chargeNeeded.All(c.crew.Contains) &&
+               c.wardOwners.All(id=>id==0 || c.crew.Contains(id)) &&
+               c.wards.All(v=>v>=0) && c.skills.All(v=>v>=0) && c.tactics.All(v=>v>=0) &&
+               (c.active>=0 ? c.heroHealth[Array.IndexOf(c.crew,c.active)]>0 : c.enemies[-c.active-1]>0) &&
+               c.selected>=0 && c.selected<2 && c.marked>=-1 && c.marked<2;
+    }
+
+    // Save only at turn boundaries, after initiative and cooldown ticks have been applied.
+    private void SaveBattleCheckpoint()
+    {
+        if(!battleStarted || victoryPending || !crew.Any(id=>heroHp.ContainsKey(id) && heroHp[id]>0) || !enemyHp.Any(h=>h>0)) return;
+        int[] ids=crew.ToArray();
+        var meters=combatTurnMeters.OrderBy(p=>p.Key).ToArray();
+        checkpoint=new BattleCheckpoint {stage=stage,hunt=huntActive,huntRegion=huntRegion,huntTier=huntTier,wave=campaignWave,
+            round=round,active=activeTurnActor,selected=selectedTarget,marked=markedEnemy,bossCharged=bossAttackCharged,
+            crew=ids,heroHealth=ids.Select(id=>heroHp[id]).ToArray(),wards=ids.Select(id=>wardPoints[id]).ToArray(),
+            wardOwners=ids.Select(id=>wardSources.ContainsKey(id)?wardSources[id]:0).ToArray(),
+            skills=ids.Select(id=>skillCooldown[id]).ToArray(),tactics=ids.Select(id=>tacticalCooldown[id]).ToArray(),
+            enemies=(int[])enemyHp.Clone(),enemySkills=(int[])enemySkillCooldown.Clone(),drag=(int[])enemyDragTurns.Clone(),
+            fracture=(int[])enemyFractureTurns.Clone(),actorsDone=actorsThisRound.ToArray(),chargeNeeded=bossChargeActorsNeeded.ToArray(),
+            meterIds=meters.Select(p=>p.Key).ToArray(),meters=meters.Select(p=>p.Value).ToArray()};
+        PlayerPrefs.SetString("nacar_battle_checkpoint",JsonUtility.ToJson(checkpoint));
+        SaveGame();
+    }
+
+    private void ClearBattleCheckpoint()
+    {
+        checkpoint=null;
+        PlayerPrefs.DeleteKey("nacar_battle_checkpoint");
+    }
+
+    private bool RestoreBattleCheckpoint()
+    {
+        var c=checkpoint;
+        if(!ValidCheckpoint(c)) { ClearBattleCheckpoint(); return false; }
+        stage=c.stage; huntActive=c.hunt; huntRegion=c.huntRegion; huntTier=c.huntTier;
+        crew.Clear(); crew.AddRange(c.crew);
+        campaignWave=c.wave; round=c.round; activeTurnActor=c.active; selectedTarget=c.selected; markedEnemy=c.marked;
+        battleSession++; battleStarted=true; victoryPending=false; playerResolving=false;
+        enemyHp=(int[])c.enemies.Clone(); enemiesAlive=enemyHp.Count(h=>h>0);
+        Array.Copy(c.enemySkills,enemySkillCooldown,2); Array.Copy(c.drag,enemyDragTurns,2); Array.Copy(c.fracture,enemyFractureTurns,2);
+        wardSources.Clear();
+        for(int i=0;i<crew.Count;i++)
+        {
+            int id=crew[i]; heroHp[id]=Mathf.Min(c.heroHealth[i],HeroMaxHp(id)); wardPoints[id]=c.wards[i];
+            if(c.wards[i]>0) wardSources[id]=c.wardOwners[i];
+            skillCooldown[id]=c.skills[i]; tacticalCooldown[id]=c.tactics[i];
+        }
+        combatTurnMeters.Clear();
+        for(int i=0;i<c.meterIds.Length;i++) combatTurnMeters[c.meterIds[i]]=c.meters[i];
+        actorsThisRound.Clear(); foreach(int id in c.actorsDone) actorsThisRound.Add(id);
+        bossChargeActorsNeeded.Clear(); foreach(int id in c.chargeNeeded) bossChargeActorsNeeded.Add(id);
+        bossAttackCharged=c.bossCharged;
+        roundTurnOrder.Clear(); roundTurnOrder.AddRange(combatTurnMeters.OrderByDescending(p=>p.Value).Select(p=>p.Key));
+        enemyPhase=activeTurnActor<0;
+        CreateBattleActors();
+        foreach(int id in crew) SyncWardVisual(id);
+        if(bossAttackCharged && CurrentBattleRegion()!=null)
+        {
+            for(int i=0;i<enemyHp.Length;i++)
+                if(enemyHp[i]>0 && EnemyArchetype(i,campaignWave)==2) { ShowBossChargeVisual(i,CurrentBattleRegion()); break; }
+        }
+        notice="Expedição retomada no início do turno salvo.";
+        if(enemyPhase) StartCoroutine(EnemyTurn(-activeTurnActor-1));
+        return true;
+    }
     private string notice = "A corrente está calma. Escolha seu próximo rumo.";
     private readonly int[] teamOrder = { 0, 1, 2 };
 
@@ -826,6 +916,17 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         armoryPreviewMode=Environment.GetEnvironmentVariable("NACAR_PREVIEW_ARMORY")=="1" || relicRevealPreview;
 #endif
         LoadGame();
+        if(!armoryPreviewMode)
+        {
+            string saved=PlayerPrefs.GetString("nacar_battle_checkpoint","");
+            if(!string.IsNullOrEmpty(saved))
+            {
+                try { checkpoint=JsonUtility.FromJson<BattleCheckpoint>(saved); }
+                catch(ArgumentException) { checkpoint=null; }
+                if(!ValidCheckpoint(checkpoint)) { checkpoint=null; PlayerPrefs.DeleteKey("nacar_battle_checkpoint"); }
+                else stage=checkpoint.stage;
+            }
+        }
         StartCoroutine(EnergyRechargeLoop());
 #if DEVELOPMENT_BUILD
         // Visual preview only: it neither spends currency nor changes the save.
@@ -1456,6 +1557,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         for(int i=1;i<=CampaignRegions.Length*StagesPerRegion;i++) integerKeys.Add("nacar_stage_stars_"+i.ToString("D4"));
         stringKeys.AddRange(new[]{"nacar_energy_tick","nacar_owned","nacar_crew","nacar_relic_attack","nacar_relics_v2","nacar_relics_v3","nacar_relics_v4","nacar_relics_v5"});
         stringKeys.Add("nacar_favorites");
+        stringKeys.Add("nacar_battle_checkpoint");
         for(int i=0;i<NacarFormationPresets.Count;i++) stringKeys.Add("nacar_formation_"+i);
     }
 
@@ -2895,7 +2997,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(next!=Page.Expedition && next!=Page.Settings) huntActive=false;
         if(next!=Page.Summon){pendingSummonAction=-1;summonOddsOpen=false;}
         if(battleStarted && next!=Page.Expedition && next!=Page.Settings)
+        {
+            ClearBattleCheckpoint(); SaveGame();
             EndBattleSession();
+        }
         if(next!=Page.Crew) { pendingSkillUpgrade=-1; pendingPromotion=-1; }
         if(next!=Page.Crew) formationPresetsOpen=false;
         if(next!=Page.Armory) pendingRelic=-1;
@@ -2924,6 +3029,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void EndBattleSession()
     {
+        ClearBattleCheckpoint();
         battleSession++;
         playerResolving=false;
         battleStarted=false;
@@ -3044,7 +3150,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(mtitle.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(24,-54),new Vector2(-22,-18));
         var mdesc=MakeText(mission.transform,"Mission details",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal); mdesc.text="3 ondas  ·  "+CurrentRouteCondition.name+"  ·  "+ExpeditionEnergyCost+" energia\nRecompensa  90 Conchas  +  XP";
         Position(mdesc.rectTransform,new Vector2(0,0),new Vector2(1,1),new Vector2(0,.5f),new Vector2(24,48),new Vector2(-22,-56));
-        var enter=MakeButton(mission.transform,"INICIAR EXPEDIÇÃO     ›",new Color(.67f,.40f,.24f),Color.white,17,()=>ChangePage(Page.Expedition));
+        var enter=MakeButton(mission.transform,checkpoint!=null?"RETOMAR EXPEDIÇÃO     ›":"INICIAR EXPEDIÇÃO     ›",new Color(.67f,.40f,.24f),Color.white,17,()=>
+        {
+            if(checkpoint!=null) huntActive=checkpoint.hunt;
+            ChangePage(Page.Expedition);
+        });
         Position(enter.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(20,8),new Vector2(-20,44));
         var map=MakeButton(content,"MAPA DA CAMPANHA   ›",new Color(.12f,.28f,.30f),gold,14,()=>ChangePage(Page.Campaign));
         Position(map.GetComponent<RectTransform>(),new Vector2(.04f,.105f),new Vector2(.39f,.155f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
@@ -3372,6 +3482,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void SelectCampaignStage(int route)
     {
         if(route<1 || route>highestUnlockedStage || route>CampaignStageCount) return;
+        ClearBattleCheckpoint();
         huntActive=false;
         stage=route; battleStarted=false; victoryPending=false; SaveGame();
         ChangePage(Page.Expedition);
@@ -3382,6 +3493,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(!HuntRegionUnlocked(region) || !NacarExpeditionRules.IsUnlocked(tier,HuntBest(region))) return;
         RefreshEnergy();
         if(energy<ExpeditionEnergyCost) { notice="Energia insuficiente para a caçada."; RenderPage(); return; }
+        ClearBattleCheckpoint();
         huntRegion=region; huntTier=tier; huntActive=true;
         battleStarted=false; victoryPending=false;
         ChangePage(Page.Expedition);
@@ -4986,6 +5098,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void StartBattle()
     {
+        if(checkpoint!=null)
+        {
+            if(RestoreBattleCheckpoint()) return;
+        }
         RefreshEnergy();
         if(energy<ExpeditionEnergyCost)
         {
@@ -4996,8 +5112,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             SetWorldMode(false);
             return;
         }
+        ClearBattleCheckpoint();
         energy-=ExpeditionEnergyCost;
-        SaveGame();
         battleSession++;
         playerResolving=false;
         battleStarted=true;
@@ -5019,6 +5135,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         CreateBattleActors();
         enemyPhase=activeTurnActor<0;
         notice=enemyPhase?"Encontro iniciado. A maré inimiga abre o combate.":"Encontro iniciado. Escolha uma ação para "+Roster[CurrentHero()].name+".";
+        SaveBattleCheckpoint();
         if(enemyPhase) StartCoroutine(EnemyTurn(-activeTurnActor-1));
     }
 
@@ -6739,6 +6856,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         PrepareRoundTurnOrder();
         enemyPhase=activeTurnActor<0;
+        SaveBattleCheckpoint();
         if(enemyPhase)
         {
             notice="A maré inimiga toma a iniciativa.";
@@ -6866,6 +6984,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         notice="Onda "+(campaignWave-1)+" superada. A tripulação se recompõe antes de "+
             (nextWave==null?"onda "+campaignWave:nextWave.name)+".";
         enemyPhase=activeTurnActor<0;
+        SaveBattleCheckpoint();
         if(enemyPhase) StartCoroutine(EnemyTurn(-activeTurnActor-1));
         RenderPage();
         QueueAutoBattleAction();
@@ -7107,6 +7226,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         // A completed encounter may only grant its rewards once.
         if(!battleStarted || victoryPending) return;
+        ClearBattleCheckpoint();
         RefreshMusicForPage();
         PlayMusicCue("music-victory-sail-v01");
         if(!huntActive) highestUnlockedStage=NacarCampaignRewards.UnlockNext(highestUnlockedStage,stage,CampaignStageCount);
