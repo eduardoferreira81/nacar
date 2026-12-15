@@ -1,5 +1,9 @@
 # Nácar: Ecos da Corrente
 
+## Contratos de Caçada
+
+Cada Caçada permite escolher Rota livre ou um dos três contratos. Corrente rápida antecipa a iniciativa inimiga, Águas escassas reduz a recuperação entre ondas e Cerco do arauto aumenta o dano da descarga do chefe. Contratos concedem 20% mais Conchas. A condição escolhida acompanha o checkpoint da batalha. `NacarHuntContractChecks` verifica as regras e a entrada de iniciativa.
+
 ## Movimento de ataque
 
 O combate combina a animação dos modelos rigados com uma pose procedural de preparação, impacto e recuperação. A direção acompanha o alvo e os ossos são restaurados antes da próxima avaliação. Modelos sem os ossos esperados mantêm a animação original. `NacarAttackPoseChecks` verifica a curva, o rig e a restauração e gera prévias do Brann.

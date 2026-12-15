@@ -742,6 +742,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int huntTier=1;
     private int huntPreviewRegion;
     private int huntPreviewTier=1;
+    private int huntContract, huntPreviewContract;
     private int CombatStage { get { return huntActive?huntRegion*StagesPerRegion+1:stage; } }
     private int CombatRoute { get { return huntActive?CombatStage+Mathf.Clamp(huntTier-1,0,StagesPerRegion-1):stage; } }
     private int HuntBest(int region) { return Mathf.Clamp(PlayerPrefs.GetInt("nacar_hunt_best_"+region,0),0,NacarExpeditionRules.MaxTier); }
@@ -854,7 +855,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     [Serializable]
     private sealed class BattleCheckpoint
     {
-        public int version=1,stage,huntRegion,huntTier,wave,round,active,selected,marked,difficulty;
+        public int version=1,stage,huntRegion,huntTier,huntContract,wave,round,active,selected,marked,difficulty;
         public bool hunt,bossCharged,revivalUsed;
         public int[] crew,heroHealth,wards,wardOwners,skills,tactics,enemies,enemySkills,drag,fracture,actorsDone,chargeNeeded,meterIds,guards;
         public float[] meters;
@@ -878,7 +879,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         bool Living(int id)=>id>=0 ? Array.IndexOf(c.crew,id)>=0 && c.heroHealth[Array.IndexOf(c.crew,id)]>0 :
             (id==-1 && c.enemies[0]>0) || (id==-2 && c.enemies[1]>0);
         return c.difficulty>=0 && c.difficulty<NacarCampaignDifficulty.Count && (c.hunt || DifficultyUnlocked(c.difficulty)) &&
-               (!c.hunt || (HuntRegionUnlocked(c.huntRegion) && c.huntTier>=1 && c.huntTier<=NacarExpeditionRules.MaxTier)) &&
+               (!c.hunt || (HuntRegionUnlocked(c.huntRegion) && c.huntTier>=1 && c.huntTier<=NacarExpeditionRules.MaxTier && NacarHuntContracts.Valid(c.huntContract))) &&
                Actor(c.active) && Living(c.active) && c.meterIds.All(Actor) && c.meterIds.Contains(c.active) &&
                c.actorsDone.All(Actor) && c.chargeNeeded.All(c.crew.Contains) &&
                c.wardOwners.All(id=>id==0 || c.crew.Contains(id)) &&
@@ -895,7 +896,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(!battleStarted || victoryPending || !crew.Any(id=>heroHp.ContainsKey(id) && heroHp[id]>0) || !enemyHp.Any(h=>h>0)) return;
         int[] ids=crew.ToArray();
         var meters=combatTurnMeters.OrderBy(p=>p.Key).ToArray();
-        checkpoint=new BattleCheckpoint {stage=stage,difficulty=campaignDifficulty,hunt=huntActive,huntRegion=huntRegion,huntTier=huntTier,wave=campaignWave,
+        checkpoint=new BattleCheckpoint {stage=stage,difficulty=campaignDifficulty,hunt=huntActive,huntRegion=huntRegion,huntTier=huntTier,huntContract=huntContract,wave=campaignWave,
             round=round,active=activeTurnActor,selected=selectedTarget,marked=markedEnemy,bossCharged=bossAttackCharged,revivalUsed=revivalUsed,
             crew=ids,guards=guarding.ToArray(),heroHealth=ids.Select(id=>heroHp[id]).ToArray(),wards=ids.Select(id=>wardPoints[id]).ToArray(),
             wardOwners=ids.Select(id=>wardSources.ContainsKey(id)?wardSources[id]:0).ToArray(),
@@ -917,7 +918,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         var c=checkpoint;
         if(!ValidCheckpoint(c)) { ClearBattleCheckpoint(); return false; }
-        stage=c.stage; campaignDifficulty=c.difficulty; huntActive=c.hunt; huntRegion=c.huntRegion; huntTier=c.huntTier;
+        stage=c.stage; campaignDifficulty=c.difficulty; huntActive=c.hunt; huntRegion=c.huntRegion; huntTier=c.huntTier; huntContract=c.huntContract;
         crew.Clear(); crew.AddRange(c.crew);
         campaignWave=c.wave; round=c.round; activeTurnActor=c.active; selectedTarget=c.selected; markedEnemy=c.marked;
         battleSession++; battleStarted=true; victoryPending=false; playerResolving=false;
@@ -3647,11 +3648,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void StartHunt(int region,int tier)
     {
-        if(!HuntRegionUnlocked(region) || !NacarExpeditionRules.IsUnlocked(tier,HuntBest(region))) return;
+        if(!HuntRegionUnlocked(region) || !NacarExpeditionRules.IsUnlocked(tier,HuntBest(region)) || !NacarHuntContracts.Valid(huntPreviewContract)) return;
         RefreshEnergy();
         if(energy<ExpeditionEnergyCost) { notice="Energia insuficiente para a caçada."; RenderPage(); return; }
         ClearBattleCheckpoint();
-        huntRegion=region; huntTier=tier; huntActive=true;
+        huntRegion=region; huntTier=tier; huntContract=huntPreviewContract; huntActive=true;
         battleStarted=false; victoryPending=false;
         ChangePage(Page.Expedition);
     }
@@ -3687,15 +3688,24 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             button.interactable=HuntRegionUnlocked(huntPreviewRegion) && NacarExpeditionRules.IsUnlocked(i,HuntBest(huntPreviewRegion));
         }
         bool unlocked=HuntRegionUnlocked(huntPreviewRegion) && NacarExpeditionRules.IsUnlocked(huntPreviewTier,HuntBest(huntPreviewRegion));
+        for(int i=0;i<NacarHuntContracts.Count;i++)
+        {
+            int contract=i;
+            var button=MakeButton(content,NacarHuntContracts.Name(i),i==huntPreviewContract?new Color(.45f,.32f,.23f):new Color(.09f,.23f,.25f),ink,13,
+                ()=>{huntPreviewContract=contract;RenderPage();});
+            float x=.05f+i*.227f;
+            Position(button.GetComponent<RectTransform>(),new Vector2(x,.24f),new Vector2(x+.215f,.33f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
         var reward=MakeText(content,"Hunt rewards",18,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
         reward.text="GRAU "+huntPreviewTier+"   ·   VIDA INIMIGA +"+Mathf.RoundToInt((NacarExpeditionRules.Health(huntPreviewTier)-1)*100)+
             "%   ·   DANO +"+Mathf.RoundToInt((NacarExpeditionRules.Damage(huntPreviewTier)-1)*100)+"%\nRECOMPENSA   "+
-            NacarExpeditionRules.Shells(huntPreviewTier)+" CONCHAS  +  "+NacarExpeditionRules.Cores(huntPreviewTier)+" NÚCLEOS";
-        Position(reward.rectTransform,new Vector2(.05f,.17f),new Vector2(.70f,.32f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            NacarHuntContracts.Shells(huntPreviewTier,huntPreviewContract)+" CONCHAS  +  "+NacarExpeditionRules.Cores(huntPreviewTier)+" NÚCLEOS  ·  "+NacarHuntContracts.Description(huntPreviewContract);
+        reward.resizeTextForBestFit=true; reward.resizeTextMinSize=11; reward.resizeTextMaxSize=18;
+        Position(reward.rectTransform,new Vector2(.20f,.15f),new Vector2(.70f,.23f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var back=MakeButton(content,"VOLTAR",new Color(.07f,.15f,.17f),gold,14,()=>ChangePage(Page.Bastion));
-        Position(back.GetComponent<RectTransform>(),new Vector2(.05f,.055f),new Vector2(.30f,.13f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        Position(back.GetComponent<RectTransform>(),new Vector2(.05f,.15f),new Vector2(.18f,.22f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var enter=MakeButton(content,"INICIAR CAÇADA  ·  "+ExpeditionEnergyCost+" ⚡",new Color(.66f,.42f,.25f),ink,15,()=>StartHunt(huntPreviewRegion,huntPreviewTier));
-        Position(enter.GetComponent<RectTransform>(),new Vector2(.72f,.17f),new Vector2(.95f,.30f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        Position(enter.GetComponent<RectTransform>(),new Vector2(.73f,.15f),new Vector2(.95f,.23f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         enter.interactable=unlocked;
     }
 
@@ -5722,7 +5732,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int index=(CombatRoute-1)%StagesPerRegion;
         for(int slot=0;slot<enemyHp.Length;slot++)
         {
-            float tempo=NacarRouteRules.ArrivalTempo(BattleRegionIndex(),index,campaignWave,slot);
+            float tempo=NacarRouteRules.ArrivalTempo(BattleRegionIndex(),index,campaignWave,slot)+
+                (huntActive?NacarHuntContracts.Arrival(huntContract):0f);
             if(enemyHp[slot]>0 && tempo>0) combatTurnMeters[-slot-1]=tempo;
         }
     }
@@ -5738,7 +5749,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         var top=MakePanel(content,"Battle info",new Color(.025f,.09f,.10f,.90f));
         Position(top.rectTransform,new Vector2(.035f,.77f),new Vector2(.43f,.875f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-        var title=MakeText(top.transform,"Stage title",20,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text=BattleRegionShortName().ToUpper()+"   /   "+(huntActive?"CAÇADA "+huntTier:"FASE "+stage.ToString("00")+(campaignDifficulty>0?" · "+NacarCampaignDifficulty.Names[campaignDifficulty].ToUpper():""));
+        var title=MakeText(top.transform,"Stage title",20,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text=BattleRegionShortName().ToUpper()+"   /   "+(huntActive?"CAÇADA "+huntTier+" · "+NacarHuntContracts.Name(huntContract).ToUpper():"FASE "+stage.ToString("00")+(campaignDifficulty>0?" · "+NacarCampaignDifficulty.Names[campaignDifficulty].ToUpper():""));
         Position(title.rectTransform,new Vector2(.035f,.48f),new Vector2(.97f,.96f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var subtitle=MakeText(top.transform,"Stage sub",13,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
         var waveProfile=WaveProfile(campaignWave);
@@ -7318,7 +7329,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         ApplyEnemyArrivalTempo();
         actorsThisRound.Clear();
         foreach(int id in crew)
-            if(heroHp[id]>0) heroHp[id]=Math.Min(HeroMaxHp(id),heroHp[id]+Mathf.CeilToInt(HeroMaxHp(id)*.08f));
+            if(heroHp[id]>0) heroHp[id]=Math.Min(HeroMaxHp(id),heroHp[id]+Mathf.CeilToInt(HeroMaxHp(id)*
+                NacarHuntContracts.Recovery(huntActive?huntContract:0)));
         PrepareRoundTurnOrder();
         ReplaceWaveEnemies();
         var nextWave=WaveProfile(campaignWave);
@@ -7380,7 +7392,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int totalDamage=0;
             foreach(int heroId in alive)
             {
-                int bossDamageToHero=AdjustAffinityDamage(RouteEnemyDamage(region.bossDamage+Mathf.Max(0,CombatStage-1)/2),region.enemyBossAffinity,Roster[heroId].affinity);
+                int bossBase=Mathf.RoundToInt(RouteEnemyDamage(region.bossDamage+Mathf.Max(0,CombatStage-1)/2)*
+                    NacarHuntContracts.BossDamage(huntActive?huntContract:0));
+                int bossDamageToHero=AdjustAffinityDamage(bossBase,region.enemyBossAffinity,Roster[heroId].affinity);
                 bossDamageToHero=GuardIncoming(heroId,bossDamageToHero);
                 int barrierAbsorbed=Math.Min(wardPoints[heroId],bossDamageToHero);
                 wardPoints[heroId]-=barrierAbsorbed;
@@ -7604,7 +7618,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         victoryDailyContractReward=!JourneyContractCompleteToday();
         victoryRelicId=-1;
         float reward= huntActive?1f:NacarCampaignDifficulty.Reward(campaignDifficulty);
-        shells+=(huntActive?NacarExpeditionRules.Shells(huntTier):Mathf.RoundToInt(90*reward))*victoryBatchCount+(victoryDailyContractReward?60:0);
+        shells+=(huntActive?NacarHuntContracts.Shells(huntTier,huntContract):Mathf.RoundToInt(90*reward))*victoryBatchCount+(victoryDailyContractReward?60:0);
         victoryExperience.Clear();
         foreach(int id in crew)
         {
@@ -7661,7 +7675,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         string milestoneValue=victoryRelicId>=0?"NOVA":stagesToRelic.ToString();
         string milestoneLabel=victoryRelicId>=0?relics[victoryRelicId].name+"\n"+relics[victoryRelicId].rarity.ToUpper()+"  ·  "+relics[victoryRelicId].slot.ToUpper():"FASES ATÉ A PRÓXIMA RELÍQUIA";
         if(!huntActive && campaignDifficulty>0) { milestoneValue=NacarCampaignDifficulty.Names[campaignDifficulty].ToUpper(); milestoneLabel="DIFICULDADE DA CAMPANHA"; }
-        int baseShellReward=huntActive?NacarExpeditionRules.Shells(huntTier):Mathf.RoundToInt(90*NacarCampaignDifficulty.Reward(campaignDifficulty));
+        int baseShellReward=huntActive?NacarHuntContracts.Shells(huntTier,huntContract):Mathf.RoundToInt(90*NacarCampaignDifficulty.Reward(campaignDifficulty));
         int coreReward=huntActive?NacarExpeditionRules.Cores(huntTier):1;
         string xpReward=victoryExperience.Values.Count==0?"—":victoryExperience.Values.Distinct().Count()==1?
             "+"+victoryExperience.Values.First():"VARIÁVEL";
@@ -7704,6 +7718,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             if(advanceStage && huntTier>=NacarExpeditionRules.MaxTier)
             {
+                huntPreviewRegion=huntRegion; huntPreviewTier=huntTier; huntPreviewContract=huntContract;
                 if(victoryRoot!=null){Destroy(victoryRoot);victoryRoot=null;}
                 victoryPending=false; battleStarted=false; ChangePage(Page.Hunt); return;
             }
