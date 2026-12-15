@@ -710,7 +710,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private sealed class BattleNameplate
     {
         public RectTransform root,fill,ward;
-        public Text label;
+        public Text label,status;
         public Image frame;
         public int seen,hp=-1,max=-1,shield=-1;
         public bool active;
@@ -1153,6 +1153,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 var label=MakeText(frame.transform,"Name",12,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
                 Position(label.rectTransform,new Vector2(.02f,.40f),new Vector2(.98f,1),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
                 plate.label=label;
+                var statusPanel=MakePanel(frame.transform,"Fundo dos estados",new Color(.018f,.055f,.065f,.96f));
+                statusPanel.raycastTarget=false;
+                Position(statusPanel.rectTransform,new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,1),new Vector2(0,-17),new Vector2(0,-1));
+                var status=MakeText(statusPanel.transform,"Estados do alvo",10,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+                status.supportRichText=true; status.raycastTarget=false;
+                Stretch(status.rectTransform,2,0,2,0);
+                status.resizeTextForBestFit=true; status.resizeTextMinSize=8; status.resizeTextMaxSize=10;
+                plate.status=status;
                 var fill=MakePanel(frame.transform,"Health",Color.white);
                 fill.raycastTarget=false; plate.fill=fill.rectTransform;
                 var ward=MakePanel(frame.transform,"Barrier",new Color(.43f,.84f,.98f));
@@ -1163,6 +1171,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(!plate.root.gameObject.activeSelf) plate.root.gameObject.SetActive(true);
             plate.root.anchoredPosition=point;
             if(plate.label.text!=name) plate.label.text=name;
+            string states=actor.enemy?NacarStatusLabels.Enemy(markedEnemy==actor.id,enemyFractureTurns[actor.id],enemyDragTurns[actor.id]):string.Empty;
+            if(plate.status.text!=states) plate.status.text=states;
+            plate.status.transform.parent.gameObject.SetActive(states.Length>0);
             bool active=key==activeTurnActor;
             if(plate.active!=active || plate.hp<0)
             {
