@@ -209,6 +209,8 @@ Ao recuperar uma versão anterior, as chaves de progresso ausentes nela são rem
 
 ## Coleção em telas menores
 
+A Tripulação e o Códice oferecem busca por nome, título, função, raridade, afinidade e facção. A busca ignora acentos e é aplicada ao confirmar a entrada. A ordenação alterna entre nome, raridade e nível. O teste em lote é `NacarCollectionChecks.RunFromCommandLine`.
+
 A coleção ganhou filtro por função e preserva a posição da lista ao trocar de personagem. A ficha usa uma área rolável com trilhas de progressão em sequência e ações em duas linhas. A interface continua em paisagem com escala adaptativa.
 
 ## Condições das rotas

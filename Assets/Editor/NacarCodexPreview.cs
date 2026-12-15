@@ -17,7 +17,7 @@ public static class NacarCodexPreview
     }
     public static void RenderFromCommandLine()
     {
-        EditorApplication.delayCall+=Render;
+        Render();
     }
     private static void Render()
     {
@@ -54,11 +54,19 @@ public static class NacarCodexPreview
             string root=Directory.GetParent(Application.dataPath).FullName;
             string output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","UI"));
             Directory.CreateDirectory(output);
-            for(int view=0;view<2;view++)
+            for(int view=0;view<4;view++)
             {
                 if(view==1)
                 {
                     Set(bootstrap,"codexSelected",0);
+                    Invoke(bootstrap,"RenderPage");
+                }
+                if(view==2 || view==3)
+                {
+                    page.SetValue(bootstrap,Enum.Parse(page.FieldType,"Crew"));
+                    Set(bootstrap,"codexSelected",-1);
+                    Set(bootstrap,"crewSearch",view==3?"bruma":"");
+                    Set(bootstrap,"codexSort",1);
                     Invoke(bootstrap,"RenderPage");
                 }
                 Canvas.ForceUpdateCanvases();
@@ -68,7 +76,8 @@ public static class NacarCodexPreview
                 if(pixels==null) pixels=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
                 pixels.ReadPixels(new Rect(0,0,target.width,target.height),0,0);
                 pixels.Apply(); RenderTexture.active=old;
-                File.WriteAllBytes(Path.Combine(output,view==0?"nacar-codex-grid.png":"nacar-codex-detail.png"),pixels.EncodeToPNG());
+                string[] names={"nacar-codex-grid.png","nacar-codex-detail.png","nacar-crew-search.png","nacar-crew-filtered.png"};
+                File.WriteAllBytes(Path.Combine(output,names[view]),pixels.EncodeToPNG());
             }
             Debug.Log("NACAR_CODEX_PREVIEWS_READY");
         }

@@ -666,6 +666,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private GameObject crewRevealRoot;
     private int selectedHero;
     private int crewRoleFilter=-1;
+    private string crewSearch="",codexSearch="";
+    private int crewSort,codexSort;
     private float crewScrollPosition=1f;
     private int codexRoleFilter=-1;
     private int codexOwnershipFilter=0;
@@ -3319,6 +3321,39 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
     }
 
+    private bool HeroMatches(Hero hero,string query)
+    {
+        return NacarCollectionRules.Matches(query,hero.name,hero.title,hero.rarity,hero.role.ToString(),hero.affinity,hero.faction);
+    }
+
+    private IEnumerable<int> SortCollection(IEnumerable<int> ids,int order)
+    {
+        return NacarCollectionRules.Sort(ids,order,id=>Roster[id].name,id=>Roster[id].rarity,
+            id=>levels.ContainsKey(id)?levels[id]:0);
+    }
+
+    private string CollectionSortLabel(int order)
+    {
+        return order==1?"RARIDADE":order==2?"NÍVEL":"A–Z";
+    }
+
+    private InputField MakeCollectionSearch(Transform parent,string value,Action<string> changed)
+    {
+        var background=MakePanel(parent,"Collection search",new Color(.055f,.15f,.17f,.98f));
+        var field=background.gameObject.AddComponent<InputField>();
+        field.targetGraphic=background;
+        var label=MakeText(background.transform,"Search text",13,ink,TextAnchor.MiddleLeft,FontStyle.Normal);
+        Stretch(label.rectTransform,10,2,10,2);
+        var placeholder=MakeText(background.transform,"Search hint",13,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
+        placeholder.text="Nome, função, afinidade…";
+        Stretch(placeholder.rectTransform,10,2,10,2);
+        field.textComponent=label; field.placeholder=placeholder;
+        field.lineType=InputField.LineType.SingleLine;
+        field.characterLimit=48; field.text=value;
+        field.onEndEdit.AddListener(text=>{if(text!=value) changed(text);});
+        return field;
+    }
+
     private void RenderCrew()
     {
         Hero selected=Roster[selectedHero];
@@ -3330,14 +3365,26 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             crewRoleFilter=crewRoleFilter>=3?-1:crewRoleFilter+1;
             crewScrollPosition=1f;
-            var matches=owned.Where(id=>crewRoleFilter<0 || (int)Roster[id].role==crewRoleFilter).ToList();
+            var matches=SortCollection(owned.Where(id=>(crewRoleFilter<0 || (int)Roster[id].role==crewRoleFilter) &&
+                HeroMatches(Roster[id],crewSearch)),crewSort).ToList();
             if(matches.Count>0 && !matches.Contains(selectedHero)) selectedHero=matches[0];
             RenderPage();
         });
-        Position(filter.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(64,-131),new Vector2(-72,-92));
-        var visibleOwned=owned.Where(id=>crewRoleFilter<0 || (int)Roster[id].role==crewRoleFilter).ToList();
+        Position(filter.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(.62f,1),new Vector2(0,1),new Vector2(64,-131),new Vector2(-4,-92));
+        var sort=MakeButton(left.transform,CollectionSortLabel(crewSort),new Color(.09f,.23f,.24f),gold,11,()=>{crewSort=(crewSort+1)%3;crewScrollPosition=1;RenderPage();});
+        Position(sort.GetComponent<RectTransform>(),new Vector2(.62f,1),new Vector2(1,1),new Vector2(0,1),new Vector2(4,-131),new Vector2(-72,-92));
+        var search=MakeCollectionSearch(left.transform,crewSearch,value=>{
+            crewSearch=value;crewScrollPosition=1;
+            var matches=SortCollection(owned.Where(id=>(crewRoleFilter<0 || (int)Roster[id].role==crewRoleFilter) &&
+                HeroMatches(Roster[id],value)),crewSort).ToList();
+            if(matches.Count>0 && !matches.Contains(selectedHero)) { selectedHero=matches[0];pendingSkillUpgrade=-1; }
+            RenderPage();
+        });
+        Position(search.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(64,-177),new Vector2(-72,-137));
+        var visibleOwned=SortCollection(owned.Where(id=>(crewRoleFilter<0 || (int)Roster[id].role==crewRoleFilter) &&
+            HeroMatches(Roster[id],crewSearch)),crewSort).ToList();
         var viewport=MakePanel(left.transform,"Roster viewport",new Color(.01f,.04f,.045f,.015f));
-        Position(viewport.rectTransform,new Vector2(0,0),new Vector2(1,1),new Vector2(.5f,.5f),new Vector2(64,64),new Vector2(-72,-140));
+        Position(viewport.rectTransform,new Vector2(0,0),new Vector2(1,1),new Vector2(.5f,.5f),new Vector2(64,64),new Vector2(-72,-185));
         var mask=viewport.gameObject.AddComponent<Mask>(); mask.showMaskGraphic=false;
         var scroll=viewport.gameObject.AddComponent<ScrollRect>(); scroll.horizontal=false; scroll.vertical=true; scroll.movementType=ScrollRect.MovementType.Clamped;
         var listObject=new GameObject("Crew roster content",typeof(RectTransform)); listObject.transform.SetParent(viewport.transform,false);
@@ -3366,6 +3413,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             var rarityMark=MakePanel(card.transform,"Rarity marker",RarityColor(h.rarity));
             rarityMark.raycastTarget=false;
             Position(rarityMark.rectTransform,new Vector2(.18f,.12f),new Vector2(.195f,.88f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
+        if(visibleOwned.Count==0)
+        {
+            var empty=MakeText(listRect,"Empty roster",14,muted,TextAnchor.UpperCenter,FontStyle.Normal);
+            empty.text="Nenhum navegante encontrado.";
+            Position(empty.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,-70),Vector2.zero);
         }
         Canvas.ForceUpdateCanvases();
         scroll.verticalNormalizedPosition=crewScrollPosition;
@@ -4402,15 +4455,20 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         string[] ownershipLabels={"TODOS","RECRUTADOS","NÃO RECRUTADOS"};
         var roleFilter=MakeButton(content,codexRoleFilter<0?"FUNÇÃO  ·  TODAS":"FUNÇÃO  ·  "+((Role)codexRoleFilter).ToString().ToUpper(),
             new Color(.09f,.23f,.24f),gold,13,()=>{codexRoleFilter=codexRoleFilter>=3?-1:codexRoleFilter+1;codexScrollPosition=1f;RenderPage();});
-        Position(roleFilter.GetComponent<RectTransform>(),new Vector2(.06f,.64f),new Vector2(.32f,.72f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        Position(roleFilter.GetComponent<RectTransform>(),new Vector2(.06f,.64f),new Vector2(.25f,.72f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var ownershipFilter=MakeButton(content,"COLEÇÃO  ·  "+ownershipLabels[codexOwnershipFilter],
             new Color(.09f,.23f,.24f),gold,13,()=>{codexOwnershipFilter=(codexOwnershipFilter+1)%3;codexScrollPosition=1f;RenderPage();});
-        Position(ownershipFilter.GetComponent<RectTransform>(),new Vector2(.33f,.64f),new Vector2(.63f,.72f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-        var visible=Roster.Where(h=>(codexRoleFilter<0 || (int)h.role==codexRoleFilter) &&
-            (codexOwnershipFilter==0 || (codexOwnershipFilter==1)==owned.Contains(h.id))).ToList();
+        Position(ownershipFilter.GetComponent<RectTransform>(),new Vector2(.26f,.64f),new Vector2(.47f,.72f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var sort=MakeButton(content,CollectionSortLabel(codexSort),new Color(.09f,.23f,.24f),gold,13,()=>{codexSort=(codexSort+1)%3;codexScrollPosition=1;RenderPage();});
+        Position(sort.GetComponent<RectTransform>(),new Vector2(.48f,.64f),new Vector2(.60f,.72f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var search=MakeCollectionSearch(content,codexSearch,value=>{codexSearch=value;codexScrollPosition=1;RenderPage();});
+        Position(search.GetComponent<RectTransform>(),new Vector2(.61f,.64f),new Vector2(.81f,.72f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var visible=SortCollection(Roster.Where(h=>(codexRoleFilter<0 || (int)h.role==codexRoleFilter) &&
+            (codexOwnershipFilter==0 || (codexOwnershipFilter==1)==owned.Contains(h.id)) &&
+            HeroMatches(h,codexSearch)).Select(h=>h.id),codexSort).Select(id=>Roster[id]).ToList();
         var count=MakeText(content,"Codex count",14,muted,TextAnchor.MiddleRight,FontStyle.Bold);
         count.text=visible.Count+" / "+Roster.Length;
-        Position(count.rectTransform,new Vector2(.65f,.64f),new Vector2(.93f,.72f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
+        Position(count.rectTransform,new Vector2(.82f,.64f),new Vector2(.93f,.72f),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
         var viewport=MakePanel(content,"Codex viewport",new Color(.01f,.04f,.045f,.025f));
         Position(viewport.rectTransform,new Vector2(.06f,.15f),new Vector2(.91f,.62f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         viewport.gameObject.AddComponent<Mask>().showMaskGraphic=false;
@@ -4482,7 +4540,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         bool recruited=owned.Contains(h.id);
         var action=MakeButton(panel.transform,recruited?"ABRIR TRIPULAÇÃO":"IR À CONVOCAÇÃO",new Color(.55f,.34f,.20f),Color.white,14,()=>{
             codexSelected=-1;
-            if(recruited){selectedHero=h.id;ChangePage(Page.Crew);}
+            if(recruited){selectedHero=h.id;crewRoleFilter=-1;crewSearch="";crewScrollPosition=1;ChangePage(Page.Crew);}
             else ChangePage(Page.Summon);
         });
         Position(action.GetComponent<RectTransform>(),new Vector2(.40f,.05f),new Vector2(.95f,.17f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
