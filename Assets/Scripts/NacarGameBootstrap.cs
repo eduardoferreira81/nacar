@@ -3233,7 +3233,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var bar = MakePanel(parent,"Menu dock",new Color(.025f,.075f,.085f,.96f));
         Position(bar.rectTransform,new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(0,0),new Vector2(0,92));
         string[] names = { "BASTIÃO", "TRIPULAÇÃO", "CONVOCAR", "ARSENAL", "EXPEDIÇÃO", "CÓDICE" };
-        Page[] pages = { Page.Bastion, Page.Crew, Page.Summon, Page.Armory, Page.Expedition, Page.Codex };
+        // Open the Atlas first so the dock does not consume energy directly.
+        // Starting a fight stays on the selected route's explicit action.
+        Page[] pages = { Page.Bastion, Page.Crew, Page.Summon, Page.Armory, Page.Campaign, Page.Codex };
         for(int i=0;i<names.Length;i++)
         {
             int index=i;
@@ -3264,10 +3266,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         if(footerButtons.Count==0 || footerMarkers.Count!=footerButtons.Count) return;
         Page activePage=page==Page.Settings?pageBeforeSettings:page;
-        Page[] pages={Page.Bastion,Page.Crew,Page.Summon,Page.Armory,Page.Expedition,Page.Codex};
+        Page[] pages={Page.Bastion,Page.Crew,Page.Summon,Page.Armory,Page.Campaign,Page.Codex};
         for(int i=0;i<footerButtons.Count;i++)
         {
-            bool active=activePage==pages[i] || (pages[i]==Page.Expedition && activePage==Page.Journey);
+            bool active=activePage==pages[i] ||
+                (pages[i]==Page.Campaign && (activePage==Page.Expedition || activePage==Page.Journey));
             Color fill=active?new Color(.16f,.29f,.27f,.99f):new Color(.045f,.10f,.11f,.96f);
             Button button=footerButtons[i];
             Image image=button.GetComponent<Image>();
@@ -3468,7 +3471,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void RenderBastion()
     {
-        // The harbor remains visible between the navigation labels.
+        // Keep the harbor view open; only secondary destinations sit over the scene.
         var heading=MakePanel(content,"Harbor heading",new Color(.025f,.09f,.11f,.88f));
         Position(heading.rectTransform,new Vector2(.035f,.76f),new Vector2(.33f,.88f),new Vector2(0,1),Vector2.zero,Vector2.zero);
         var eyebrow=MakeText(heading.transform,"Harbor chapter",11,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
@@ -3478,17 +3481,20 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         title.text="Bastião das Correntes";
         Position(title.rectTransform,new Vector2(.05f,.08f),new Vector2(.96f,.60f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
 
-        string[] names={"Tripulação","Arsenal","Campanha","Caçadas","Loja","Jornada","Códice"};
-        Page[] destinations={Page.Crew,Page.Armory,Page.Campaign,Page.Hunt,Page.Shop,Page.Journey,Page.Codex};
-        // Match the positions of the seven harbor buildings in BuildHub.
+        string[] names={"Caçadas","Loja","Jornada"};
+        Page[] destinations={Page.Hunt,Page.Shop,Page.Journey};
+        int[] buildingIndices={3,4,5};
+        // Core destinations already live in the persistent bottom dock.
+        // Keep only the additional destinations attached to their buildings.
         var occupied=new List<Rect>();
         occupied.Add(new Rect(.025f,.74f,.32f,.15f));
         for(int i=0;i<names.Length;i++)
         {
             int index=i;
-            float x=-7.2f+i*2.4f;
-            float z=i%2==0?5.3f:4.2f;
-            Vector3 screen=gameCamera.WorldToViewportPoint(new Vector3(x,1.75f+(i%3)*.58f,z));
+            int building=buildingIndices[i];
+            float x=-7.2f+building*2.4f;
+            float z=building%2==0?5.3f:4.2f;
+            Vector3 screen=gameCamera.WorldToViewportPoint(new Vector3(x,1.75f+(building%3)*.58f,z));
             Rect label=HarborLabelRect(new Vector2(screen.x,screen.y),occupied);
             occupied.Add(label);
             var button=MakeButton(content,names[i].ToUpper(),new Color(.045f,.16f,.18f,.96f),gold,13,()=>ChangePage(destinations[index]));
@@ -3510,8 +3516,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             ChangePage(Page.Expedition);
         });
         Position(enter.GetComponent<RectTransform>(),new Vector2(.06f,.07f),new Vector2(.94f,.39f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
-        var team=MakeButton(content,"CONVOCAR  ›",new Color(.16f,.22f,.31f),gold,14,()=>ChangePage(Page.Summon));
-        Position(team.GetComponent<RectTransform>(),new Vector2(.76f,.145f),new Vector2(.96f,.215f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
     }
 
     // Keep labels within the playable UI and separate overlapping projections.
