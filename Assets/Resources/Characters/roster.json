@@ -467,6 +467,22 @@
       "skillAnimationTrigger": "Guard",
       "riggedModelScale": 1.5,
       "skillProfile": "salt-ward", "passive": "reinforced-ward", "barrierBonus": 5
+    },
+    {
+      "id": 18,
+      "name": "Talven",
+      "title": "Ferreiro da Brasa Suspensa",
+      "rarity": "Maré", "role": "Vanguarda",
+      "faction": "Forja Aérea", "affinity": "Aurora",
+      "color": { "r": 0.75, "g": 0.30, "b": 0.18, "a": 1 },
+      "skill": "Meia-Lua da Forja",
+      "biography": "Talven recolhe metal das ilhas suspensas e o transforma em lâminas que conservam o calor das tempestades.",
+      "hp": 148, "attack": 25, "speed": 24,
+      "portraitResource": "Portraits/talven-forge-warden-v01",
+      "battleArtResource": "Characters/Battle/talven-fullbody-v01",
+      "riggedModelResource": "Characters/Models/TalvenRigged",
+      "skillAnimationTrigger": "Attack", "riggedModelScale": 1.5,
+      "skillProfile": "heavy-strike", "passive": "last-stand", "barrierBonus": 0
     }
   ]
 }

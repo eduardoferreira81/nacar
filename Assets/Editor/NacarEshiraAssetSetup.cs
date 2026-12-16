@@ -5,6 +5,17 @@ using UnityEngine;
 
 public static class NacarEshiraAssetSetup
 {
+    public static void PrepareTalvenFromCommandLine()
+    {
+        try
+        {
+            PrepareCharacterFromCommandLine("Talven","talven","Attack");
+            NacarGameBootstrap.ValidateRosterForProduction();
+            Debug.Log("TALVEN_PIPELINE_COMPLETE");
+            EditorApplication.Exit(0);
+        }
+        catch(System.Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+    }
     public static void PrepareSairaFromCommandLine()
     {
         try
