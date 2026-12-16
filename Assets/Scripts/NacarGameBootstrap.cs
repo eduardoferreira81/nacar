@@ -6583,7 +6583,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         const bool useRepresentativeCharacter=true;
         if(useRepresentativeCharacter)
         {
-            var prototype=Resources.Load<GameObject>("Characters/Models/NemiFinal/NemiPrototype");
+            var prototype=LoadRepresentativeModel();
             if(prototype!=null)
             {
                 var representativeRoot=new GameObject("Navegante 3D - "+h.name).transform;
@@ -6908,10 +6908,20 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             renderer.SetPropertyBlock(tint);
         }
     }
+    private static GameObject LoadRepresentativeModel()
+    {
+        const string folder="Characters/Models/NemiFinal/";
+        if(Application.isMobilePlatform)
+        {
+            var mobile=Resources.Load<GameObject>(folder+"NemiMobile");
+            if(mobile!=null) return mobile;
+        }
+        return Resources.Load<GameObject>(folder+"NemiPrototype");
+    }
     private VisualActor BuildEnemyModel(int id,Vector3 position)
     {
         // Repeat the representative model on the opposing side for scene validation.
-        var representative=Resources.Load<GameObject>("Characters/Models/NemiFinal/NemiPrototype");
+        var representative=LoadRepresentativeModel();
         if(representative!=null)
         {
             var representativeRoot=new GameObject("Inimigo 3D de teste - "+EnemyName(id)).transform;

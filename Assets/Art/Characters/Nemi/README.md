@@ -13,3 +13,5 @@ A versão final exige rosto e figurino próprios, astrolábio ajustado à mão, 
 Proof/battle-prototype.png registra a batalha renderizada na Unity com o modelo repetido. A malha importada tem cerca de 236 mil vértices e precisa de redução para Android. O cenário permanece em revisão visual.
 
 A malha de teste passou por redução para 112 mil vértices antes da exportação. O astrolábio é anexado à mão em tempo de execução. O enquadramento de batalha foi aproximado para revisão visual. A qualidade final e o desempenho em Android ainda precisam de validação.
+
+Para gerar a versão móvel, execute BuildNemiPrototype.py no Blender com a variável de ambiente NACAR_NEMI_MOBILE=1. A malha base usa redução de 16% e mantém os acessórios e o esqueleto. Execute NemiPrototypeSetup.Build na Unity para criar os prefabs desktop e móvel. O jogo seleciona o prefab móvel em Android. A versão desktop usa redução de 35%.

@@ -1,6 +1,6 @@
 """Build the licensed, recolored Nemi prototype FBX. Run in Blender background."""
 import bpy, math
-import sys
+import sys, os
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'Tools'))
@@ -10,6 +10,7 @@ from NemiShellArmor import add_shell_armor
 from NemiFace import shape_face, add_brows, add_eyes
 src=root/'Assets/Art/Characters/Nemi/Source/knight-cc0.glb'
 out=root/'Assets/Resources/Characters/Models/NemiFinal'
+mobile=os.environ.get('NACAR_NEMI_MOBILE')=='1'
 bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False)
 bpy.ops.import_scene.gltf(filepath=str(src))
 bpy.data.objects.remove(bpy.data.objects['Icosphere'],do_unlink=True)
@@ -20,7 +21,7 @@ for mesh in [o for o in bpy.context.scene.objects if o.type=='MESH']:
  bpy.ops.object.select_all(action='DESELECT')
  mesh.select_set(True); bpy.context.view_layer.objects.active=mesh
  modifier=mesh.modifiers.new('Mobile reduction','DECIMATE')
- modifier.ratio=.35
+ modifier.ratio=.16 if mobile else .35
  bpy.ops.object.modifier_move_to_index(modifier=modifier.name,index=0)
  bpy.ops.object.modifier_apply(modifier=modifier.name)
  print('REDUCED',mesh.name,len(mesh.data.vertices))
@@ -55,7 +56,7 @@ bpy.ops.object.select_all(action='DESELECT')
 for o in scene.objects:
  if o.type in ('MESH','ARMATURE'): o.select_set(True)
 bpy.context.view_layer.objects.active=arm
-bpy.ops.export_scene.fbx(filepath=str(out/'NemiPrototype.fbx'),use_selection=True,
+bpy.ops.export_scene.fbx(filepath=str(out/('NemiMobile.fbx' if mobile else 'NemiPrototype.fbx')),use_selection=True,
  object_types={'MESH','ARMATURE'},add_leaf_bones=False,axis_forward='-Z',axis_up='Y',
  apply_scale_options='FBX_SCALE_UNITS',bake_anim=True,bake_anim_use_all_actions=True,
  bake_anim_use_nla_strips=False,bake_anim_simplify_factor=0)

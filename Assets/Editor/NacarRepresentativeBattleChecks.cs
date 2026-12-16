@@ -14,6 +14,17 @@ public static class NacarRepresentativeBattleChecks
         GameObject host=null;
         try
         {
+            var mobile=Resources.Load<GameObject>("Characters/Models/NemiFinal/NemiMobile");
+            var desktop=Resources.Load<GameObject>("Characters/Models/NemiFinal/NemiPrototype");
+            if(mobile==null || desktop==null) throw new Exception("Versão móvel ausente.");
+            var mobileSkin=mobile.GetComponentsInChildren<SkinnedMeshRenderer>(true).OrderByDescending(r=>r.sharedMesh.vertexCount).First();
+            var desktopSkin=desktop.GetComponentsInChildren<SkinnedMeshRenderer>(true).OrderByDescending(r=>r.sharedMesh.vertexCount).First();
+            if(mobileSkin.sharedMesh.vertexCount>=desktopSkin.sharedMesh.vertexCount || mobileSkin.bones.Length<15 ||
+               mobile.GetComponentInChildren<Animator>(true).runtimeAnimatorController!=desktop.GetComponentInChildren<Animator>(true).runtimeAnimatorController)
+                throw new Exception("Redução móvel ou controlador inválido.");
+            var mobileNames=mobile.GetComponentsInChildren<Renderer>(true).Select(r=>r.name).ToArray();
+            foreach(var renderer in desktop.GetComponentsInChildren<Renderer>(true))
+                if(!mobileNames.Contains(renderer.name)) throw new Exception("Parte móvel ausente: "+renderer.name);
             host=new GameObject("Representative battle validation");
             var game=host.AddComponent<NacarGameBootstrap>();
             var type=typeof(NacarGameBootstrap);

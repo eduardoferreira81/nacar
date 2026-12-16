@@ -105,8 +105,36 @@ public static class NemiPrototypeSetup
             PrefabUtility.SaveAsPrefabAsset(instance,Folder+"NemiPrototype.prefab");
         }
         finally { UnityEngine.Object.DestroyImmediate(instance); }
+        BuildMobile(controller);
         AssetDatabase.SaveAssets();
         Debug.Log("NEMI_PROTOTYPE_READY");
+    }
+    private static void BuildMobile(AnimatorController controller)
+    {
+        var importer=(ModelImporter)AssetImporter.GetAtPath(Folder+"NemiMobile.fbx");
+        importer.animationType=ModelImporterAnimationType.Generic;
+        importer.avatarSetup=ModelImporterAvatarSetup.CreateFromThisModel;
+        importer.importAnimation=true; importer.materialImportMode=ModelImporterMaterialImportMode.None;
+        importer.SaveAndReimport();
+        var source=AssetDatabase.LoadAssetAtPath<GameObject>(Folder+"NemiMobile.fbx");
+        var desktop=AssetDatabase.LoadAssetAtPath<GameObject>(Folder+"NemiPrototype.prefab");
+        var materials=desktop.GetComponentsInChildren<Renderer>(true)
+            .ToDictionary(r=>r.gameObject.name,r=>r.sharedMaterials);
+        var instance=UnityEngine.Object.Instantiate(source);
+        try
+        {
+            foreach(var renderer in instance.GetComponentsInChildren<Renderer>(true))
+            {
+                if(!materials.TryGetValue(renderer.gameObject.name,out var shared))
+                    throw new InvalidOperationException("Parte móvel sem material: "+renderer.name);
+                renderer.sharedMaterials=shared;
+            }
+            var animator=instance.GetComponentInChildren<Animator>(true);
+            if(animator==null) animator=instance.AddComponent<Animator>();
+            animator.runtimeAnimatorController=controller; animator.applyRootMotion=false;
+            PrefabUtility.SaveAsPrefabAsset(instance,Folder+"NemiMobile.prefab");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(instance); }
     }
     private static void EnsureReaction(AnimatorController controller,string name,AnimationClip clip)
     {
