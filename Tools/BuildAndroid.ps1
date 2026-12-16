@@ -1,6 +1,7 @@
 param(
     [string]$UnityPath = "C:\Program Files\Unity\Hub\Editor\2021.1.21f1\Editor\Unity.exe",
     [string]$TrustStorePath = "",
+    [string]$ExportDirectory = "",
     [switch]$AppBundle
 )
 
@@ -8,6 +9,9 @@ $ErrorActionPreference = "Stop"
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $workspaceRoot = (Resolve-Path (Join-Path $projectRoot "..\..")).Path
 $gradleProject = Join-Path $projectRoot "Builds\Android\NacarEcos-Gradle"
+if (-not [string]::IsNullOrWhiteSpace($ExportDirectory)) {
+    $gradleProject = [System.IO.Path]::GetFullPath($ExportDirectory)
+}
 $apkOutput = Join-Path $projectRoot "Builds\Android\NacarEcos.apk"
 $logRoot = Join-Path $workspaceRoot "work"
 $unityLog = Join-Path $logRoot "build-android-export.log"
@@ -53,6 +57,8 @@ $unityArguments = @(
 $previousJavaToolOptions = $env:JAVA_TOOL_OPTIONS
 $previousJavaHome = $env:JAVA_HOME
 $previousNacarJavaHome = $env:NACAR_JAVA_HOME
+$previousNacarExport = $env:NACAR_ANDROID_EXPORT
+$env:NACAR_ANDROID_EXPORT = $gradleProject
 $env:JAVA_HOME = $javaHomeForUnity
 $env:NACAR_JAVA_HOME = $javaHomeForUnity
 try {
@@ -60,6 +66,7 @@ try {
     $null = $unity.Handle
     $unity.WaitForExit()
 } finally {
+    $env:NACAR_ANDROID_EXPORT = $previousNacarExport
     if ($null -eq $previousJavaHome) {
         Remove-Item Env:JAVA_HOME -ErrorAction SilentlyContinue
     } else {

@@ -134,7 +134,9 @@ public static class NacarProjectSetup
         try
         {
             EditorUserBuildSettings.exportAsGoogleAndroidProject = true;
-            BuildPlayer(BuildTarget.Android, "Builds/Android/NacarEcos-Gradle");
+            string exportPath = Environment.GetEnvironmentVariable("NACAR_ANDROID_EXPORT");
+            if (string.IsNullOrWhiteSpace(exportPath)) exportPath = "Builds/Android/NacarEcos-Gradle";
+            BuildPlayer(BuildTarget.Android, exportPath);
         }
         finally
         {
