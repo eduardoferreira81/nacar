@@ -174,4 +174,17 @@ def add_mantle(arm, source):
         for u in (.02,.98):
             tube([tuple(coat_point(side,u,j/40)+Vector((side*.004,0,0))) for j in range(41)],.004)
         tube([tuple(coat_point(side,i/48,.98)+Vector((side*.004,0,0))) for i in range(49)],.005)
+        # Embroidered tidal contours follow the drape of each coat panel.
+        def stitch(u,t):
+            p=coat_point(side,u,t)
+            a=side*(.38+u*2.68)
+            return p+Vector((math.sin(a),-math.cos(a),0))*.0035
+        for row in range(3):
+            tube([stitch(.07+.86*i/64, .85+row*.037+
+                         .012*math.sin(math.tau*(i/64)*3))
+                  for i in range(65)],.0016)
+        for col in range(6):
+            u=.13+col*.148
+            tube([stitch(u+du,.78+dt) for du,dt in
+                  ((0,-.022),(.021,0),(0,.022),(-.021,0),(0,-.022))],.0018)
     rig_mesh('NemiMantleTidecoatTrim',verts,faces)
