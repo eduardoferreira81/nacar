@@ -18,3 +18,13 @@ recria o estudo. pose-study.png mostra uma pose de teste renderizada no Blender.
 
 A malha ainda precisa de revisão dos pesos nas articulações, rosto individual,
 cabelo, figurino, materiais e animações. Não está ligada ao jogo.
+
+## Figurino experimental da Nemi
+
+nemi-costume-study.blend reúne o corpo de referência, peças de roupa,
+cabelo, detalhes metálicos e materiais procedurais. Para reconstruir, execute
+Tools/BuildNemiCostumeStudy.py no Blender depois do estudo anatômico.
+
+As vistas front, quarter e back mostram a primeira passagem. Ainda há
+interseções nas mangas, botas e cabelo, além de pouca definição de figurino.
+O estudo permanece fora do jogo até revisão de modelagem e deformação.

@@ -30,6 +30,7 @@ bmesh.ops.delete(bm,geom=[v for v in bm.verts if not v.link_faces],context='VERT
 bm.to_mesh(body.data)
 bm.free()
 # Bake orientation and normalize to the shared Nácar rig height.
+# Align the face with the Nácar rig's +Y forward convention.
 body.data.transform(Matrix.Rotation(math.pi,4,'Z'))
 coords=[v.co.copy() for v in body.data.vertices]
 low=Vector(tuple(min(v[i] for v in coords) for i in range(3)))
