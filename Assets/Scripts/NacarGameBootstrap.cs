@@ -6595,6 +6595,26 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         return Quaternion.LookRotation(-direction.normalized,Vector3.up);
     }
 
+    // Imported FBX files have different unit conventions. Fit the visible
+    // geometry to the catalog height and ground it at the actor's origin.
+    private static void FitBattleModel(Transform model,float height)
+    {
+        var renderers=model.GetComponentsInChildren<Renderer>(true).Where(r=>r.enabled).ToArray();
+        if(renderers.Length==0 || height<=0f) return;
+        Bounds BoundsOfModel()
+        {
+            Bounds b=renderers[0].bounds;
+            for(int i=1;i<renderers.Length;i++) b.Encapsulate(renderers[i].bounds);
+            return b;
+        }
+        Bounds bounds=BoundsOfModel();
+        if(bounds.size.y<.01f) return;
+        float floor=model.position.y;
+        model.localScale*=height/bounds.size.y;
+        bounds=BoundsOfModel();
+        model.position+=Vector3.up*(floor-bounds.min.y);
+    }
+
     private VisualActor BuildHeroModel(int id,Vector3 position,bool preview,Transform parent=null,float displayScale=1f)
     {
         Hero h=Roster[id];
@@ -6648,6 +6668,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 model.localRotation=Quaternion.identity;
                 model.localScale=Vector3.one*h.riggedModelScale*displayScale;
                 NacarCharacterSurfaces.Apply(model);
+                if(!preview) FitBattleModel(model,2.85f*Mathf.Max(.1f,h.riggedModelScale/1.5f));
                 Animator animator=model.GetComponentInChildren<Animator>(true);
                 if(animator!=null) animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
                 AddIllustratedGroundShadow(model,false,true);
@@ -6975,6 +6996,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 float modelScale=archetype==0?region.enemy0ModelScale:boss?region.bossModelScale:region.enemy1ModelScale;
                 model.localScale=Vector3.one*modelScale;
                 NacarCharacterSurfaces.Apply(model);
+                FitBattleModel(model,2.85f*Mathf.Max(.1f,modelScale/1.6f));
                 var animator=model.GetComponentInChildren<Animator>(true);
                 if(animator!=null) animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
                 AddIllustratedGroundShadow(model,true,true);
