@@ -4711,7 +4711,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         Hero hero=Roster[id];
         int step=Mathf.Clamp(grade,1,5)-1;
-        if(hero.role==Role.Guardiao) return "Barreira " +(24+step*6+hero.barrierBonus)+" por aliado"+
+        if(hero.role==Role.Guardiao) return "Barreira " +NacarPassiveRules.Ward(hero.passive,24+step*6+hero.barrierBonus)+" por aliado · limite de 60% da vida"+
             (hero.skillProfile=="salt-ward"?" · −1 recarga dos outros aliados":"");
         if(hero.skillProfile=="heal-single") return "Cura "+(38+step*5)+" em 1 aliado";
         if(hero.skillProfile=="heal-team") return "Cura "+(26+step*5)+" por aliado";
@@ -7079,7 +7079,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             }
             var name=MakeText(card.transform,"Hero name",15,ink,TextAnchor.MiddleLeft,FontStyle.Bold); name.text=h.name+"   Nv."+levels[id];
             Position(name.rectTransform,new Vector2(illustrated ? .43f : .23f,.45f),new Vector2(.98f,1),new Vector2(0,1),new Vector2(0,-6),new Vector2(-6,-32));
-            var hp=MakeText(card.transform,"Hero hp",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal); hp.text="VIDA   "+heroHp[id]+" / "+HeroMaxHp(id);
+            var hp=MakeText(card.transform,"Hero hp",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal); hp.text="VIDA   "+heroHp[id]+" / "+HeroMaxHp(id)+
+                (wardPoints[id]>0?"   ·   BAR. "+wardPoints[id]+"/"+NacarGuardRules.WardCapacity(HeroMaxHp(id)):"");
+            hp.resizeTextForBestFit=true; hp.resizeTextMinSize=9; hp.resizeTextMaxSize=12;
             Position(hp.rectTransform,new Vector2(illustrated ? .43f : .23f,.18f),new Vector2(.98f,.48f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
             float meter=active?100f:(combatTurnMeters.ContainsKey(id)?Mathf.Clamp(combatTurnMeters[id],0f,100f):0f);
             var speed=MakeText(card.transform,"Hero turn speed",10,gold,TextAnchor.MiddleRight,FontStyle.Bold); speed.text="RITMO  "+Mathf.RoundToInt(meter)+"%   ·   VEL. "+HeroSpeed(id);
@@ -7150,9 +7152,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             PlaySfx("skill-ward-ring-v02");
             int amount=18+(skillRanks[id]-1)*3;
             amount=NacarPassiveRules.Ward(hero.passive,amount);
-            foreach(int ally in crew) if(heroHp[ally]>0){wardPoints[ally]+=amount; wardSources[ally]=id; performance.AddWard(ally,id,amount); SyncWardVisual(ally);}
+            int granted=0;
+            foreach(int ally in crew) if(heroHp[ally]>0) granted+=GrantWard(ally,id,amount);
             PlayTeamSupportEffect(id,hero.color,true);
-            result="barreira de "+amount+" para a tripulação";
+            result="+"+granted+" de barreira distribuída à tripulação";
         }
         notice=hero.name+" usa "+TacticalName(hero.role)+" · "+result+".";
         FinishPlayerAction();
@@ -7167,6 +7170,17 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PlayTeamSupportEffect(id,new Color(.48f,.83f,.98f),true);
         notice=Roster[id].name+" se defende. O próximo golpe causa 30% menos dano.";
         FinishPlayerAction();
+    }
+
+    private int GrantWard(int ally,int source,int amount)
+    {
+        int gain=NacarGuardRules.WardGain(wardPoints[ally],amount,HeroMaxHp(ally));
+        if(gain<=0) return 0;
+        wardPoints[ally]+=gain;
+        wardSources[ally]=source;
+        performance.AddWard(ally,source,gain);
+        SyncWardVisual(ally);
+        return gain;
     }
 
     private int GuardIncoming(int id,int damage)
@@ -7192,10 +7206,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         {
             PlaySfx(SkillAudioKey(hero.skillProfile));
             int ward=NacarPassiveRules.Ward(hero.passive,24+(skillRanks[heroId]-1)*6+hero.barrierBonus);
-            foreach(int id in crew) if(heroHp[id]>0){wardPoints[id]+=ward;wardSources[id]=heroId;performance.AddWard(id,heroId,ward);}
+            int granted=0;
+            foreach(int id in crew) if(heroHp[id]>0) granted+=GrantWard(id,heroId,ward);
             PlayTeamSupportEffect(heroId,new Color(.44f,.76f,.96f),true);
             foreach(int id in crew) if(heroHp[id]>0) SyncWardVisual(id);
-            notice=hero.name+" ergue "+hero.skill+"; a equipe recebe "+ward+" de proteção.";
+            notice=hero.name+" ergue "+hero.skill+" · "+granted+" de proteção distribuída.";
             if(hero.skillProfile=="salt-ward")
             {
                 int accelerated=0;
@@ -7352,8 +7367,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     int ally=NacarCombatRules.HealingTarget(crew,id=>heroHp[id],HeroMaxHp);
                     if(ally<0) ally=crew.Where(id=>heroHp[id]>0).OrderBy(id=>heroHp[id]/(float)HeroMaxHp(id)).ThenBy(id=>id).First();
                     int ward=NacarPassiveRules.Ward(hero.passive,16+(skillRanks[heroId]-1)*4);
-                    wardPoints[ally]+=ward; wardSources[ally]=heroId; performance.AddWard(ally,heroId,ward); SyncWardVisual(ally);
-                    notice=hero.name+" usa "+hero.skill+" · "+dealt+" de dano e protege "+Roster[ally].name+" com "+ward+" de barreira.";
+                    int granted=GrantWard(ally,heroId,ward);
+                    notice=hero.name+" usa "+hero.skill+" · "+dealt+" de dano e concede "+granted+" de barreira a "+Roster[ally].name+".";
                 }
                 skillCooldown[heroId]=3;
             }
