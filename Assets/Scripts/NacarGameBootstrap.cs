@@ -9059,6 +9059,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             defeatPending=true;
             notice="";
             foreach(int id in crew) heroHp[id]=HeroMaxHp(id)/2;
+            // Commit the cleared checkpoint with the retreat. Otherwise the
+            // progress snapshot can still contain the last living turn and
+            // restore it if the app closes on the defeat screen.
+            SaveGame();
             RenderPage();
             return;
         }

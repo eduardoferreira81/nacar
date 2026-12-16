@@ -61,6 +61,7 @@ public static class NacarCheckpointChecks
                 cameraObject.tag="MainCamera";
                 Set("gameCamera",cameraObject.GetComponent<Camera>());
                 Call("CreateWorld");
+                Call("CreateInterface");
                 Call("StartBattle");
                 Set("activeTurnActor",0);
                 var hp=(Dictionary<int,int>)Get("heroHp");
@@ -98,6 +99,10 @@ public static class NacarCheckpointChecks
                 if(actors.Count!=5 || (Transform)rootField.GetValue(actors[0])!=crewRoot ||
                    (Transform)rootField.GetValue(actors[actors.Count-1])==enemyRoot || enemyRoot.gameObject.activeSelf)
                     throw new Exception("A troca de onda precisa preservar a tripulação e substituir os inimigos.");
+                foreach(int id in (List<int>)Get("crew")) hp[id]=0;
+                Call("AdvanceTurn");
+                if(Get("checkpoint")!=null || !(bool)Get("defeatPending") || (bool)Get("battleStarted"))
+                    throw new Exception("A retirada deve descartar o ponto de retomada.");
                 Call("ClearBattleCheckpoint");
                 if(PlayerPrefs.GetString("nacar_battle_checkpoint")!="existing-save" || Get("checkpoint")!=null)
                     throw new Exception("Prévia alterou o ponto persistente ou manteve o ponto em memória.");
