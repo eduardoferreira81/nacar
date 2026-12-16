@@ -209,6 +209,22 @@ def carved_arcade(x, y, width, height):
         mesh.from_pydata(verts,[],faces); mesh.materials.append(MATS["PearlStone"]); mesh.update()
         obj=bpy.data.objects.new("Arcade • cut pearlstone voussoir",mesh)
         bpy.context.collection.objects.link(obj)
+        # Project stone grain in world units before beveling, so the new
+        # chamfers inherit UVs and the voussoirs receive the limestone map.
+        uv=mesh.uv_layers.new(name="Carved stone")
+        for poly in mesh.polygons:
+            axis=max(range(3),key=lambda k:abs(poly.normal[k]))
+            axes=[k for k in range(3) if k!=axis]
+            for loop in poly.loop_indices:
+                co=mesh.vertices[mesh.loops[loop].vertex_index].co
+                uv.data[loop].uv=(co[axes[0]]*.42,co[axes[1]]*.42)
+        bevel=obj.modifiers.new("Worn stone arris","BEVEL")
+        bevel.width=.045
+        bevel.segments=3
+        bpy.context.view_layer.objects.active=obj
+        obj.select_set(True)
+        bpy.ops.object.modifier_apply(modifier=bevel.name)
+        obj.select_set(False)
     for side in (-1,1):
         px=x+side*(width+.22)
         cube("Arcade • foundation",(px,y,.19),(1.45,1.30,.32),"PearlStone",.08)
