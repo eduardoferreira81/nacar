@@ -55,7 +55,9 @@ public static class NacarProjectSetup
     [MenuItem("Nácar/Build/Windows x64 (Development Window)")]
     public static void BuildWindowsDevelopmentWindow()
     {
-        BuildWindowsDevelopmentWindowAt("Builds/Windows/Development/NacarEcos.exe");
+        string output=Environment.GetEnvironmentVariable("NACAR_WINDOWS_OUTPUT");
+        BuildWindowsDevelopmentWindowAt(string.IsNullOrWhiteSpace(output)
+            ?"Builds/Windows/Development/NacarEcos.exe":output);
     }
 
     [MenuItem("Nácar/Build/Windows x64 (Combat FX Preview)")]
