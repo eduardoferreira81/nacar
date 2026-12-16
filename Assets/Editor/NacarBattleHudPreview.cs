@@ -49,6 +49,12 @@ public static class NacarBattleHudPreview
     static bool pickerPreview;
     static bool supportPreview;
     static bool huntPreview;
+    static bool bastionPreview;
+    public static void RenderBastionFromCommandLine()
+    {
+        bastionPreview=true;
+        EditorApplication.delayCall+=Render;
+    }
     static void Render()
     {
         GameObject host=null,camObject=null,canvasObject=null;
@@ -83,8 +89,9 @@ public static class NacarBattleHudPreview
             var canvas=canvasObject.GetComponent<Canvas>();
             canvas.renderMode=RenderMode.ScreenSpaceCamera; canvas.worldCamera=camera; canvas.planeDistance=1f;
             var page=typeof(NacarGameBootstrap).GetField("page",Flags);
-            page.SetValue(bootstrap,Enum.Parse(page.FieldType,huntPreview?"Hunt":"Expedition"));
-            if(huntPreview) { Set("huntPreviewContract",2); Invoke("SetWorldMode",false,true); }
+            page.SetValue(bootstrap,Enum.Parse(page.FieldType,bastionPreview?"Bastion":huntPreview?"Hunt":"Expedition"));
+            if(bastionPreview) Invoke("SetWorldMode",false,true);
+            else if(huntPreview) { Set("huntPreviewContract",2); Invoke("SetWorldMode",false,true); }
             else { Invoke("StartBattle"); Invoke("SetWorldMode",true,true); }
             if(intentPreview)
             {
@@ -122,7 +129,7 @@ public static class NacarBattleHudPreview
             string root=Directory.GetParent(Application.dataPath).FullName;
             string output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","UI"));
             Directory.CreateDirectory(output);
-            File.WriteAllBytes(Path.Combine(output,retreatPreview?"nacar-retreat.png":intentPreview?"nacar-enemy-intents.png":huntPreview?"nacar-hunt-contracts.png":supportPreview?"nacar-support-picker.png":pickerPreview?"nacar-target-picker.png":statusPreview?"nacar-battle-statuses.png":compactPreview?"nacar-battle-hud-compact.png":"nacar-battle-hud.png"),pixels.EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(output,bastionPreview?"nacar-bastion-interface.png":retreatPreview?"nacar-retreat.png":intentPreview?"nacar-enemy-intents.png":huntPreview?"nacar-hunt-contracts.png":supportPreview?"nacar-support-picker.png":pickerPreview?"nacar-target-picker.png":statusPreview?"nacar-battle-statuses.png":compactPreview?"nacar-battle-hud-compact.png":"nacar-battle-hud.png"),pixels.EncodeToPNG());
             Debug.Log("NACAR_BATTLE_HUD_PREVIEW_READY");
         }
         catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }

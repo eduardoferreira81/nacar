@@ -734,7 +734,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int journeyGuideStep;
     private readonly List<Button> footerButtons=new List<Button>();
     private readonly List<Image> footerMarkers=new List<Image>();
-    private Text resourceText;
+    private readonly List<RawImage> resourceIcons=new List<RawImage>();
+    private readonly List<Text> currencyLabels=new List<Text>();
+    private GameObject headerBar,footerBar;
     private Text hintText;
     private Page page = Page.Bastion;
     private int revealHeroId = -1;
@@ -3249,16 +3251,43 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void BuildHeader(Transform parent)
     {
         var bar = MakePanel(parent, "Top navigation", new Color(.025f,.075f,.085f,.94f));
+        headerBar=bar.gameObject;
         Position(bar.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,-86),new Vector2(0,0));
+        var insigniaTexture=Resources.Load<Texture2D>("UI/nacar-insignia");
+        if(insigniaTexture!=null)
+        {
+            var iconObject=new GameObject("Insígnia da Corrente",typeof(RectTransform),typeof(RawImage));
+            iconObject.transform.SetParent(bar.transform,false);
+            var icon=iconObject.GetComponent<RawImage>();
+            icon.texture=insigniaTexture; icon.raycastTarget=false;
+            Position(icon.rectTransform,new Vector2(0,.5f),new Vector2(0,.5f),
+                new Vector2(0,.5f),new Vector2(16,-30),new Vector2(76,30));
+        }
         var title = MakeText(bar.transform,"Title",27,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
         title.text = "NÁCAR";
-        Position(title.rectTransform,new Vector2(0,0),new Vector2(0,1),new Vector2(0,.5f),new Vector2(34,0),new Vector2(170,-12));
+        Position(title.rectTransform,new Vector2(0,.40f),new Vector2(0,.94f),new Vector2(0,.5f),new Vector2(82,0),new Vector2(240,0));
         var sub = MakeText(bar.transform,"Subtitle",10,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
         sub.text = "ECOS DA CORRENTE";
-        Position(sub.rectTransform,new Vector2(0,0),new Vector2(0,1),new Vector2(0,.5f),new Vector2(36,20),new Vector2(200,4));
+        Position(sub.rectTransform,new Vector2(0,.10f),new Vector2(0,.39f),new Vector2(0,.5f),new Vector2(84,0),new Vector2(260,0));
 
-        resourceText = MakeText(bar.transform,"Resources",16,ink,TextAnchor.MiddleRight,FontStyle.Bold);
-        Position(resourceText.rectTransform,new Vector2(.55f,0),new Vector2(.985f,1),new Vector2(1,.5f),Vector2.zero,Vector2.zero);
+        resourceIcons.Clear(); currencyLabels.Clear();
+        string[] currencies={"shell","pearl","energy"};
+        float[] positions={.56f,.71f,.85f};
+        for(int i=0;i<currencies.Length;i++)
+        {
+            var obj=new GameObject("Currency "+currencies[i],typeof(RectTransform),typeof(RawImage));
+            obj.transform.SetParent(bar.transform,false);
+            var icon=obj.GetComponent<RawImage>();
+            icon.texture=Resources.Load<Texture2D>("UI/nacar-currency-"+currencies[i]);
+            icon.raycastTarget=false;
+            Position(icon.rectTransform,new Vector2(positions[i],.5f),new Vector2(positions[i],.5f),
+                new Vector2(0,.5f),new Vector2(0,-16),new Vector2(32,16));
+            resourceIcons.Add(icon);
+            var value=MakeText(bar.transform,"Currency value",16,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
+            Position(value.rectTransform,new Vector2(positions[i],0),new Vector2(i==2?.99f:positions[i+1],1),
+                new Vector2(0,.5f),new Vector2(35,0),Vector2.zero);
+            currencyLabels.Add(value);
+        }
 
         var settings=MakeButton(bar.transform,"SOM",new Color(.06f,.16f,.18f,.97f),gold,12,OpenAudioSettings);
         Position(settings.GetComponent<RectTransform>(),new Vector2(.46f,.18f),new Vector2(.535f,.82f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
@@ -3272,6 +3301,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         footerButtons.Clear();
         footerMarkers.Clear();
         var bar = MakePanel(parent,"Menu dock",new Color(.025f,.075f,.085f,.96f));
+        footerBar=bar.gameObject;
         Position(bar.rectTransform,new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(0,0),new Vector2(0,92));
         string[] names = { "BASTIÃO", "TRIPULAÇÃO", "CONVOCAR", "ARSENAL", "EXPEDIÇÃO", "CÓDICE" };
         // Open the Atlas first so the dock does not consume energy directly.
@@ -3428,6 +3458,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(equipmentDialog!=null) { Destroy(equipmentDialog);equipmentDialog=null; }
         if(summonDialog!=null){Destroy(summonDialog);summonDialog=null;}
         RefreshMusicForPage();
+        bool combatHud=page==Page.Expedition && battleStarted && !victoryPending && !defeatPending;
+        if(headerBar!=null) headerBar.SetActive(!combatHud);
+        if(footerBar!=null) footerBar.SetActive(!combatHud);
         foreach(Transform child in content) Destroy(child.gameObject);
         if(battleTopLayer!=null)
             foreach(Transform child in battleTopLayer) Destroy(child.gameObject);
@@ -3468,8 +3501,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         RenderJourneyGuide();
         if(page==Page.Journey && loginCalendarOpen) RenderLoginCalendar();
-        if(resourceText!=null)
-            resourceText.gameObject.SetActive(!(page==Page.Expedition && battleStarted && !victoryPending && !defeatPending));
+        bool showResources=!(page==Page.Expedition && battleStarted && !victoryPending && !defeatPending);
+        foreach(var value in currencyLabels) if(value!=null) value.gameObject.SetActive(showResources);
+        foreach(var icon in resourceIcons) if(icon!=null) icon.gameObject.SetActive(showResources);
     }
 
     private void RenderJourneyGuide()
@@ -3507,7 +3541,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void UpdateResources()
     {
         RefreshEnergy();
-        if(resourceText!=null) resourceText.text="◈  "+shells.ToString("N0")+"     ✦  "+pearls.ToString("N0")+"     ⚡  "+energy+" / "+MaxEnergy+(energy>MaxEnergy?" +":"");
+        if(currencyLabels.Count==3) { currencyLabels[0].text=shells.ToString("N0"); currencyLabels[1].text=pearls.ToString("N0"); currencyLabels[2].text=energy+" / "+MaxEnergy+(energy>MaxEnergy?" +":""); }
     }
 
     private void RenderBastion()
@@ -3541,7 +3575,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             var button=MakeButton(content,names[i].ToUpper(),new Color(.045f,.16f,.18f,.96f),gold,13,()=>ChangePage(destinations[index]));
             Position(button.GetComponent<RectTransform>(),label.min,label.max,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         }
-        var mission=MakeFramedPanel(content,"Harbor expedition");
+        var mission=MakeCollectionPanel(content,"Harbor expedition");
         Position(mission.rectTransform,new Vector2(.035f,.145f),new Vector2(.42f,.32f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var caption=MakeText(mission.transform,"Expedition heading",18,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
         caption.text="Expedição "+stage.ToString("00")+"  ·  "+BattleRegionName();
@@ -6988,7 +7022,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             StartBattle();
             if(!battleStarted){RenderBastion();return;}
         }
-        var top=MakePanel(battleTopLayer,"Battle info",new Color(.025f,.09f,.10f,0f));
+        var top=MakePanel(battleTopLayer,"Battle info",new Color(.025f,.09f,.10f,.91f));
         Position(top.rectTransform,new Vector2(.16f,.89f),new Vector2(.45f,.99f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var title=MakeText(top.transform,"Stage title",16,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text=BattleRegionShortName().ToUpper()+"   /   "+(huntActive?"CAÇADA "+huntTier+" · "+NacarHuntContracts.Name(huntContract).ToUpper():"FASE "+stage.ToString("00")+(campaignDifficulty>0?" · "+NacarCampaignDifficulty.Names[campaignDifficulty].ToUpper():""));
         title.resizeTextForBestFit=true; title.resizeTextMinSize=10; title.resizeTextMaxSize=16;
