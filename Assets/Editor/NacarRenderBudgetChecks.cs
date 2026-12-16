@@ -8,6 +8,21 @@ public static class NacarRenderBudgetChecks
     {
         try
         {
+            var shadows=ShadowQuality.All;
+            int resolution=(int)ShadowResolution.High, cascades=4;
+            bool active=false;
+            var saved=ShadowQuality.Disable;
+            int savedResolution=0,savedCascades=0;
+            void Apply(bool economy)=>NacarRenderBudget.ApplyShadows(economy,ref shadows,ref resolution,ref cascades,
+                ref active,ref saved,ref savedResolution,ref savedCascades);
+            Apply(true); Apply(true);
+            if(!active || shadows!=ShadowQuality.HardOnly || resolution!=(int)ShadowResolution.Low || cascades!=0)
+                throw new Exception("Sombras de economia inválidas.");
+            Apply(false);
+            if(active || shadows!=ShadowQuality.All || resolution!=(int)ShadowResolution.High || cascades!=4)
+                throw new Exception("Qualidade original não restaurada.");
+            shadows=ShadowQuality.Disable; Apply(true); Apply(false);
+            if(shadows!=ShadowQuality.Disable) throw new Exception("Sombras desativadas foram reativadas.");
             foreach(bool mobile in new[]{false,true})
                 foreach(bool battery in new[]{false,true})
                 {
