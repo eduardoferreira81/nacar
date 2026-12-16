@@ -6797,6 +6797,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(surface==null) return;
         foreach(var renderer in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
         {
+            if(renderer.gameObject.name.Contains("NemiHair"))
+            {
+                var hair=Resources.Load<Material>("Characters/Models/NemiFinal/NemiHair");
+                if(hair!=null) renderer.sharedMaterials=new[]{hair};
+                continue;
+            }
             if(renderer.gameObject.name.Contains("NemiMantle"))
             {
                 string name=(renderer.gameObject.name.Contains("Trim") || renderer.gameObject.name.Contains("Clasp"))?"NemiMantleTrim":"NemiMantle";

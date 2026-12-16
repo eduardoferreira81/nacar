@@ -55,6 +55,11 @@ public static class NacarRepresentativeBattleChecks
                        ((part.Contains("Trim") || part.Contains("Clasp"))?"NemiMantleTrim":"NemiMantle"))
                         throw new Exception("Parte do figurino ausente ou sem rig/material: "+part);
                 }
+                var hair=root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                    .FirstOrDefault(r=>r.gameObject.name=="NemiHair");
+                if(hair==null || hair.sharedMesh.vertexCount<500 || hair.sharedMaterial==null ||
+                   hair.sharedMaterial.name!="NemiHair" || hair.bones.Length==0)
+                    throw new Exception("Cabelo da Nemi ausente ou sem rig.");
                 actorType.GetField("attackWeight").SetValue(actor,1f);
                 var flags=BindingFlags.Static|BindingFlags.NonPublic;
                 var list=(IList)Activator.CreateInstance(typeof(System.Collections.Generic.List<>).MakeGenericType(actorType));

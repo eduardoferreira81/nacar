@@ -48,6 +48,23 @@ public static class NemiPrototypeSetup
             mantle.EnableKeyword("_NORMALMAP");
         }
         var trim=EnsureTintMaterial("NemiMantleTrim",new Color(.64f,.39f,.15f),.72f,.62f);
+        var hair=EnsureTintMaterial("NemiHair",new Color(.075f,.028f,.018f),.04f,.48f);
+        var strands=AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"NemiStrands.png");
+        var strandsImporter=AssetImporter.GetAtPath(Folder+"NemiStrandsNormal.png") as TextureImporter;
+        if(strandsImporter!=null && strandsImporter.textureType!=TextureImporterType.NormalMap)
+        {
+            strandsImporter.textureType=TextureImporterType.NormalMap;
+            strandsImporter.SaveAndReimport();
+        }
+        var strandsNormal=AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"NemiStrandsNormal.png");
+        if(strands!=null && strandsNormal!=null)
+        {
+            hair.color=Color.white;
+            hair.SetTexture("_MainTex",strands);
+            hair.SetTexture("_BumpMap",strandsNormal);
+            hair.SetFloat("_BumpScale",.5f);
+            hair.EnableKeyword("_NORMALMAP");
+        }
         string controllerPath=Folder+"NemiPrototype.controller";
         var controller=AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
         if(controller==null)
@@ -67,7 +84,8 @@ public static class NemiPrototypeSetup
         {
             foreach(var renderer in instance.GetComponentsInChildren<Renderer>(true))
             {
-                var surface=(renderer.gameObject.name.Contains("NemiMantleTrim") || renderer.gameObject.name.Contains("NemiMantleClasp"))?trim:
+                var surface=renderer.gameObject.name.Contains("NemiHair")?hair:
+                    (renderer.gameObject.name.Contains("NemiMantleTrim") || renderer.gameObject.name.Contains("NemiMantleClasp"))?trim:
                     renderer.gameObject.name.Contains("NemiMantle")?mantle:mat;
                 renderer.sharedMaterials=renderer.sharedMaterials.Select(m=>surface).ToArray();
             }
