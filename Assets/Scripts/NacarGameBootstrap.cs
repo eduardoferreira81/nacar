@@ -838,7 +838,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         return NacarCampaignDifficulty.Unlocked(difficulty,PlayerPrefs.GetInt(NacarCampaignDifficulty.StarsKey(CampaignStageCount,difficulty-1),0)>0);
     }
     private int CampaignStageCount { get { return CampaignRegions.Length*StagesPerRegion; } }
-    private readonly int[] enemySkillCooldown=new int[2];
+    private readonly int[] enemySkillCooldown=new int[NacarRouteRules.EnemySlots];
     private const int MaxEnergy=20;
     private const int ExpeditionEnergyCost=3;
     private const long EnergyRechargeSeconds=600;
@@ -896,8 +896,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int summons = 0;
     private int enemiesAlive = 2;
     private int[] enemyHp = { 120, 135 };
-    private int[] enemyDragTurns = new int[2];
-    private int[] enemyFractureTurns = new int[2];
+    private int[] enemyDragTurns = new int[NacarRouteRules.EnemySlots];
+    private int[] enemyFractureTurns = new int[NacarRouteRules.EnemySlots];
     private int markedEnemy = -1;
     private bool bossAttackCharged;
     private readonly HashSet<int> bossChargeActorsNeeded = new HashSet<int>();
@@ -929,24 +929,32 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private bool ValidCheckpoint(BattleCheckpoint c)
     {
+        if(c!=null && c.version==1 && c.enemies!=null && c.enemies.Length==2 &&
+           c.enemySkills!=null && c.enemySkills.Length==2 && c.drag!=null && c.drag.Length==2 && c.fracture!=null && c.fracture.Length==2)
+        {
+            Array.Resize(ref c.enemies,NacarRouteRules.EnemySlots);
+            Array.Resize(ref c.enemySkills,NacarRouteRules.EnemySlots);
+            Array.Resize(ref c.drag,NacarRouteRules.EnemySlots);
+            Array.Resize(ref c.fracture,NacarRouteRules.EnemySlots);
+        }
         if(c==null || c.version!=1 || c.stage<1 || c.stage>CampaignStageCount || c.wave<1 || c.wave>3 || c.round<1 ||
            c.crew==null || c.crew.Length<1 || c.crew.Length>3 || c.crew.Distinct().Count()!=c.crew.Length ||
            c.crew.Any(id=>id<0 || id>=Roster.Length || !owned.Contains(id)) || c.heroHealth==null || c.heroHealth.Length!=c.crew.Length ||
            c.wards==null || c.wards.Length!=c.crew.Length || c.wardOwners==null || c.wardOwners.Length!=c.crew.Length ||
            c.skills==null || c.skills.Length!=c.crew.Length || c.tactics==null || c.tactics.Length!=c.crew.Length ||
-           c.enemies==null || c.enemies.Length!=2 || c.enemySkills==null || c.enemySkills.Length!=2 ||
-           c.drag==null || c.drag.Length!=2 || c.fracture==null || c.fracture.Length!=2 ||
+           c.enemies==null || c.enemies.Length!=NacarRouteRules.EnemySlots || c.enemySkills==null || c.enemySkills.Length!=NacarRouteRules.EnemySlots ||
+           c.drag==null || c.drag.Length!=NacarRouteRules.EnemySlots || c.fracture==null || c.fracture.Length!=NacarRouteRules.EnemySlots ||
            c.actorsDone==null || c.chargeNeeded==null || c.meterIds==null || c.meters==null || c.meterIds.Length!=c.meters.Length ||
            c.meterIds.Distinct().Count()!=c.meterIds.Length || c.meters.Any(v=>float.IsNaN(v)||float.IsInfinity(v)||v<0 || v>100.01f) ||
            c.heroHealth.Any(v=>v<0) || c.enemies.Any(v=>v<0) || !c.heroHealth.Any(v=>v>0) || !c.enemies.Any(v=>v>0)) return false;
-        bool Actor(int id)=>c.crew.Contains(id) || id==-1 || id==-2;
+        bool Actor(int id)=>c.crew.Contains(id) || id<0 && id>=-NacarRouteRules.EnemySlots;
         bool Living(int id)=>id>=0 ? Array.IndexOf(c.crew,id)>=0 && c.heroHealth[Array.IndexOf(c.crew,id)]>0 :
-            (id==-1 && c.enemies[0]>0) || (id==-2 && c.enemies[1]>0);
+            id<0 && id>=-NacarRouteRules.EnemySlots && c.enemies[-id-1]>0;
         return c.difficulty>=0 && c.difficulty<NacarCampaignDifficulty.Count && (c.hunt || DifficultyUnlocked(c.difficulty)) &&
                (!c.hunt || (HuntRegionUnlocked(c.huntRegion) && c.huntTier>=1 && c.huntTier<=NacarExpeditionRules.MaxTier && NacarHuntContracts.Valid(c.huntContract))) &&
                Actor(c.active) && Living(c.active) && c.meterIds.All(Actor) && c.meterIds.Contains(c.active) &&
                c.crew.Where(Living).All(c.meterIds.Contains) &&
-               Enumerable.Range(0,2).Select(i=>-i-1).Where(Living).All(c.meterIds.Contains) &&
+               Enumerable.Range(0,NacarRouteRules.EnemySlots).Select(i=>-i-1).Where(Living).All(c.meterIds.Contains) &&
                c.actorsDone.Distinct().Count()==c.actorsDone.Length && c.actorsDone.All(Actor) &&
                c.chargeNeeded.Distinct().Count()==c.chargeNeeded.Length && c.chargeNeeded.All(c.crew.Contains) &&
                c.wardOwners.All(id=>id==0 || c.crew.Contains(id)) &&
@@ -954,7 +962,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                c.wards.All(v=>v>=0) && c.skills.All(v=>v>=0) && c.tactics.All(v=>v>=0) &&
                c.enemySkills.All(v=>v>=0) && c.drag.All(v=>v>=0) && c.fracture.All(v=>v>=0) &&
                (c.active>=0 ? c.heroHealth[Array.IndexOf(c.crew,c.active)]>0 : c.enemies[-c.active-1]>0) &&
-               c.selected>=0 && c.selected<2 && c.marked>=-1 && c.marked<2;
+               c.selected>=0 && c.selected<NacarRouteRules.EnemySlots && c.marked>=-1 && c.marked<NacarRouteRules.EnemySlots;
     }
 
     // Save only at turn boundaries, after initiative and cooldown ticks have been applied.
@@ -998,7 +1006,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         campaignWave=c.wave; round=c.round; activeTurnActor=c.active; selectedTarget=c.selected; markedEnemy=c.marked;
         battleSession++; battleStarted=true; victoryPending=false; playerResolving=false;
         enemyHp=(int[])c.enemies.Clone(); enemiesAlive=enemyHp.Count(h=>h>0);
-        Array.Copy(c.enemySkills,enemySkillCooldown,2); Array.Copy(c.drag,enemyDragTurns,2); Array.Copy(c.fracture,enemyFractureTurns,2);
+        Array.Copy(c.enemySkills,enemySkillCooldown,NacarRouteRules.EnemySlots); Array.Copy(c.drag,enemyDragTurns,NacarRouteRules.EnemySlots); Array.Copy(c.fracture,enemyFractureTurns,NacarRouteRules.EnemySlots);
         wardSources.Clear();
         guarding.Clear(); if(c.guards!=null) foreach(int id in c.guards) guarding.Add(id);
         for(int i=0;i<crew.Count;i++)
@@ -2090,6 +2098,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int EnemyArchetype(int slot,int wave)
     {
         CampaignWaveRecord profile=WaveProfile(wave);
+        if(slot==2) return wave==3?1:0;
         return profile==null?(slot==0?0:wave>=3?2:1):slot==0?profile.firstArchetype:profile.secondArchetype;
     }
 
@@ -6223,9 +6232,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         playerResolving=false;
         battleStarted=true;
         revivalUsed=false;
-        round=1; campaignWave=1; enemiesAlive=2; roundTurnOrder.Clear();
+        round=1; campaignWave=1; roundTurnOrder.Clear();
         combatTurnMeters.Clear(); actorsThisRound.Clear(); activeTurnActor=int.MinValue; enemyPhase=false;
         enemyHp=GetWaveEnemyHealth(campaignWave);
+        enemiesAlive=enemyHp.Count(h=>h>0);
         Array.Clear(enemyDragTurns,0,enemyDragTurns.Length); Array.Clear(enemyFractureTurns,0,enemyFractureTurns.Length);
         markedEnemy=-1;
         bossAttackCharged=false;
@@ -6293,14 +6303,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void CreateEnemyActors()
     {
-        for(int i=0;i<2;i++)
+        for(int i=0;i<enemyHp.Length;i++)
         {
+            if(enemyHp[i]<=0) continue;
             Vector3 pos=NacarFormation.FitCauseway(NacarFormation.Enemy(i),FormationWidthScale())+new Vector3(CampaignLateralOffset(),0f,CampaignPathOffset());
             CampaignRegionRecord region=CurrentBattleRegion();
             if(region!=null && (region.key=="tormentas" || region.key=="espiral") && EnemyArchetype(i,campaignWave)!=0)
             {
                 // Wide fins need lateral clearance from the foreground crew.
-                pos.x=i==0?-2.65f:2.65f;
+                pos.x=CampaignLateralOffset()+(i==0?-2.65f:i==1?2.65f:4.1f);
                 pos.z-=.45f;
             }
             VisualActor actor=BuildEnemyModel(i,pos);
@@ -7186,7 +7197,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         else
         {
             PlaySfx(special?SkillAudioKey(hero.skillProfile):"combat-blade-air-v02");
-            int target=Mathf.Clamp(selectedTarget,0,1);
+            int target=Mathf.Clamp(selectedTarget,0,enemyHp.Length-1);
             int damage=Mathf.Max(8,HeroAttack(heroId)+(special?(skillRanks[heroId]-1)*2:0));
             Color strikeColor=Color.Lerp(hero.color,new Color(1f,.84f,.52f),special?.42f:.12f);
             StartCoroutine(LungeActor(heroId,false,target,special?NacarAttackPose.ForProfile(hero.skillProfile):NacarAttackPose.Style.Strike));
@@ -8364,11 +8375,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private int[] GetWaveEnemyHealth(int wave)
     {
-        int[][] baseHealth={new[]{120,135},new[]{148,162},new[]{192,218}};
+        int[][] baseHealth={new[]{120,135,0},new[]{148,162,112},new[]{192,218,126}};
         int index=Mathf.Clamp(wave-1,0,baseHealth.Length-1);
         var profile=WaveProfile(wave);
-        return baseHealth[index].Select((h,slot)=>NacarCombatRules.ScaleHealth(h,CombatStage,CurrentRouteCondition.health,
-            (profile==null?1f:slot==0?profile.firstHealth:profile.secondHealth)*(huntActive?NacarExpeditionRules.Health(huntTier):NacarCampaignDifficulty.Health(campaignDifficulty)))).ToArray();
+        return baseHealth[index].Select((h,slot)=>slot==2 && !NacarRouteRules.Reinforcement((CombatRoute-1)%StagesPerRegion,wave)?0:
+            NacarCombatRules.ScaleHealth(h,CombatStage,CurrentRouteCondition.health,
+            (profile==null?1f:slot==0?profile.firstHealth:slot==1?profile.secondHealth:1f)*(huntActive?NacarExpeditionRules.Health(huntTier):NacarCampaignDifficulty.Health(campaignDifficulty)))).ToArray();
     }
 
     private IEnumerator CompleteCurrentWave()
@@ -8480,7 +8492,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Array.Clear(enemyDragTurns,0,enemyDragTurns.Length); Array.Clear(enemyFractureTurns,0,enemyFractureTurns.Length);
         enemiesAlive=enemyHp.Count(h=>h>0);
         selectedTarget=0; markedEnemy=-1; round++;
-        foreach(int enemy in new[]{-1,-2}) combatTurnMeters.Remove(enemy);
+        for(int slot=0;slot<NacarRouteRules.EnemySlots;slot++) combatTurnMeters.Remove(-slot-1);
         ApplyEnemyArrivalTempo();
         actorsThisRound.Clear();
         foreach(int id in crew)

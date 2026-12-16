@@ -11,6 +11,7 @@ public static class NacarFormation
 
     public static Vector3 Enemy(int index)
     {
+        if(index==2) return new Vector3(4.1f,0f,6.1f);
         int i=Mathf.Clamp(index,0,1);
         return new Vector3(.9f+i*2.9f,0f,4.2f-i*.8f);
     }

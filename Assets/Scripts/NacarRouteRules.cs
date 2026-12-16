@@ -1,9 +1,17 @@
 public static class NacarRouteRules
 {
+    public const int EnemySlots=3;
+
+    // Reinforcements appear in later routes, leaving room around the regional boss.
+    public static bool Reinforcement(int routeIndex,int wave)
+    {
+        return routeIndex>=0 && routeIndex<7 && (wave==2 && routeIndex>=3 || wave==3 && routeIndex>=2);
+    }
+
     // Opening initiative is applied once when a new enemy wave enters.
     public static float ArrivalTempo(int region,int routeIndex,int wave,int slot)
     {
-        if(region<0 || region>3 || routeIndex<0 || routeIndex>=7 || wave<1 || wave>3 || slot<0 || slot>1) return 0f;
+        if(region<0 || region>3 || routeIndex<0 || routeIndex>=7 || wave<1 || wave>3 || slot<0 || slot>2) return 0f;
         if(routeIndex==0 || wave==3) return 0f;
         int pattern=(routeIndex+region*2+wave-1)%4;
         switch(pattern)
