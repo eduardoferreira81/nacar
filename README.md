@@ -430,3 +430,7 @@ A confirmação informa a posição da garantia no lote de dez e oferece acesso 
 Cada região pode usar um prefab 3D próprio. O campo `arenaAdvancesBetweenWaves` controla se a câmera e a tripulação avançam pelo percurso. Os deslocamentos longitudinais, laterais e as curvas ficam no catálogo de regiões.
 
 As peças de `sceneryModules` aceitam `variationSeed`, `yawVariation` em graus e `scaleVariation` como fração da escala. A mesma semente e o mesmo índice produzem a mesma variação em cada execução. Os valores padrão preservam a transformação original. Use `NacarTravelChecks.RunFromCommandLine` para verificar as regras de percurso e distribuição.
+
+O Arsenal sugere conjuntos de Lente, Casco e Selo considerando os atributos,
+a função do navegante e a ressonância por raridade. A comparação permite confirmar
+a troca e preserva as peças equipadas em outros navegantes.

@@ -754,6 +754,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int pendingRelicUpgrade=-1;
     private int pendingRelicSalvage=-1;
     private bool bulkSalvageOpen;
+    private bool bestSetOpen;
     private int bulkSalvageRarity;
     private int relicFilter,relicOrder;
     private float relicScrollPosition=1f;
@@ -1176,7 +1177,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         bool editing=input!=null && input.GetComponent<InputField>()!=null;
         bool modal=loginCalendarOpen || revealRelicId>=0 || revealHeroId>=0 || summonOddsOpen || pendingSummonAction>=0 || sweepConfirmation ||
             pendingShopOffer>=0 || pendingRecruit>=0 || pendingRelic>=0 || pendingRelicUpgrade>=0 ||
-            pendingRelicSalvage>=0 || bulkSalvageOpen || sweepConfirmation || formationPresetsOpen ||
+            pendingRelicSalvage>=0 || bulkSalvageOpen || bestSetOpen || sweepConfirmation || formationPresetsOpen ||
             pendingTraining>=0 || pendingPromotion>=0 || pendingAscension>=0 || pendingSkillUpgrade>=0 || comparisonCandidate>=0 || campaignStoryOpen ||
             targetPickerOpen || supportPickerOpen || combatHistoryOpen || codexSelected>=0;
         if(!Input.GetKeyDown(KeyCode.Escape))
@@ -1205,7 +1206,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 if(revealHeroId>=0) { DismissCrewReveal(); return; }
                 if(pendingRecruit>=0) { pendingRecruit=-1; RenderPage(); return; }
                 summonOddsOpen=false; pendingSummonAction=-1; pendingShopOffer=-1; pendingRecruit=-1;
-                pendingRelic=-1; pendingRelicUpgrade=-1; pendingRelicSalvage=-1; bulkSalvageOpen=false;
+                pendingRelic=-1; pendingRelicUpgrade=-1; pendingRelicSalvage=-1; bulkSalvageOpen=false; bestSetOpen=false;
                 sweepConfirmation=false; formationPresetsOpen=false; pendingTraining=-1; pendingPromotion=-1; pendingAscension=-1;
                 pendingSkillUpgrade=-1; comparisonCandidate=-1; targetPickerOpen=false; supportPickerOpen=false;
                 supportTarget=-1; combatHistoryOpen=false; codexSelected=-1; campaignStoryOpen=false;
@@ -3347,7 +3348,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(next!=Page.Crew) pendingTraining=-1;
         if(next!=Page.Armory) pendingRelic=-1;
         if(next!=Page.Armory) pendingRelicUpgrade=-1;
-        if(next!=Page.Armory) { pendingRelicSalvage=-1; bulkSalvageOpen=false; }
+        if(next!=Page.Armory) { pendingRelicSalvage=-1; bulkSalvageOpen=false; bestSetOpen=false; }
         if(next!=Page.Codex) { codexSelected=-1; pendingRecruit=-1; }
         if(next==Page.Campaign) { previewDifficulty=campaignDifficulty; previewRoute=stage; }
         if(next!=Page.Campaign) { sweepConfirmation=false; campaignStoryOpen=false; }
@@ -5815,21 +5816,78 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         return new Vector3Int(attack,health,after.Sum(x=>x.speed)-current.Sum(x=>x.speed));
     }
 
-    private int RecommendedRelic(int heroId)
+    private Vector3Int SetStats(int heroId,IList<NacarRelicInventory.Entry> set)
     {
-        int bestIndex=-1;
-        double best=0;
+        int faction=FactionResonancePercent(heroId);
+        int attack=Roster[heroId].attack+NacarHeroProgression.AttackGrowth(levels[heroId],ranks[heroId],ascensions[heroId])+RelicAttackBonus();
+        int health=Roster[heroId].hp+NacarHeroProgression.HealthGrowth(levels[heroId],ranks[heroId],ascensions[heroId])+RelicHealthBonus();
+        int matching=set.GroupBy(e=>e.rarity).Select(g=>g.Count()).DefaultIfEmpty(0).Max();
+        return new Vector3Int(
+            NacarEquipmentRules.WithBonus(attack+set.Sum(e=>e.attack),faction,NacarEquipmentRules.AttackResonance(matching)),
+            NacarEquipmentRules.WithBonus(health+set.Sum(e=>e.health),faction,NacarEquipmentRules.VitalityResonance(matching)),
+            Roster[heroId].speed+set.Sum(e=>e.speed));
+    }
+
+    private List<int> RecommendedSet(int heroId)
+    {
         int attack=HeroAttack(heroId),health=HeroMaxHp(heroId),speed=HeroSpeed(heroId);
-        var current=relics.Where(x=>x.equippedHero==heroId).ToArray();
-        for(int i=0;i<relics.Count;i++)
+        var entries=RelicEntries().ToArray();
+        var result=NacarEquipmentRecommendation.BestSet(entries,heroId,set=>
         {
-            Relic relic=relics[i];
-            if(relic.equippedHero!=-1 || !NacarEquipmentRules.CanSalvage(relic.slot,relic.equippedHero)) continue;
-            Vector3Int delta=EquipmentPreview(heroId,i,current);
-            double score=NacarEquipmentRecommendation.Score(delta.x,delta.y,delta.z,attack,health,speed,EquipmentPriority(heroId));
-            if(NacarEquipmentRecommendation.Better(score,best)) { best=score; bestIndex=i; }
-        }
-        return bestIndex;
+            Vector3Int stats=SetStats(heroId,set);
+            return NacarEquipmentRecommendation.Score(stats.x,stats.y,stats.z,attack,health,speed,EquipmentPriority(heroId));
+        });
+        var equipped=entries.Where(e=>e.owner==heroId && e.slot!="Legado").ToArray();
+        Vector3Int proposed=SetStats(heroId,entries.Where(e=>result.Contains(e.index)).ToArray());
+        double improvement=NacarEquipmentRecommendation.Score(proposed.x-attack,proposed.y-health,proposed.z-speed,
+            attack,health,speed,EquipmentPriority(heroId));
+        return NacarEquipmentRecommendation.Better(improvement,0)?result:equipped.Select(e=>e.index).ToList();
+    }
+
+    private void ApplyRecommendedSet()
+    {
+        bestSetOpen=false;
+        if(!owned.Contains(selectedHero)) return;
+        var indices=RecommendedSet(selectedHero);
+        foreach(var relic in relics.Where(r=>r.equippedHero==selectedHero && r.slot!="Legado")) relic.equippedHero=-1;
+        foreach(int index in indices) relics[index].equippedHero=selectedHero;
+        equipmentResonanceCache.Clear();
+        journeyGuideStep=NacarJourneyGuide.AfterEquip(journeyGuideStep,indices.Count>0);
+        SaveGame(); notice="Conjunto atualizado para "+Roster[selectedHero].name+".";
+        RenderPage();
+    }
+
+    private void RenderRecommendedSet()
+    {
+        var indices=RecommendedSet(selectedHero);
+        var set=RelicEntries().Where(e=>indices.Contains(e.index)).ToArray();
+        Vector3Int after=SetStats(selectedHero,set);
+        var veil=MakePanel(uiSafeRoot,"Recommended set",new Color(.008f,.025f,.03f,.96f));
+        equipmentDialog=veil.gameObject;
+        Stretch(veil.rectTransform,0,0,0,0);
+        var card=MakeFramedPanel(veil.transform,"Set comparison");
+        Position(card.rectTransform,new Vector2(.23f,.21f),new Vector2(.77f,.79f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(card.transform,"Set title",25,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+        title.text="Conjunto sugerido · "+Roster[selectedHero].name;
+        Position(title.rectTransform,new Vector2(.06f,.79f),new Vector2(.94f,.95f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var detail=MakeText(card.transform,"Set details",17,gold,TextAnchor.MiddleCenter,FontStyle.Normal);
+        detail.text=string.Join("\n",new[]{"Lente","Casco","Selo"}.Select(slot=>
+        {
+            var piece=set.Where(e=>e.slot==slot).ToArray();
+            return slot+" · "+(piece.Length==0?"Vazio":relics[piece[0].index].name);
+        }).ToArray());
+        detail.resizeTextForBestFit=true; detail.resizeTextMinSize=11; detail.resizeTextMaxSize=17;
+        Position(detail.rectTransform,new Vector2(.06f,.48f),new Vector2(.94f,.78f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var delta=MakeText(card.transform,"Set stat changes",17,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+        delta.text="ATQ "+Signed(after.x-HeroAttack(selectedHero))+"    VIDA "+Signed(after.y-HeroMaxHp(selectedHero))+
+            "    VEL "+Signed(after.z-HeroSpeed(selectedHero))+"\nInclui ressonância. Peças de outros navegantes são preservadas.";
+        delta.resizeTextForBestFit=true; delta.resizeTextMinSize=10; delta.resizeTextMaxSize=17;
+        Position(delta.rectTransform,new Vector2(.06f,.28f),new Vector2(.94f,.47f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var cancel=MakeButton(card.transform,"CANCELAR",new Color(.10f,.21f,.23f),ink,14,()=>{bestSetOpen=false;RenderPage();});
+        Position(cancel.GetComponent<RectTransform>(),new Vector2(.08f,.07f),new Vector2(.47f,.25f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var confirm=MakeButton(card.transform,"EQUIPAR CONJUNTO",new Color(.58f,.37f,.22f),ink,14,ApplyRecommendedSet);
+        confirm.interactable=indices.Count>0 && owned.Contains(selectedHero);
+        Position(confirm.GetComponent<RectTransform>(),new Vector2(.53f,.07f),new Vector2(.92f,.25f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
     }
 
     private NacarEquipmentRecommendation.Priority EquipmentPriority(int id)
@@ -6029,10 +6087,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(resonance.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(28,-147),new Vector2(-28,-115));
         var heroButton=MakeButton(panel.transform,"TROCAR NAVEGANTE",new Color(.12f,.27f,.29f),ink,13,()=>ChangePage(Page.Crew));
         Position(heroButton.GetComponent<RectTransform>(),new Vector2(.72f,1),new Vector2(.96f,1),new Vector2(.5f,1),new Vector2(0,-72),new Vector2(0,-36));
-        int recommended=RecommendedRelic(selectedHero);
-        var recommendation=MakeButton(panel.transform,recommended>=0?"SUGERIR MELHORIA":"SEM MELHORIAS",
-            new Color(.24f,.32f,.25f),gold,13,()=>{if(recommended>=0){pendingRelic=recommended;RenderPage();}});
-        recommendation.interactable=recommended>=0;
+        var recommendation=MakeButton(panel.transform,"SUGERIR CONJUNTO",
+            new Color(.24f,.32f,.25f),gold,13,()=>{bestSetOpen=true;RenderPage();});
+        recommendation.interactable=owned.Contains(selectedHero) && relics.Any(r=>r.equippedHero==-1 || r.equippedHero==selectedHero);
         Position(recommendation.GetComponent<RectTransform>(),new Vector2(.45f,1),new Vector2(.70f,1),new Vector2(.5f,1),new Vector2(0,-72),new Vector2(0,-36));
         string[] filters={"TODAS","NA BOLSA","NAVEGANTE","LENTE","CASCO","SELO","TRAVADAS"};
         string[] orders={"RECENTES","RARIDADE","GRAU","VELOCIDADE"};
@@ -6126,7 +6183,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             salvage.interactable=!relic.locked && NacarEquipmentRules.CanSalvage(relic.slot,relic.equippedHero) && NacarEquipmentRules.SalvageValue(relic.rarity,relic.upgrade)>0;
             Position(salvage.GetComponent<RectTransform>(),new Vector2(.73f,.02f),new Vector2(.96f,.29f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         }
-        if(bulkSalvageOpen) RenderBulkSalvage();
+        if(bestSetOpen) RenderRecommendedSet();
+        else if(bulkSalvageOpen) RenderBulkSalvage();
         else if(pendingRelic>=0) RenderEquipmentConfirmation();
         else if(pendingRelicUpgrade>=0) RenderRelicUpgrade();
         else if(pendingRelicSalvage>=0) RenderRelicSalvage();

@@ -39,6 +39,30 @@ public static class NacarEquipmentChecks
                   !NacarEquipmentRecommendation.Better(0,0) &&
                   !NacarEquipmentRecommendation.Better(NacarEquipmentRecommendation.Score(-5,-10,-1,100,200,25),0) &&
                   NacarEquipmentRecommendation.Score(1,1,1,0,0,0)>0,"Recomendação de equipamento");
+            var candidates=new[]{
+                new NacarRelicInventory.Entry{index=0,owner=-1,slot="Lente",rarity="Maré",attack=8},
+                new NacarRelicInventory.Entry{index=1,owner=-1,slot="Lente",rarity="Vela",attack=10},
+                new NacarRelicInventory.Entry{index=2,owner=3,slot="Casco",rarity="Maré",health=20},
+                new NacarRelicInventory.Entry{index=3,owner=-1,slot="Selo",rarity="Maré",attack=4},
+                new NacarRelicInventory.Entry{index=4,owner=7,slot="Selo",rarity="Maré",attack=1000},
+                new NacarRelicInventory.Entry{index=5,owner=-2,slot="Legado",attack=1000}};
+            var bestSet=NacarEquipmentRecommendation.BestSet(candidates,3,set=>
+            {
+                int matching=0;
+                foreach(var a in set)
+                {
+                    int count=0;
+                    foreach(var b in set) if(a.rarity==b.rarity) count++;
+                    matching=Math.Max(matching,count);
+                }
+                int attack=100;
+                foreach(var e in set) attack+=e.attack;
+                return NacarEquipmentRules.WithBonus(attack,0,NacarEquipmentRules.AttackResonance(matching));
+            });
+            Check(bestSet.Count==3 && bestSet.Contains(0) && bestSet.Contains(2) && bestSet.Contains(3),
+                "Conjunto considera ressonância e preserva peças de terceiros");
+            Check(NacarEquipmentRecommendation.BestSet(new NacarRelicInventory.Entry[0],3,set=>0).Count==0,
+                "Conjunto vazio");
             var upgraded=NacarEquipmentRules.Upgrade(seal,0);
             Check(upgraded.attack==5 && upgraded.health==14 && upgraded.speed==3,"Aprimoramento preserva velocidade");
             Check(NacarEquipmentRules.UpgradeCost(0)==40 && NacarEquipmentRules.UpgradeCost(4)==200 &&
