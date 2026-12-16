@@ -87,7 +87,13 @@ public static class NacarRepresentativeBattleChecks
                         .FirstOrDefault(r=>r.gameObject.name.StartsWith(part));
                     if(facial==null || facial.bones.Length==0 || facial.sharedMaterial==null)
                         throw new Exception("Detalhe facial ausente: "+part);
+                    string expected=part=="NemiBrows"?"NemiHair":part;
+                    if(!facial.sharedMaterial.name.StartsWith(expected,StringComparison.Ordinal))
+                        throw new Exception("Material facial substituído no combate: "+part+" / "+facial.sharedMaterial.name);
                 }
+                var shell=root.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r=>r.gameObject.name=="NemiShellArmor");
+                if(!shell.sharedMaterial.name.StartsWith("NemiShellPearl",StringComparison.Ordinal))
+                    throw new Exception("Material da madrepérola substituído no combate.");
                 var hair=root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
                     .FirstOrDefault(r=>r.gameObject.name=="NemiHair");
                 if(hair==null || hair.sharedMesh.vertexCount<500 || hair.sharedMaterial==null ||
