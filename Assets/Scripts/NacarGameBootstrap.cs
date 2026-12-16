@@ -7930,15 +7930,21 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void QueueAutoBattleAction()
     {
-        if(!autoBattle || autoBattleRoutine!=null || enemyPhase || page!=Page.Expedition || !battleStarted || victoryPending || enemiesAlive<=0) return;
+        if(!autoBattle || autoBattleRoutine!=null || !CanDispatchAutomaticAction()) return;
         autoBattleRoutine=StartCoroutine(AutoBattleAction());
+    }
+
+    private bool CanDispatchAutomaticAction()
+    {
+        return autoBattle && page==Page.Expedition && battleStarted && !enemyPhase && !playerResolving &&
+            !victoryPending && !defeatPending && enemiesAlive>0;
     }
 
     private IEnumerator AutoBattleAction()
     {
         yield return new WaitForSeconds(.38f);
         autoBattleRoutine=null;
-        if(!autoBattle || enemyPhase || page!=Page.Expedition || !battleStarted || victoryPending || enemiesAlive<=0) yield break;
+        if(!CanDispatchAutomaticAction()) yield break;
         int heroId=CurrentHero();
         Hero hero=Roster[heroId];
         selectedTarget=ChooseAutomaticTarget();
