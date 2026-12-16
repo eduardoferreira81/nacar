@@ -6824,7 +6824,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 int recipient=IntentTarget(intent,selectedTarget,living);
                 target.text+="\nPREPARA · "+NacarEnemyIntent.Label(intent)+
                     (recipient>=0?" → "+Roster[recipient].name:"");
-                if(bossAttackCharged) target.text+="\nDESCARGA DO CHEFE · interrompa antes de completar";
+                if(bossAttackCharged)
+                {
+                    target.text+="\nDESCARGA DO CHEFE · interrompa antes de completar";
+                    var region=CurrentBattleRegion();
+                    int focus=NacarBossEffects.FocusTarget(region==null?null:region.key,living,id=>wardPoints[id],id=>heroHp[id]/(float)Mathf.Max(1,HeroMaxHp(id)));
+                    if(focus>=0) target.text+="\nFOCO · "+Roster[focus].name;
+                }
             }
         }
         if(!Application.isMobilePlatform && !compact && enemyHp.Count(hp=>hp>0)>1)
@@ -6997,6 +7003,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 +"\n\n"+NacarEnemyIntent.Label(intent)+(target>=0?" → "+Roster[target].name:"")
                 +"\n"+NacarEnemyIntent.Explanation(intent)
                 +"\n\n"+NacarStatusLabels.EnemyDetails(markedEnemy==slot,enemyFractureTurns[slot],enemyDragTurns[slot]);
+            if(EnemyArchetype(slot,campaignWave)==2 && bossAttackCharged)
+            {
+                var region=CurrentBattleRegion();
+                int focus=NacarBossEffects.FocusTarget(region==null?null:region.key,living,id=>wardPoints[id],id=>heroHp[id]/(float)Mathf.Max(1,HeroMaxHp(id)));
+                if(focus>=0) details.text+="\nFoco da descarga · "+Roster[focus].name;
+            }
             details.resizeTextForBestFit=true; details.resizeTextMinSize=11; details.resizeTextMaxSize=15;
             Position(details.rectTransform,new Vector2(.05f,.23f),new Vector2(.95f,.79f),new Vector2(0,1),Vector2.zero,Vector2.zero);
             var button=MakeButton(panel.transform,slot==selectedTarget?"ALVO ATUAL":"SELECIONAR",new Color(.18f,.32f,.29f),ink,14,()=>
@@ -8718,11 +8730,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             bossChargeActorsNeeded.Clear();
             ClearBossChargeVisual();
             int totalDamage=0;
+            int focus=NacarBossEffects.FocusTarget(region.key,alive,id=>wardPoints[id],id=>heroHp[id]/(float)Mathf.Max(1,HeroMaxHp(id)));
             foreach(int heroId in alive)
             {
                 int bossBase=Mathf.RoundToInt(RouteEnemyDamage(region.bossDamage+Mathf.Max(0,CombatStage-1)/2)*
                     NacarHuntContracts.BossDamage(huntActive?huntContract:0));
                 int bossDamageToHero=AdjustAffinityDamage(bossBase,region.enemyBossAffinity,Roster[heroId].affinity);
+                bossDamageToHero=NacarBossEffects.FocusDamage(bossDamageToHero,heroId==focus);
                 bossDamageToHero=GuardIncoming(heroId,bossDamageToHero);
                 int barrierAbsorbed=Math.Min(wardPoints[heroId],bossDamageToHero);
                 wardPoints[heroId]-=barrierAbsorbed; performance.Absorb(heroId,barrierAbsorbed);
