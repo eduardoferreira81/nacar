@@ -7628,8 +7628,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         else if(special && (hero.skillProfile=="heal-single" || hero.skillProfile=="revive-heal"))
         {
             PlaySfx(SkillAudioKey("heal-single"));
-            PlayTeamSupportEffect(heroId,new Color(.45f,.91f,.86f),false);
-            PlayNemiChartEffect(heroId);
+            var caster=actors.FirstOrDefault(a=>a.id==heroId && !a.enemy && a.root!=null);
+            if(caster!=null) SpawnGroundRipple(caster.root.position+Vector3.up*.12f,new Color(.45f,.91f,.86f),1.2f);
+            if(heroId==0) PlayNemiChartEffect(heroId);
             int lowest=crew.Contains(supportTarget) && heroHp[supportTarget]>0?supportTarget:HealingTarget();
             int healed=38+(skillRanks[heroId]-1)*5;
             int recovered=lowest>=0?RestoreHeroHealth(lowest,healed,heroId):0;
@@ -8253,9 +8254,46 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 Vector3 point=actor.root.position+Vector3.up*(actor.billboard?1.65f:1.9f);
                 SpawnCombatNumber(point,restored,new Color(.38f,.98f,.70f),true);
                 SpawnHealingSpiral(point-Vector3.up*.85f);
+                if(caster>=0 && caster!=id)
+                {
+                    var source=actors.FirstOrDefault(a=>a.id==caster && !a.enemy && a.root!=null);
+                    if(source!=null) StartCoroutine(HealingRelay(source.root.position+Vector3.up*1.25f,point));
+                }
             }
         }
         return restored;
+    }
+
+    private IEnumerator HealingRelay(Vector3 from,Vector3 to)
+    {
+        var root=new GameObject("Healing current relay");
+        var material=CreateVfxMaterial();
+        material.color=new Color(.43f,1f,.78f);
+        var motes=new Transform[5];
+        for(int i=0;i<motes.Length;i++)
+        {
+            var mote=GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            mote.transform.SetParent(root.transform,false);
+            var collider=mote.GetComponent<Collider>();
+            if(collider!=null) Destroy(collider);
+            mote.GetComponent<Renderer>().sharedMaterial=material;
+            motes[i]=mote.transform;
+        }
+        float elapsed=0f;
+        const float duration=.48f;
+        while(elapsed<duration && root!=null)
+        {
+            elapsed+=Time.deltaTime;
+            for(int i=0;i<motes.Length;i++)
+            {
+                float t=Mathf.Clamp01(elapsed/duration*1.45f-i*.11f);
+                motes[i].position=Vector3.Lerp(from,to,t)+Vector3.up*(Mathf.Sin(t*Mathf.PI)*(.48f+i*.07f));
+                motes[i].localScale=Vector3.one*Mathf.Max(.001f,.11f*Mathf.Sin(t*Mathf.PI));
+            }
+            yield return null;
+        }
+        if(root!=null) Destroy(root);
+        if(material!=null) Destroy(material);
     }
 
     private GameObject SpawnHealingSpiral(Vector3 center,bool animate=true)
