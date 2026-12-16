@@ -131,3 +131,30 @@ def add_mantle(arm, source):
     for i in range(16):
         faces.append((0,1+i,1+(i+1)%16))
     rig_mesh('NemiMantleClasp',verts,faces)
+
+    # Split tidecoat panels wrap the hips and fall behind the knees. The
+    # front remains open for the stride; each panel follows the source rig.
+    verts,faces=[],[]
+    rows,cols=22,20
+    def coat_point(side,u,t):
+        angle=side*(.38+u*2.68)
+        fold=.018*math.sin(u*math.pi*8+t*.8)*t
+        rx=.235+.11*t+fold
+        ry=.16+.13*t+fold
+        return Vector((rx*math.sin(angle),.018-ry*math.cos(angle),
+                       1.12-.65*t+.055*t*t*math.cos(u*math.pi*2)))
+    for side in (-1,1):
+        start=len(verts)
+        for r in range(rows+1):
+            for c in range(cols+1): verts.append(tuple(coat_point(side,c/cols,r/rows)))
+        for r in range(rows):
+            for c in range(cols):
+                a=start+r*(cols+1)+c
+                faces.append((a,a+1,a+cols+2,a+cols+1))
+    rig_mesh('NemiMantleTidecoat',verts,faces)
+    verts,faces=[],[]
+    for side in (-1,1):
+        for u in (.02,.98):
+            tube([tuple(coat_point(side,u,j/40)+Vector((side*.004,0,0))) for j in range(41)],.004)
+        tube([tuple(coat_point(side,i/48,.98)+Vector((side*.004,0,0))) for i in range(49)],.005)
+    rig_mesh('NemiMantleTidecoatTrim',verts,faces)

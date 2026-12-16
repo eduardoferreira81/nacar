@@ -77,7 +77,7 @@ public static class NacarRepresentativeBattleChecks
                     throw new Exception("Silhueta inimiga não diferenciada.");
                 if(root.GetComponentsInChildren<Renderer>(true).Length<2)
                     throw new Exception("Astrolábio ausente.");
-                foreach(string part in new[]{"NemiMantle","NemiMantleTrim","NemiMantleYoke","NemiMantleClasp"})
+                foreach(string part in new[]{"NemiMantle","NemiMantleTrim","NemiMantleYoke","NemiMantleClasp","NemiMantleTidecoat","NemiMantleTidecoatTrim"})
                 {
                     var cloth=root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
                         .FirstOrDefault(r=>r.gameObject.name==part);
