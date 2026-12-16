@@ -1049,6 +1049,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         bool Living(int id)=>id>=0 ? Array.IndexOf(c.crew,id)>=0 && c.heroHealth[Array.IndexOf(c.crew,id)]>0 :
             id<0 && id>=-NacarRouteRules.EnemySlots && c.enemies[-id-1]>0;
         return c.difficulty>=0 && c.difficulty<NacarCampaignDifficulty.Count && (c.hunt || DifficultyUnlocked(c.difficulty)) &&
+               (c.hunt || c.stage<=DifficultyProgress(c.difficulty)) &&
                (!c.hunt || (HuntRegionUnlocked(c.huntRegion) && c.huntTier>=1 && c.huntTier<=NacarExpeditionRules.MaxTier && NacarHuntContracts.Valid(c.huntContract))) &&
                Actor(c.active) && Living(c.active) && c.meterIds.All(Actor) && c.meterIds.Contains(c.active) &&
                c.crew.Where(Living).All(c.meterIds.Contains) &&
@@ -1088,6 +1089,17 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(!armoryPreviewMode) PlayerPrefs.DeleteKey("nacar_battle_checkpoint");
     }
 
+    private void ApplyCheckpointSelection()
+    {
+        if(checkpoint==null) return;
+        stage=checkpoint.stage;
+        campaignDifficulty=checkpoint.difficulty;
+        huntActive=checkpoint.hunt;
+        huntRegion=checkpoint.huntRegion;
+        huntTier=checkpoint.huntTier;
+        huntContract=checkpoint.huntContract;
+    }
+
     private bool RestoreBattleCheckpoint()
     {
         var c=checkpoint;
@@ -1100,7 +1112,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         combatHistory.Clear(); combatHistoryOpen=false;
         if(c.history!=null) foreach(string entry in c.history.Skip(Math.Max(0,c.history.Length-NacarCombatRules.HistoryLimit)))
             NacarCombatRules.RecordHistory(combatHistory,entry);
-        stage=c.stage; campaignDifficulty=c.difficulty; huntActive=c.hunt; huntRegion=c.huntRegion; huntTier=c.huntTier; huntContract=c.huntContract;
+        ApplyCheckpointSelection();
         crew.Clear(); crew.AddRange(c.crew);
         campaignWave=c.wave; round=c.round; activeTurnActor=c.active; selectedTarget=c.selected; markedEnemy=c.marked;
         battleSession++; battleStarted=true; victoryPending=false; playerResolving=false;
@@ -1161,7 +1173,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 try { if(NacarCheckpointCodec.TryDecode(saved,out string json)) checkpoint=JsonUtility.FromJson<BattleCheckpoint>(json); }
                 catch(ArgumentException) { checkpoint=null; }
                 if(!ValidCheckpoint(checkpoint)) { checkpoint=null; PlayerPrefs.DeleteKey("nacar_battle_checkpoint"); }
-                else stage=checkpoint.stage;
+                else ApplyCheckpointSelection();
             }
         }
         StartCoroutine(EnergyRechargeLoop());

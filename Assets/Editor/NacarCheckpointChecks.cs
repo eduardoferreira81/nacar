@@ -27,6 +27,29 @@ public static class NacarCheckpointChecks
             bool Valid(object data)=>(bool)valid.Invoke(game,new[]{data});
             object saved=Read(json);
             if(!Valid(saved) || !Valid(Read(JsonUtility.ToJson(saved)))) throw new Exception("Ponto de retomada válido rejeitado.");
+            if(Valid(Read(json.Replace("\"stage\":1","\"stage\":2"))))
+                throw new Exception("Uma fase ainda bloqueada não pode ser retomada.");
+            type.GetField("highestUnlockedStage",flags).SetValue(game,2);
+            if(!Valid(Read(json.Replace("\"stage\":1","\"stage\":2"))))
+                throw new Exception("Uma fase liberada deve poder ser retomada.");
+            type.GetField("highestUnlockedStage",flags).SetValue(game,1);
+            object hunt=Read(json.Replace("\"version\":1","\"version\":1,\"hunt\":true,\"huntRegion\":2,\"huntTier\":3,\"huntContract\":1"));
+            type.GetField("checkpoint",flags).SetValue(game,hunt);
+            type.GetMethod("ApplyCheckpointSelection",flags).Invoke(game,null);
+            if(!(bool)type.GetField("huntActive",flags).GetValue(game) ||
+               (int)type.GetField("huntRegion",flags).GetValue(game)!=2 ||
+               (int)type.GetField("huntTier",flags).GetValue(game)!=3 ||
+               (int)type.GetField("huntContract",flags).GetValue(game)!=1)
+                throw new Exception("A seleção de caçada não foi restaurada antes da cena.");
+            type.GetField("checkpoint",flags).SetValue(game,null);
+            object campaign=Read(json.Replace("\"version\":1","\"version\":1,\"difficulty\":2"));
+            type.GetField("checkpoint",flags).SetValue(game,campaign);
+            type.GetMethod("ApplyCheckpointSelection",flags).Invoke(game,null);
+            if((int)type.GetField("campaignDifficulty",flags).GetValue(game)!=2 ||
+               (bool)type.GetField("huntActive",flags).GetValue(game))
+                throw new Exception("A dificuldade da campanha não foi restaurada antes da cena.");
+            type.GetField("checkpoint",flags).SetValue(game,null);
+            type.GetField("campaignDifficulty",flags).SetValue(game,0);
             string encoded=NacarCheckpointCodec.Encode(json);
             if(!NacarCheckpointCodec.TryDecode(encoded,out string decoded) || decoded!=json ||
                !NacarCheckpointCodec.TryDecode(json,out decoded) || decoded!=json ||
