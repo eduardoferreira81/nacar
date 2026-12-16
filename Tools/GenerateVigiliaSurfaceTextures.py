@@ -1,10 +1,15 @@
 """Generate original, seamless pearlstone and panoramic sky textures (numpy, Pillow)."""
 from pathlib import Path
+import argparse
 import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1] / 'Assets' / 'Resources' / 'Environments' / 'Vigilia'
 ROOT.mkdir(parents=True, exist_ok=True)
+parser = argparse.ArgumentParser()
+parser.add_argument('--pearlstone-only', action='store_true',
+                    help='regenerate only the Vigilia pearlstone color and normal maps')
+PEARLSTONE_ONLY = parser.parse_args().pearlstone_only
 rng = np.random.default_rng(2814)
 
 def noise(w, h, nx, ny):
@@ -21,6 +26,8 @@ def noise(w, h, nx, ny):
     return (a*(1-fx)+b*fx)*(1-fy[:,None])+(c*(1-fx)+d*fx)*fy[:,None]
 
 def save(name, rgb):
+    if PEARLSTONE_ONLY and name not in {'vigilia-pearlstone-color.png', 'vigilia-pearlstone-normal.png'}:
+        return
     Image.fromarray(np.uint8(np.clip(rgb, 0, 1)*255), 'RGB').save(ROOT/name)
 
 w=h=1024
@@ -29,17 +36,12 @@ n=sum(noise(w,h,s,s)*a for s,a in [(4,.48),(8,.25),(16,.14),(32,.08),(64,.05)])
 vein=np.exp(-np.abs(np.sin(2*np.pi*(u*3+v*2+n*1.8)))*22)
 shimmer=np.sin(2*np.pi*(u*2-v*3+n*1.3))
 grain=noise(w,h,160,160)-.5
-# Uneven staggered slabs, with subtle joints and cooler pearlstone.
-row=np.floor(v*5)
-row_shift=np.array([0,.47,.18,.69,.34])[row.astype(int)%5]
-sx=(u*4+row_shift)%1; sy=(v*5)%1
-edge=np.minimum(np.minimum(sx,1-sx),np.minimum(sy,1-sy))
-grout=np.clip((.012-edge)*85,0,1)
-base=np.stack([.57+.15*n+.025*shimmer, .60+.15*n+.025*shimmer, .62+.16*n-.015*shimmer],axis=-1)
-base+=vein[...,None]*np.array([.07,.065,.045])+grain[...,None]*.025
-base=base*(1-grout[...,None]*.23)
+# The mesh supplies the cut joints and bevels. Keep the texture on each face
+# as continuous mineral variation so it doesn't print a second paving grid.
+base=np.stack([.60+.15*n+.022*shimmer, .59+.16*n+.018*shimmer, .57+.17*n-.012*shimmer],axis=-1)
+base+=vein[...,None]*np.array([.045,.041,.030])+grain[...,None]*.030
 save('vigilia-pearlstone-color.png',base)
-height=n*.10+vein*.012-grout*.07
+height=n*.12+vein*.007+grain*.008
 dx=(np.roll(height,-1,1)-np.roll(height,1,1))*9
 dy=(np.roll(height,-1,0)-np.roll(height,1,0))*9
 normal=np.stack([-dx,-dy,np.ones_like(dx)],axis=-1)

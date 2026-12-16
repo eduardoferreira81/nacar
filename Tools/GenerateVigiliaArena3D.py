@@ -386,66 +386,86 @@ def causeway():
 
 
 def cut_paving():
-    # Separate beveled stones share one mesh and world-space UVs. The underlying
-    # terrace remains visible in the joints and beyond the carved central lane.
+    # Build individually beveled flagstones from jittered Voronoi cells.
+    # The continuous terrace and recessed mortar bed remain beneath them.
     rng=random.Random(9071)
-    verts=[]; faces=[]
-    # A dark bed makes the narrow joints read as recessed mortar.
+    min_x,max_x=-15.8,15.8
+    min_y,max_y=-37.0,81.0
+    columns,rows=18,68
+    cell_width=(max_x-min_x)/columns
+    cell_depth=(max_y-min_y)/rows
+    sites=[]
+    for row in range(rows):
+        for column in range(columns):
+            x=min_x+cell_width*(column+.5)+rng.uniform(-cell_width*.30,cell_width*.30)
+            y=min_y+cell_depth*(row+.5)+rng.uniform(-cell_depth*.30,cell_depth*.30)
+            sites.append(Vector((x,y)))
+
+    def clip_cell(polygon,normal,limit):
+        clipped=[]
+        if not polygon: return clipped
+        previous=polygon[-1]
+        previous_distance=normal.dot(previous)-limit
+        for current in polygon:
+            current_distance=normal.dot(current)-limit
+            previous_inside=previous_distance<=0.0
+            current_inside=current_distance<=0.0
+            if previous_inside!=current_inside:
+                denominator=previous_distance-current_distance
+                amount=previous_distance/denominator if abs(denominator)>1e-8 else 0.0
+                clipped.append(previous.lerp(current,amount))
+            if current_inside: clipped.append(current)
+            previous=current
+            previous_distance=current_distance
+        return clipped
+
+    # A dark bed makes the varied joints read as recessed mortar.
     bed=bpy.data.meshes.new("Pearlstone mortar bed")
-    bed.from_pydata([(-15.8,-37,.041),(15.8,-37,.041),(15.8,81,.041),(-15.8,81,.041)],[],[(0,1,2,3)])
+    bed.from_pydata([(min_x,min_y,.041),(max_x,min_y,.041),(max_x,max_y,.041),(min_x,max_y,.041)],[],[(0,1,2,3)])
     bed.materials.append(MATS["Basalt"]); bed.update()
     bed_obj=bpy.data.objects.new("Terrace • recessed mortar",bed)
     bpy.context.collection.objects.link(bed_obj)
-    y=-37.0
-    while y<81.0:
-        depth=rng.uniform(.72,1.02)
-        x=-15.8-rng.uniform(0,1.3)
-        while x<15.8:
-            width=rng.uniform(1.05,1.85)
-            x0=max(-15.8,x)+.012; x1=min(15.8,x+width)-.012
-            y0=y+.012; y1=min(81.0,y+depth)-.012
-            if x1-x0>.12 and y1-y0>.12:
-                corner=rng.uniform(.025,.065)
-                outline=[(x0+corner,y0),(x1-corner,y0),(x1,y0+corner),(x1,y1-corner),
-                         (x1-corner,y1),(x0+corner,y1),(x0,y1-corner),(x0,y0+corner)]
-                cx=(x0+x1)/2; cy=(y0+y1)/2
-                top=.054+rng.uniform(-.002,.002)
-                first=len(verts)
-                for px,py in outline: verts.append((px,py,.0355))
-                for px,py in outline:
-                    dx=px-cx; dy=py-cy
-                    verts.append((px-math.copysign(.004,dx),py-math.copysign(.004,dy),top))
-                for i in range(8):
-                    j=(i+1)%8
-                    faces.append((first+i,first+j,first+8+j,first+8+i))
-                faces.append(tuple(first+8+i for i in range(8)))
-            x+=width
-        y+=depth
-    mesh=bpy.data.meshes.new("Hand-cut pearlstone slabs")
-    mesh.from_pydata(verts,[],faces); mesh.materials.append(MATS["Courtyard"]); mesh.update()
-    uv=mesh.uv_layers.new(name="Pearlstone scale")
-    for loop in mesh.loops:
-        v=mesh.vertices[loop.vertex_index].co
-        uv.data[loop.index].uv=(v.x*.23+.5,v.y*.23+.5)
-    obj=bpy.data.objects.new("Terrace • individually beveled pearlstone slabs",mesh)
-    bpy.context.collection.objects.link(obj)
-    # Small glazed inlays mark the edges of the central lane. All ornaments
-    # are batched into one mesh, and sit just above the stone surface.
+
     verts=[]; faces=[]
-    for side in (-1,1):
-        for i in range(42):
-            x=side*6.8; y=-35+i*2.05
-            for radius in (.20,.34):
-                start=len(verts)
-                for r in (radius,radius-.035):
-                    for dx,dy in ((0,-1.6),(1,0),(0,1.6),(-1,0)):
-                        verts.append((x+dx*r,y+dy*r,.058))
-                for j in range(4):
-                    k=(j+1)%4
-                    faces.append((start+j,start+k,start+4+k,start+4+j))
-    mesh=bpy.data.meshes.new("Glazed tide inlays")
-    mesh.from_pydata(verts,[],faces); mesh.materials.append(MATS["GlazedNacre"]); mesh.update()
-    obj=bpy.data.objects.new("Terrace • glazed tide inlays",mesh)
+    for site_index,site in enumerate(sites):
+        row=site_index//columns
+        column=site_index%columns
+        polygon=[Vector((min_x,min_y)),Vector((max_x,min_y)),
+                 Vector((max_x,max_y)),Vector((min_x,max_y))]
+        for other_row in range(max(0,row-1),min(rows-1,row+1)+1):
+            for other_column in range(max(0,column-1),min(columns-1,column+1)+1):
+                other_index=other_row*columns+other_column
+                if other_index==site_index: continue
+                other=sites[other_index]
+                normal=2.0*(other-site)
+                limit=other.dot(other)-site.dot(site)
+                polygon=clip_cell(polygon,normal,limit)
+                if len(polygon)<3: break
+            if len(polygon)<3: break
+        if len(polygon)<3: continue
+
+        center=sum(polygon,Vector((0,0)))/len(polygon)
+        inset=rng.uniform(.994,.998)
+        outline=[center+(point-center)*inset for point in polygon]
+        top_y=.053+rng.uniform(-.003,.009)
+        first=len(verts)
+        for point in outline: verts.append((point.x,point.y,.041))
+        for point in outline:
+            inner=center+(point-center)*.987
+            verts.append((inner.x,inner.y,top_y))
+        count=len(outline)
+        for i in range(count):
+            j=(i+1)%count
+            faces.append((first+i,first+j,first+count+j,first+count+i))
+        faces.append(tuple(first+count+i for i in range(count)))
+
+    mesh=bpy.data.meshes.new("Jittered Voronoi pearlstone flags")
+    mesh.from_pydata(verts,[],faces); mesh.materials.append(MATS["Courtyard"]); mesh.update()
+    uv=mesh.uv_layers.new(name="Continuous pearlstone mineral grain")
+    for loop in mesh.loops:
+        point=mesh.vertices[loop.vertex_index].co
+        uv.data[loop.index].uv=(point.x*.23+.5,point.y*.23+.5)
+    obj=bpy.data.objects.new("Terrace • individually beveled irregular flagstones",mesh)
     bpy.context.collection.objects.link(obj)
 
 
