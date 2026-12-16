@@ -16,3 +16,5 @@ BuildNacarStudioRig.py cria um esqueleto de estudo com pesos automáticos. A rev
 Os pontos do esqueleto foram ajustados à anatomia da base. pose-study.png mostra uma pose de teste. Os pesos e as roupas ainda precisam de revisão artística.
 
 O estudo separado do astrolábio inclui haste, anéis e pérola. BuildNemiAstrolabeStudy.py reconstrói o objeto editável. Ainda falta ajustar a empunhadura à mão e integrar ao personagem.
+
+ExportNacarStudioStudy.py gera um FBX de estudo com Idle e Cast. A reimportação no Blender confirmou malhas, esqueleto e ações. O FBX ainda não contém o figurino final nem foi validado na Unity.
