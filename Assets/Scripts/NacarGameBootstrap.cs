@@ -2779,6 +2779,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         NacarRegionalAtmosphere.Build(string.IsNullOrWhiteSpace(region.horizonStyle)?region.key:region.horizonStyle,instance.transform);
         NacarScenicMotion.Build(region.key,instance.transform);
         NacarRegionalInlays.Build(region.key,instance.transform);
+        if(region.key=="vigilia") NacarVigiliaEngraving.Build(instance.transform);
         instance.SetActive(false);
         regionalArenaModels[region.key]=instance;
         if(!string.IsNullOrWhiteSpace(region.horizonPrefabResource))
@@ -7624,7 +7625,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         VisualActor actor=actors.FirstOrDefault(item=>item.id==heroId && !item.enemy);
         if(actor==null || actor.root==null) return;
         Animator animator=actor.root.GetComponentInChildren<Animator>(true);
-        if(animator!=null && animator.runtimeAnimatorController!=null) animator.SetTrigger(hero.skillAnimationTrigger);
+        if(animator!=null && animator.runtimeAnimatorController!=null)
+            animator.SetTrigger(animator.runtimeAnimatorController.name=="NemiPrototype" ? "Cast" : hero.skillAnimationTrigger);
     }
     private void PlayEnemyAttackAnimation(int enemyId)
     {
@@ -7632,7 +7634,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         VisualActor actor=actors.FirstOrDefault(item=>item.id==enemyId && item.enemy);
         if(actor==null || actor.root==null) return;
         Animator animator=actor.root.GetComponentInChildren<Animator>(true);
-        if(animator!=null && animator.runtimeAnimatorController!=null) animator.SetTrigger("Attack");
+        if(animator!=null && animator.runtimeAnimatorController!=null)
+            animator.SetTrigger(animator.runtimeAnimatorController.name=="NemiPrototype" ? "Cast" : "Attack");
     }
 
     private int HealingTarget()
