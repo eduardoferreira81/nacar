@@ -152,7 +152,9 @@ def add_mantle(arm, source):
         for r in range(rows):
             for c in range(cols):
                 a=start+r*(cols+1)+c
-                faces.append((a,a+1,a+cols+2,a+cols+1))
+                face=(a,a+1,a+cols+2,a+cols+1)
+                # The mirrored panel needs opposite winding for outward normals.
+                faces.append(tuple(reversed(face)) if side>0 else face)
     rig_mesh('NemiMantleTidecoat',verts,faces)
     verts,faces=[],[]
     for side in (-1,1):

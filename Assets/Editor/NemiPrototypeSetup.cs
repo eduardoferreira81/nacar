@@ -42,7 +42,8 @@ public static class NemiPrototypeSetup
         var ivory=EnsureTintMaterial("NemiCoatIvory",new Color(.78f,.72f,.59f),.06f,.47f);
         if(weave!=null && weaveNormal!=null)
         {
-            ivory.SetTexture("_MainTex",weave);
+            ivory.color=Color.white;
+            ivory.SetTexture("_MainTex",AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"NemiCoatWeave.png"));
             ivory.SetTexture("_BumpMap",weaveNormal);
             ivory.SetFloat("_BumpScale",.45f);
             ivory.EnableKeyword("_NORMALMAP");
