@@ -6557,7 +6557,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 representativeRoot.SetParent(modelParent,false);
                 representativeRoot.localPosition=position;
                 var model=Instantiate(prototype,representativeRoot,false).transform;
-                ApplyRepresentativeSurface(model);
+                ApplyRepresentativeSurface(model,h.color,false);
                 model.localPosition=Vector3.zero;
                 model.localRotation=Quaternion.identity;
                 model.localScale=Vector3.one;
@@ -6794,7 +6794,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         return illustratedShadowTexture;
     }
 
-    private static void ApplyRepresentativeSurface(Transform model)
+    private static void ApplyRepresentativeSurface(Transform model,Color identity,bool hostile)
     {
         var animation=model.GetComponentInChildren<Animator>(true);
         if(animation!=null)
@@ -6834,6 +6834,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             {
                 var hair=Resources.Load<Material>("Characters/Models/NemiFinal/NemiHair");
                 if(hair!=null) renderer.sharedMaterials=new[]{hair};
+                if(hostile) renderer.enabled=false;
                 continue;
             }
             if(renderer.gameObject.name.Contains("NemiMantle"))
@@ -6841,11 +6842,22 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 string name=(renderer.gameObject.name.Contains("Trim") || renderer.gameObject.name.Contains("Clasp"))?"NemiMantleTrim":"NemiMantle";
                 var fabric=Resources.Load<Material>("Characters/Models/NemiFinal/"+name);
                 if(fabric!=null) renderer.sharedMaterials=new[]{fabric};
+                if(hostile) { renderer.enabled=false; continue; }
+                if(name=="NemiMantle")
+                {
+                    var clothTint=new MaterialPropertyBlock();
+                    clothTint.SetColor("_Color",hostile?new Color(.85f,.22f,.15f):Color.Lerp(Color.white,identity,.48f));
+                    renderer.SetPropertyBlock(clothTint);
+                }
                 continue;
             }
             var materials=renderer.sharedMaterials;
             for(int i=0;i<materials.Length;i++) materials[i]=surface;
             renderer.sharedMaterials=materials;
+            var tint=new MaterialPropertyBlock();
+            tint.SetColor("_Color",hostile?new Color(.91f,.64f,.53f):
+                Color.Lerp(Color.white,identity,.38f));
+            renderer.SetPropertyBlock(tint);
         }
     }
     private VisualActor BuildEnemyModel(int id,Vector3 position)
@@ -6857,7 +6869,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             var representativeRoot=new GameObject("Inimigo 3D de teste - "+EnemyName(id)).transform;
             representativeRoot.SetParent(arenaWorld.transform,false); representativeRoot.localPosition=position;
             var model=Instantiate(representative,representativeRoot,false).transform;
-            ApplyRepresentativeSurface(model);
+            ApplyRepresentativeSurface(model,new Color(.85f,.22f,.15f),true);
             var renderers=model.GetComponentsInChildren<Renderer>(true);
             if(renderers.Length>0)
             {

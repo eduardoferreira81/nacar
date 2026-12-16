@@ -34,6 +34,8 @@ public static class NacarRepresentativeBattleChecks
             var actors=(IList)Get("actors");
             if(actors.Count!=5) throw new Exception("Formação de cinco atores ausente.");
             var actorType=type.GetNestedType("VisualActor",BindingFlags.NonPublic);
+            Color? firstTint=null;
+            bool distinct=false;
             foreach(object actor in actors)
             {
                 var root=(Transform)actorType.GetField("root").GetValue(actor);
@@ -44,6 +46,16 @@ public static class NacarRepresentativeBattleChecks
                    animator==null || animator.runtimeAnimatorController==null)
                     throw new Exception("Ator "+root.name+" skin="+skin+" bones="+(skin==null?0:skin.bones.Length)+" material="+(skin==null?null:skin.sharedMaterial)+" animator="+animator+" controller="+(animator==null?null:animator.runtimeAnimatorController)+" vertices="+(skin==null?0:skin.sharedMesh.vertexCount)+" texture="+Resources.Load<Texture2D>("Characters/Models/NemiFinal/NemiAlbedo"));
                 if(skin.sharedMesh.vertexCount>120000) throw new Exception("Orçamento de vértices excedido.");
+                var properties=new MaterialPropertyBlock();
+                skin.GetPropertyBlock(properties);
+                Color tint=properties.GetColor("_Color");
+                if(!firstTint.HasValue) firstTint=tint;
+                else if(tint!=firstTint.Value) distinct=true;
+                bool hostile=(bool)actorType.GetField("enemy").GetValue(actor);
+                var hairRenderer=root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                    .FirstOrDefault(r=>r.gameObject.name=="NemiHair");
+                if(hairRenderer!=null && hairRenderer.enabled==hostile)
+                    throw new Exception("Silhueta inimiga não diferenciada.");
                 if(root.GetComponentsInChildren<Renderer>(true).Length<2)
                     throw new Exception("Astrolábio ausente.");
                 foreach(string part in new[]{"NemiMantle","NemiMantleTrim","NemiMantleYoke","NemiMantleClasp"})
@@ -71,6 +83,7 @@ public static class NacarRepresentativeBattleChecks
                 if((bool)actorType.GetField("attackModified").GetValue(actor))
                     throw new Exception("Pose não restaurada.");
             }
+            if(!distinct) throw new Exception("Identidades de combate sem variação de material.");
             Debug.Log("NACAR_REPRESENTATIVE_BATTLE_PASSED");
         }
         catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }
