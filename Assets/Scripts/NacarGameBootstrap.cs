@@ -220,6 +220,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public int speed;
         public string slot;
         public int upgrade;
+        public bool locked;
         // -1 means bag, -2 preserves account-wide bonuses from older saves.
         public int equippedHero = -1;
     }
@@ -1661,11 +1662,24 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             skillCooldown[h.id] = 0;
             wardPoints[h.id] = 0;
         }
+        string savedRelicsV6 = PlayerPrefs.GetString("nacar_relics_v6", "");
         string savedRelicsV5 = PlayerPrefs.GetString("nacar_relics_v5", "");
         string savedRelicsV4 = PlayerPrefs.GetString("nacar_relics_v4", "");
         string savedRelicsV3 = string.IsNullOrEmpty(savedRelicsV4)?PlayerPrefs.GetString("nacar_relics_v3", ""):savedRelicsV4;
         string savedRelics = PlayerPrefs.GetString("nacar_relics_v2", "");
-        if (!string.IsNullOrEmpty(savedRelicsV5))
+        if (PlayerPrefs.HasKey("nacar_relics_v6"))
+        {
+            foreach(string entry in savedRelicsV6.Split('|'))
+            {
+                if(!NacarEquipmentRules.TryDecodeLocked(entry,out string name,out string rarity,
+                    out var piece,out int owner,out int upgrade,out bool locked) || !rarityRates.Any(r=>r.name==rarity)) continue;
+                if(owner!=-2 && (!owned.Contains(owner) || relics.Any(r=>r.equippedHero==owner && r.slot==piece.slot))) owner=-1;
+                relics.Add(new Relic{id=relics.Count,name=name,rarity=rarity,attack=piece.attack,health=piece.health,
+                    speed=piece.speed,slot=piece.slot,equippedHero=owner,upgrade=upgrade,locked=locked,
+                    detail=RelicDetail(piece.attack,piece.health,piece.speed)});
+            }
+        }
+        else if (!string.IsNullOrEmpty(savedRelicsV5))
         {
             foreach(string entry in savedRelicsV5.Split('|'))
             {
@@ -1842,7 +1856,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         foreach(Hero h in Roster)
             foreach(string prefix in new[]{"nacar_level_","nacar_xp_","nacar_rank_","nacar_ascension_","nacar_skill_"}) integerKeys.Add(prefix+h.id);
         for(int i=1;i<=CampaignRegions.Length*StagesPerRegion;i++) integerKeys.Add("nacar_stage_stars_"+i.ToString("D4"));
-        stringKeys.AddRange(new[]{"nacar_energy_tick","nacar_owned","nacar_crew","nacar_relic_attack","nacar_relics_v2","nacar_relics_v3","nacar_relics_v4","nacar_relics_v5"});
+        stringKeys.AddRange(new[]{"nacar_energy_tick","nacar_owned","nacar_crew","nacar_relic_attack","nacar_relics_v2","nacar_relics_v3","nacar_relics_v4","nacar_relics_v5","nacar_relics_v6"});
         stringKeys.Add("nacar_favorites");
         stringKeys.Add("nacar_battle_checkpoint");
         for(int i=0;i<NacarFormationPresets.Count;i++) stringKeys.Add("nacar_formation_"+i);
@@ -1916,6 +1930,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PlayerPrefs.SetString("nacar_relics_v3", string.Join("|", relics.Select(x => x.id + ":" + x.name + ":" + x.rarity + ":" + x.attack + ":" + x.health + ":" + (x.slot ?? "Legado") + ":" + x.equippedHero).ToArray()));
         PlayerPrefs.SetString("nacar_relics_v4", string.Join("|", relics.Select(x => NacarEquipmentRules.Encode(x.id,x.name,x.rarity,x.attack,x.health,x.slot,x.equippedHero,x.speed)).ToArray()));
         PlayerPrefs.SetString("nacar_relics_v5",string.Join("|",relics.Select(x=>NacarEquipmentRules.EncodeUpgraded(x.id,x.name,x.rarity,EquipmentPiece(x),x.equippedHero,x.upgrade)).ToArray()));
+        PlayerPrefs.SetString("nacar_relics_v6",string.Join("|",relics.Select(x=>NacarEquipmentRules.EncodeLocked(x.id,x.name,x.rarity,EquipmentPiece(x),x.equippedHero,x.upgrade,x.locked)).ToArray()));
         foreach (var pair in levels) PlayerPrefs.SetInt("nacar_level_" + pair.Key, pair.Value);
         foreach (var pair in xp) PlayerPrefs.SetInt("nacar_xp_" + pair.Key, pair.Value);
         foreach (var pair in ranks) PlayerPrefs.SetInt("nacar_rank_" + pair.Key, pair.Value);
@@ -5842,7 +5857,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private IEnumerable<NacarRelicInventory.Entry> RelicEntries()
     {
         return relics.Select((r,i)=>new NacarRelicInventory.Entry
-        {index=i,owner=r.equippedHero,upgrade=r.upgrade,attack=r.attack,health=r.health,speed=r.speed,slot=r.slot,rarity=r.rarity});
+        {index=i,owner=r.equippedHero,upgrade=r.upgrade,attack=r.attack,health=r.health,speed=r.speed,slot=r.slot,rarity=r.rarity,locked=r.locked});
     }
 
     private void ConfirmBulkSalvage()
@@ -5891,7 +5906,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(index<0 || index>=relics.Count) return;
         Relic relic=relics[index];
         int value=NacarEquipmentRules.SalvageValue(relic.rarity,relic.upgrade);
-        if(!NacarEquipmentRules.CanSalvage(relic.slot,relic.equippedHero) || value<=0) return;
+        if(relic.locked || !NacarEquipmentRules.CanSalvage(relic.slot,relic.equippedHero) || value<=0) return;
         string name=relic.name;
         relics.RemoveAt(index);
         for(int i=0;i<relics.Count;i++) relics[i].id=i;
@@ -6086,7 +6101,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             Position(name.rectTransform,new Vector2(0,.55f),new Vector2(1,1),new Vector2(0,1),new Vector2(14,0),new Vector2(-12,-8));
             Relic relic=relics[index];
             var detail=MakeText(card.transform,"Relic detail",13,gold,TextAnchor.MiddleLeft,FontStyle.Normal); detail.text=relic.slot=="Legado"?relic.detail:"ESPAÇO "+relic.slot+"  ·  "+relic.detail;
-            Position(detail.rectTransform,new Vector2(0,.30f),new Vector2(1,.52f),new Vector2(0,1),new Vector2(14,0),new Vector2(-12,0));
+            Position(detail.rectTransform,new Vector2(0,.30f),new Vector2(.72f,.52f),new Vector2(0,1),new Vector2(14,0),new Vector2(-4,0));
+            var protect=MakeButton(card.transform,relic.locked?"DESTRAVAR":"TRAVAR",relic.locked?new Color(.43f,.34f,.19f):new Color(.13f,.25f,.27f),gold,10,()=>
+            {
+                if(index<0 || index>=relics.Count) return;
+                relics[index].locked=!relics[index].locked;
+                SaveGame(); RenderPage();
+            });
+            protect.interactable=relic.slot!="Legado";
+            Position(protect.GetComponent<RectTransform>(),new Vector2(.74f,.32f),new Vector2(.96f,.54f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
             string state=relic.equippedHero==-2?"BÔNUS LEGADO":relic.equippedHero==selectedHero?"REMOVER":relic.equippedHero>=0?"USADO · "+Roster[relic.equippedHero].name:"EQUIPAR";
             var action=MakeButton(card.transform,state,new Color(.16f,.34f,.34f),ink,11,()=>{pendingRelic=index;RenderPage();});
             action.interactable=relic.equippedHero!=-2;
@@ -6098,7 +6121,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             var salvage=MakeButton(card.transform,"DESMONTAR",new Color(.40f,.25f,.20f),ink,9,()=>{pendingRelicSalvage=index;RenderPage();});
             var salvageText=salvage.GetComponentInChildren<Text>();
             if(salvageText!=null) { salvageText.resizeTextForBestFit=true; salvageText.resizeTextMinSize=7; salvageText.resizeTextMaxSize=9; }
-            salvage.interactable=NacarEquipmentRules.CanSalvage(relic.slot,relic.equippedHero) && NacarEquipmentRules.SalvageValue(relic.rarity,relic.upgrade)>0;
+            salvage.interactable=!relic.locked && NacarEquipmentRules.CanSalvage(relic.slot,relic.equippedHero) && NacarEquipmentRules.SalvageValue(relic.rarity,relic.upgrade)>0;
             Position(salvage.GetComponent<RectTransform>(),new Vector2(.73f,.02f),new Vector2(.96f,.29f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         }
         if(bulkSalvageOpen) RenderBulkSalvage();

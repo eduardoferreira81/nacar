@@ -12,6 +12,25 @@ public static class NacarEquipmentRules
     }
 
     public const int MaxUpgrade=5;
+    // Locked pieces remain equipable and upgradeable, but cannot be dismantled.
+    public static string EncodeLocked(int id,string name,string rarity,Piece piece,int owner,int level,bool locked)
+    { return EncodeUpgraded(id,name,rarity,piece,owner,level)+(locked?":1":":0"); }
+
+    public static bool TryDecodeLocked(string entry,out string name,out string rarity,out Piece piece,out int owner,out int level,out bool locked)
+    {
+        locked=false;
+        if(entry!=null)
+        {
+            string[] fields=entry.Split(':');
+            if(fields.Length==10)
+            {
+                if(fields[9]!="0" && fields[9]!="1") { name=rarity=null; piece=default(Piece); owner=level=0; return false; }
+                locked=fields[9]=="1";
+                entry=string.Join(":",fields.Take(9).ToArray());
+            }
+        }
+        return TryDecodeUpgraded(entry,out name,out rarity,out piece,out owner,out level);
+    }
     // Salvage returns a fraction of the box price plus part of invested upgrades.
     public static int SalvageValue(string rarity,int upgrade)
     {

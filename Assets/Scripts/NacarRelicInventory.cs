@@ -6,13 +6,14 @@ public static class NacarRelicInventory
     public struct Entry
     {
         public int index,owner,upgrade,attack,health,speed;
+        public bool locked;
         public string slot,rarity;
     }
 
     // Only unequipped, unupgraded pieces are eligible for bulk salvage.
     public static List<int> SalvageCandidates(IEnumerable<Entry> entries,int maxRarity)
     {
-        return entries.Where(e=>NacarEquipmentRules.CanSalvage(e.slot,e.owner) && e.upgrade==0 &&
+        return entries.Where(e=>!e.locked && NacarEquipmentRules.CanSalvage(e.slot,e.owner) && e.upgrade==0 &&
             NacarCollectionRules.RarityOrder(e.rarity)>=0 &&
             NacarCollectionRules.RarityOrder(e.rarity)<=maxRarity &&
             NacarEquipmentRules.SalvageValue(e.rarity,e.upgrade)>0)
