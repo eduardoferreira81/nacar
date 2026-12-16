@@ -139,8 +139,10 @@ def add_mantle(arm, source):
     def coat_point(side,u,t):
         angle=side*(.38+u*2.68)
         fold=.018*math.sin(u*math.pi*8+t*.8)*t
-        rx=.235+.11*t+fold
-        ry=.16+.13*t+fold
+        # Fit the waist before letting the panels flare over the hips.
+        flare=t*t*(3-2*t)
+        rx=.175+.17*flare+fold
+        ry=.115+.175*flare+fold
         return Vector((rx*math.sin(angle),.018-ry*math.cos(angle),
                        1.12-.65*t+.055*t*t*math.cos(u*math.pi*2)))
     for side in (-1,1):

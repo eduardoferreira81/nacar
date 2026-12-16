@@ -6888,7 +6888,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             }
             if(renderer.gameObject.name.Contains("NemiMantle"))
             {
-                string name=(renderer.gameObject.name.Contains("Trim") || renderer.gameObject.name.Contains("Clasp"))?"NemiMantleTrim":"NemiMantle";
+                string name=(renderer.gameObject.name.Contains("Trim") || renderer.gameObject.name.Contains("Clasp"))?"NemiMantleTrim":
+                    renderer.gameObject.name.Contains("Tidecoat")?"NemiCoatIvory":"NemiMantle";
                 var fabric=Resources.Load<Material>("Characters/Models/NemiFinal/"+name);
                 if(fabric!=null) renderer.sharedMaterials=new[]{fabric};
                 if(hostile) { renderer.enabled=false; continue; }

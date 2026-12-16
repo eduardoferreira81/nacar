@@ -39,8 +39,13 @@ public static class NemiPrototypeSetup
             weaveImporter.SaveAndReimport();
         }
         var weaveNormal=AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"NemiWeaveNormal.png");
+        var ivory=EnsureTintMaterial("NemiCoatIvory",new Color(.78f,.72f,.59f),.06f,.47f);
         if(weave!=null && weaveNormal!=null)
         {
+            ivory.SetTexture("_MainTex",weave);
+            ivory.SetTexture("_BumpMap",weaveNormal);
+            ivory.SetFloat("_BumpScale",.45f);
+            ivory.EnableKeyword("_NORMALMAP");
             mantle.color=Color.white;
             mantle.SetTexture("_MainTex",weave);
             mantle.SetTexture("_BumpMap",weaveNormal);
@@ -97,6 +102,8 @@ public static class NemiPrototypeSetup
                     renderer.gameObject.name.Contains("NemiShellArmor")?EnsureTintMaterial("NemiShellPearl",new Color(.72f,.63f,.48f),.42f,.56f):
                     (renderer.gameObject.name.Contains("NemiHair") || renderer.gameObject.name.Contains("NemiBrows"))?hair:
                     (renderer.gameObject.name.Contains("NemiMantleTrim") || renderer.gameObject.name.Contains("NemiMantleClasp"))?trim:
+                    renderer.gameObject.name.Contains("NemiMantleTidecoatTrim")?trim:
+                    renderer.gameObject.name.Contains("NemiMantleTidecoat")?ivory:
                     renderer.gameObject.name.Contains("NemiMantle")?mantle:mat;
                 renderer.sharedMaterials=renderer.sharedMaterials.Select(m=>surface).ToArray();
             }
