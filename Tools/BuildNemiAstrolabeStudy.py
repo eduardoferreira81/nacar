@@ -35,6 +35,20 @@ for i in range(24):
  tube('Graduação',[(r*math.cos(a),0,1.08+r*math.sin(a)) for r in (.218,.245)],.004,'edge')
 parts.append(g.sphere('Pérola central',(0,0,1.08),(.085,.085,.11),'stone','hand.R'))
 parts.append(g.sphere('Contrapeso',(0,0,-1.13),(.054,.054,.082),'bronze','hand.R'))
+# Eight radial mounts and a compass rose frame the central pearl.
+for i in range(8):
+ a=math.tau*i/8
+ def radial(r,y=0):
+  return (r*math.cos(a),y,1.08+r*math.sin(a))
+ tube('Raio da rosa', [radial(r,-.012) for r in (.095,.135,.17)],.006,'edge')
+ parts.append(g.sphere('Cravação',radial(.25),(.018,.018,.018),'bronze','hand.R',12,8))
+# Engraved grip with alternating collars and small pearl studs.
+for i in range(6):
+ z=-.14+i*.047
+ pts=[(.039*math.cos(math.tau*j/32),.039*math.sin(math.tau*j/32),z) for j in range(33)]
+ tube('Anel do punho',pts,.005,'edge')
+for side in (-1,1):
+ parts.append(g.sphere('Cravação do punho',(side*.037,0,0),(.011,.012,.024),'stone','hand.R',12,8))
 bpy.ops.object.select_all(action='DESELECT')
 for o in parts: o.select_set(True)
 bpy.context.view_layer.objects.active=parts[0]

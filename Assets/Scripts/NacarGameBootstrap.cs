@@ -6872,11 +6872,22 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 float characterHeight=0f;
                 foreach(var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                     characterHeight=Mathf.Max(characterHeight,skin.bounds.size.y);
-                float factor=characterHeight*.52f/Mathf.Max(.001f,length);
+                // The instrument's authored origin is the grip. Preserve it
+                // at the palm while orienting the shaft in world space.
+                float factor=characterHeight*1.05f/Mathf.Max(.001f,length);
                 prop.localScale*=factor;
-                bounds=pieces[0].bounds;
-                foreach(var piece in pieces) bounds.Encapsulate(piece.bounds);
-                prop.position+=hand.position-bounds.center;
+                prop.position=hand.position;
+                var meshFilter=prop.GetComponentInChildren<MeshFilter>(true);
+                if(meshFilter!=null && meshFilter.sharedMesh!=null)
+                {
+                    Vector3 extent=meshFilter.sharedMesh.bounds.size;
+                    Vector3 shaft=extent.x>extent.y && extent.x>extent.z?Vector3.right:
+                        extent.z>extent.y?Vector3.forward:Vector3.up;
+                    Vector3 direction=meshFilter.transform.TransformDirection(shaft);
+                    // FBX axis conversion reverses the authored shaft axis.
+                    if(Vector3.Dot(direction,Vector3.up)>0) direction=-direction;
+                    prop.rotation=Quaternion.Euler(0f,0f,12f)*Quaternion.FromToRotation(direction,Vector3.up)*prop.rotation;
+                }
             }
         }
         var surface=Resources.Load<Material>("Characters/Models/NemiFinal/NemiSurface");
