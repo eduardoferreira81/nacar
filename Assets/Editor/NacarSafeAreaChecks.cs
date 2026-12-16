@@ -24,6 +24,16 @@ public static class NacarSafeAreaChecks
             Rect actions=NacarBattleLayout.Actions(true),roster=NacarBattleLayout.Roster(true);
             if(actions.Overlaps(roster) || actions.xMin<0 || roster.xMax>1 || roster.yMax>.5f)
                 throw new Exception("Painéis compactos se sobrepõem.");
+            for(int i=0;i<4;i++)
+            {
+                Rect quick=NacarBattleLayout.WideQuickControl(i);
+                if(quick.xMin<0 || quick.xMax>1 || quick.Overlaps(NacarBattleLayout.Actions(false)) ||
+                   quick.Overlaps(NacarBattleLayout.Roster(false)))
+                    throw new Exception("Controle rápido fora da área disponível: "+quick);
+                for(int j=0;j<i;j++)
+                    if(quick.Overlaps(NacarBattleLayout.WideQuickControl(j)))
+                        throw new Exception("Controles rápidos sobrepostos.");
+            }
             foreach(bool compact in new[]{false,true})
             foreach(float height in new[]{360f,480f,720f})
             {

@@ -9,7 +9,7 @@ public static class NacarBattleLayout
 
     public static Rect Actions(bool compact)
     {
-        return compact?Rect.MinMaxRect(.04f,.13f,.96f,.35f):Rect.MinMaxRect(.50f,.13f,.96f,.45f);
+        return compact?Rect.MinMaxRect(.04f,.13f,.96f,.35f):Rect.MinMaxRect(.50f,.13f,.96f,.40f);
     }
 
     public static Rect Roster(bool compact)
@@ -29,6 +29,13 @@ public static class NacarBattleLayout
         int col=index%2, line=index/2;
         float left=.55f+col*.205f, bottom=.47f+line*.065f;
         return Rect.MinMaxRect(left,bottom,left+.19f,bottom+.055f);
+    }
+
+    // Wide screens keep the common controls in a single row above actions.
+    public static Rect WideQuickControl(int index)
+    {
+        float left=.50f+index*.116f;
+        return Rect.MinMaxRect(left,.415f,left+.112f,.48f);
     }
 
     // On touch devices reserve a minimum canvas-space target height. The

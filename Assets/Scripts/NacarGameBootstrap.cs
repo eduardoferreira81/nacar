@@ -958,6 +958,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private NacarBattlePerformance performance=new NacarBattlePerformance();
     private readonly List<string> combatHistory=new List<string>();
     private bool combatHistoryOpen;
+    private bool battleOptionsOpen;
     private int combatHistoryPage;
     [Serializable]
     private sealed class BattleCheckpoint
@@ -1221,7 +1222,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             pendingShopOffer>=0 || pendingRecruit>=0 || pendingRelic>=0 || pendingRelicUpgrade>=0 ||
             pendingRelicSalvage>=0 || bulkSalvageOpen || bestSetOpen || sweepConfirmation || formationPresetsOpen ||
             pendingTraining>=0 || pendingPromotion>=0 || pendingAscension>=0 || pendingSkillUpgrade>=0 || comparisonCandidate>=0 || campaignStoryOpen ||
-            targetPickerOpen || supportPickerOpen || combatHistoryOpen || codexSelected>=0;
+            targetPickerOpen || supportPickerOpen || combatHistoryOpen || battleOptionsOpen || codexSelected>=0;
         if(!Input.GetKeyDown(KeyCode.Escape))
         {
             if(!NacarNavigationRules.CanUseBattleShortcut(page==Page.Expedition && battleStarted,modal,autoBattle,
@@ -1251,7 +1252,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 pendingRelic=-1; pendingRelicUpgrade=-1; pendingRelicSalvage=-1; bulkSalvageOpen=false; bestSetOpen=false;
                 sweepConfirmation=false; formationPresetsOpen=false; pendingTraining=-1; pendingPromotion=-1; pendingAscension=-1;
                 pendingSkillUpgrade=-1; comparisonCandidate=-1; targetPickerOpen=false; supportPickerOpen=false;
-                supportTarget=-1; combatHistoryOpen=false; codexSelected=-1; campaignStoryOpen=false;
+                supportTarget=-1; combatHistoryOpen=false; battleOptionsOpen=false; codexSelected=-1; campaignStoryOpen=false;
                 RenderPage(); return;
             case 2: ChangePage(pageBeforeSettings); return;
             case 3: OpenAudioSettings(); return;
@@ -1261,7 +1262,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void HandleBattleTargetInput()
     {
-        if(page!=Page.Expedition || !battleStarted || victoryPending || enemyPhase || playerResolving || targetPickerOpen || supportPickerOpen || combatHistoryOpen || gameCamera==null) return;
+        if(page!=Page.Expedition || !battleStarted || victoryPending || enemyPhase || playerResolving || targetPickerOpen || supportPickerOpen || combatHistoryOpen || battleOptionsOpen || gameCamera==null) return;
         Vector2 point;
         if(Input.touchCount>0)
         {
@@ -1322,7 +1323,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void UpdateBattleNameplates()
     {
         if(canvas==null || gameCamera==null) return;
-        bool visible=page==Page.Expedition && battleStarted && !victoryPending && !targetPickerOpen && !supportPickerOpen;
+        bool visible=page==Page.Expedition && battleStarted && !victoryPending && !targetPickerOpen && !supportPickerOpen && !battleOptionsOpen;
         if(!visible)
         {
             foreach(var plate in battleNameplates.Values)
@@ -3397,6 +3398,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(next==Page.Campaign) journeyGuideStep=NacarJourneyGuide.AfterAtlas(journeyGuideStep);
         if(!battleStarted && (next==Page.Crew || next==Page.Campaign)) SaveGame();
         targetPickerOpen=false;
+        battleOptionsOpen=false;
         supportPickerOpen=false; supportTarget=-1;
         if(next!=Page.Expedition && next!=Page.Settings) huntActive=false;
         if(next!=Page.Expedition && next!=Page.Settings) combatHistoryOpen=false;
@@ -7112,7 +7114,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int active=CurrentHero(); Hero hero=Roster[active];
         var prompt=MakeText(action.transform,"Active prompt",15,gold,TextAnchor.MiddleLeft,FontStyle.Bold); prompt.text=enemyPhase?"TURNO DA MARÉ":"TURNO DE  "+hero.name.ToUpper();
         Position(prompt.rectTransform,new Vector2(0,1),new Vector2(compact?.32f:1f,1),new Vector2(0,1),new Vector2(18,-44),new Vector2(-16,-14));
-        var target=MakeText(action.transform,"Target prompt",11,muted,TextAnchor.MiddleLeft,FontStyle.Normal); target.text="Alvo: "+EnemyName(selectedTarget)+"  ["+EnemyAffinity(selectedTarget)+"]    ·    Onda "+campaignWave;
+        if(!compact) { prompt.fontSize=17; }
+        var target=MakeText(action.transform,"Target prompt",compact?11:14,muted,TextAnchor.MiddleLeft,FontStyle.Normal); target.text="Alvo: "+EnemyName(selectedTarget)+"  ["+EnemyAffinity(selectedTarget)+"]    ·    Onda "+campaignWave;
         if(!enemyPhase && selectedTarget>=0 && selectedTarget<enemyHp.Length)
         {
             int relation=AffinityRelation(hero.affinity,EnemyAffinity(selectedTarget));
@@ -7192,15 +7195,30 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PositionBattleUtility(targetButtons.GetComponent<RectTransform>(),compact,0);
         var auto=MakeButton(content,autoBattle?"AUTO   /   LIGADO":"AUTO   /   DESLIGADO",autoBattle?new Color(.20f,.36f,.30f,.96f):new Color(.035f,.10f,.12f,.9f),autoBattle?new Color(.72f,.92f,.68f):gold,12,ToggleAutoBattle);
         PositionBattleUtility(auto.GetComponent<RectTransform>(),compact,1);
-        var autoTarget=MakeButton(content,"ALVO AUTO  ·  "+AutomaticTargetPolicyLabel(),new Color(.035f,.10f,.12f,.91f),new Color(.74f,.84f,.78f),11,CycleAutomaticTargetPolicy);
-        PositionBattleUtility(autoTarget.GetComponent<RectTransform>(),compact,2);
         var speed=MakeButton(content,"VELOCIDADE  ×"+battleSpeed,new Color(.035f,.10f,.12f,.91f),gold,11,CycleBattleSpeed);
-        PositionBattleUtility(speed.GetComponent<RectTransform>(),compact,3);
-        var guard=MakeButton(content,"RECUAR AO BASTIÃO",new Color(.035f,.10f,.12f,.82f),muted,12,()=>ChangePage(Page.Bastion));
-        PositionBattleUtility(guard.GetComponent<RectTransform>(),compact,4);
-        var history=MakeButton(content,"HISTÓRICO",new Color(.035f,.10f,.12f,.9f),gold,12,()=>{combatHistoryPage=0;combatHistoryOpen=true;RenderPage();});
-        history.interactable=!enemyPhase && !playerResolving && !autoBattle;
-        PositionBattleUtility(history.GetComponent<RectTransform>(),compact,5);
+        if(compact)
+        {
+            PositionBattleUtility(speed.GetComponent<RectTransform>(),true,3);
+            var autoTarget=MakeButton(content,"ALVO AUTO · "+AutomaticTargetPolicyLabel(),new Color(.035f,.10f,.12f,.91f),gold,11,CycleAutomaticTargetPolicy);
+            PositionBattleUtility(autoTarget.GetComponent<RectTransform>(),true,2);
+            var retreat=MakeButton(content,"RECUAR",new Color(.035f,.10f,.12f,.82f),muted,12,()=>ChangePage(Page.Bastion));
+            PositionBattleUtility(retreat.GetComponent<RectTransform>(),true,4);
+            var history=MakeButton(content,"HISTÓRICO",new Color(.035f,.10f,.12f,.9f),gold,12,()=>{combatHistoryPage=0;combatHistoryOpen=true;RenderPage();});
+            history.interactable=!enemyPhase && !playerResolving && !autoBattle;
+            PositionBattleUtility(history.GetComponent<RectTransform>(),true,5);
+        }
+        else
+        {
+            var options=MakeButton(content,"OPÇÕES",new Color(.035f,.10f,.12f,.9f),gold,12,()=>{battleOptionsOpen=true;RenderPage();});
+            var controls=new[]{targetButtons,auto,speed,options};
+            for(int i=0;i<controls.Length;i++)
+            {
+                Rect r=NacarBattleLayout.WideQuickControl(i);
+                Position(controls[i].GetComponent<RectTransform>(),r.min,r.max,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+                var label=controls[i].GetComponentInChildren<Text>();
+                if(label!=null){label.resizeTextForBestFit=true;label.resizeTextMinSize=9;label.resizeTextMaxSize=12;}
+            }
+        }
         if(targetPickerOpen)
         {
             if(enemyPhase || playerResolving || autoBattle || !enemyHp.Any(hp=>hp>0)) targetPickerOpen=false;
@@ -7212,6 +7230,28 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             else RenderSupportPicker(active);
         }
         if(combatHistoryOpen) RenderCombatHistory();
+        if(battleOptionsOpen) RenderBattleOptions();
+    }
+
+    private void RenderBattleOptions()
+    {
+        var veil=MakePanel(content,"Battle options veil",new Color(.008f,.025f,.03f,.94f));
+        Stretch(veil.rectTransform,0,0,0,0);
+        var card=MakeFramedPanel(veil.transform,"Battle options");
+        Position(card.rectTransform,new Vector2(.32f,.19f),new Vector2(.68f,.81f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(card.transform,"Options title",22,gold,TextAnchor.MiddleCenter,FontStyle.Bold);
+        title.text="OPÇÕES DE COMBATE";
+        Position(title.rectTransform,new Vector2(.05f,.83f),new Vector2(.95f,.96f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        Button Option(string label,float y,Action action)
+        {
+            var button=MakeButton(card.transform,label,new Color(.10f,.22f,.23f),ink,14,action);
+            Position(button.GetComponent<RectTransform>(),new Vector2(.08f,y),new Vector2(.92f,y+.15f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            return button;
+        }
+        Option("ALVO AUTO · "+AutomaticTargetPolicyLabel(),.63f,()=>{CycleAutomaticTargetPolicy();});
+        Option("HISTÓRICO",.43f,()=>{battleOptionsOpen=false;combatHistoryPage=0;combatHistoryOpen=true;RenderPage();}).interactable=!enemyPhase && !playerResolving && !autoBattle;
+        Option("RECUAR AO BASTIÃO",.23f,()=>{battleOptionsOpen=false;ChangePage(Page.Bastion);});
+        Option("FECHAR",.04f,()=>{battleOptionsOpen=false;RenderPage();});
     }
 
     private void RenderCombatHistory()
