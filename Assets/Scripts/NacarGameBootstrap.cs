@@ -4424,8 +4424,21 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         field.textComponent=label; field.placeholder=placeholder;
         field.lineType=InputField.LineType.SingleLine;
         field.characterLimit=48; field.text=value;
-        field.onEndEdit.AddListener(text=>{if(text!=value) changed(text);});
+        // Let the pointer event that ended editing reach its target before
+        // rebuilding the collection UI. Rebuilding inside OnEndEdit can
+        // destroy the card or navigation button the player just tapped.
+        Page searchPage=page;
+        field.onEndEdit.AddListener(text=>
+        {
+            if(text!=value && isActiveAndEnabled) StartCoroutine(CommitCollectionSearch(searchPage,text,changed));
+        });
         return field;
+    }
+
+    private IEnumerator CommitCollectionSearch(Page searchPage,string value,Action<string> changed)
+    {
+        yield return null;
+        if(page==searchPage) changed(value);
     }
 
     private Image MakeCollectionPanel(Transform parent,string name)
