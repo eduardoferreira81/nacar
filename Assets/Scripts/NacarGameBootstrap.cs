@@ -10,6 +10,10 @@ using UnityEngine.UI;
 
 public sealed class NacarGameBootstrap : MonoBehaviour
 {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    // Visual production review only. Combat statistics still use the roster IDs.
+    [SerializeField] private bool useReferenceActorsForVisualReview;
+#endif
     private enum Page { Bastion, Crew, Summon, Armory, Expedition, Codex, Journey, Settings, Campaign, Shop, Hunt }
     private enum Role { Vanguarda, Vigia, Tecela, Guardiao }
     private enum AutomaticTargetPolicy { Brecha, MenorVida, ProximoTurno, Finalizar }
@@ -1086,6 +1090,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void Start()
     {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "--reference-formation")>=0)
+            useReferenceActorsForVisualReview=true;
+#endif
         batteryRendering=PlayerPrefs.GetInt("nacar_battery_rendering",0)!=0;
         if(CanChangeDesktopDisplay() && PlayerPrefs.HasKey("nacar_fullscreen"))
             ApplyDesktopDisplay(PlayerPrefs.GetInt("nacar_fullscreen",1)!=0);
@@ -6622,6 +6630,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         // Nemi's reference asset has its own fitted costume and astrolabe.
         // Other navigators use the prefabs declared in the roster.
         bool useRepresentativeCharacter=id==0;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        useRepresentativeCharacter |= useReferenceActorsForVisualReview;
+#endif
         if(useRepresentativeCharacter)
         {
             var prototype=LoadRepresentativeModel();
@@ -6975,6 +6986,16 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     }
     private VisualActor BuildEnemyModel(int id,Vector3 position)
     {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if(useReferenceActorsForVisualReview)
+        {
+            var reference=BuildHeroModel(0,position,false);
+            reference.id=id;
+            reference.enemy=true;
+            reference.root.name="Visual review - enemy "+id;
+            return reference;
+        }
+#endif
         CampaignRegionRecord region=CurrentBattleRegion();
         int archetype=EnemyArchetype(id,campaignWave);
         bool boss=archetype==2;

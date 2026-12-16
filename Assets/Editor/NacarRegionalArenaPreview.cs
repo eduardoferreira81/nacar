@@ -7,6 +7,22 @@ using UnityEngine;
 
 public static class NacarRegionalArenaPreview
 {
+    public static void RenderReferenceFormationFromCommandLine()
+    {
+        var target=new RenderTexture(1440,810,24,RenderTextureFormat.ARGB32);
+        var pixels=new Texture2D(1440,810,TextureFormat.RGB24,false);
+        try
+        {
+            string root=Directory.GetParent(Application.dataPath).FullName;
+            string output=Path.GetFullPath(Path.Combine(root,"..","..","work","ArtProof","Travel"));
+            Directory.CreateDirectory(output);
+            RenderRegion(1,"vigilia-reference-formation",new[]{0,1,2},target,pixels,output,0,1,true);
+            Debug.Log("NACAR_REFERENCE_FORMATION_RENDERED");
+        }
+        catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }
+        finally { UnityEngine.Object.DestroyImmediate(pixels); target.Release(); UnityEngine.Object.DestroyImmediate(target); }
+        EditorApplication.Exit(0);
+    }
     public static void RenderBattleCameraFromCommandLine()
     {
         var target=new RenderTexture(1440,810,24,RenderTextureFormat.ARGB32);
@@ -563,7 +579,7 @@ public static class NacarRegionalArenaPreview
         }
     }
 
-    private static void RenderRegion(int stage,string key,int[] heroIds,RenderTexture target,Texture2D pixels,string outputDirectory,int cameraVariant=0,int wave=3)
+    private static void RenderRegion(int stage,string key,int[] heroIds,RenderTexture target,Texture2D pixels,string outputDirectory,int cameraVariant=0,int wave=3,bool referenceFormation=false)
     {
         GameObject host=null;
         GameObject cameraObject=null;
@@ -582,6 +598,7 @@ public static class NacarRegionalArenaPreview
 
             host=new GameObject("Regional arena preview host - "+key);
             var bootstrap=host.AddComponent<NacarGameBootstrap>();
+            SetField(bootstrap,"useReferenceActorsForVisualReview",referenceFormation);
             SetField(bootstrap,"gameCamera",camera);
             SetField(bootstrap,"armoryPreviewMode",true);
             SetField(bootstrap,"page",Enum.Parse(GetFieldInfo("page").FieldType,"Expedition"));
