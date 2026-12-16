@@ -16,4 +16,18 @@ public static class NacarBattleLayout
     {
         return compact?Rect.MinMaxRect(.04f,.36f,.96f,.49f):Rect.MinMaxRect(.04f,.14f,.48f,.36f);
     }
+
+    // The utility controls share one grid in the safe area on every aspect ratio.
+    public static Rect Utility(bool compact,int index)
+    {
+        if(compact)
+        {
+            int column=index%3, row=index/3;
+            float x=.04f+column*.31f, y=.50f+row*.065f;
+            return Rect.MinMaxRect(x,y,x+.29f,y+.055f);
+        }
+        int col=index%2, line=index/2;
+        float left=.55f+col*.205f, bottom=.47f+line*.065f;
+        return Rect.MinMaxRect(left,bottom,left+.19f,bottom+.055f);
+    }
 }

@@ -6901,23 +6901,18 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var targetButtons=MakeButton(content,"ESCOLHER ALVO",new Color(.035f,.10f,.12f,.9f),gold,13,()=>
         { targetPickerOpen=true; RenderPage(); });
         targetButtons.interactable=!enemyPhase && !playerResolving && !autoBattle && enemyHp.Any(hp=>hp>0);
-        Position(targetButtons.GetComponent<RectTransform>(),compact?new Vector2(.73f,.50f):new Vector2(.76f,.48f),new Vector2(.96f,compact?.50f:.48f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,compact?40:42));
+        PositionBattleUtility(targetButtons.GetComponent<RectTransform>(),compact,0);
         var auto=MakeButton(content,autoBattle?"AUTO   /   LIGADO":"AUTO   /   DESLIGADO",autoBattle?new Color(.20f,.36f,.30f,.96f):new Color(.035f,.10f,.12f,.9f),autoBattle?new Color(.72f,.92f,.68f):gold,12,ToggleAutoBattle);
-        Position(auto.GetComponent<RectTransform>(),compact?new Vector2(.25f,.50f):new Vector2(.55f,.48f),compact?new Vector2(.48f,.50f):new Vector2(.74f,.48f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,compact?40:42));
+        PositionBattleUtility(auto.GetComponent<RectTransform>(),compact,1);
         var autoTarget=MakeButton(content,"ALVO AUTO  ·  "+AutomaticTargetPolicyLabel(),new Color(.035f,.10f,.12f,.91f),new Color(.74f,.84f,.78f),11,CycleAutomaticTargetPolicy);
-        Position(autoTarget.GetComponent<RectTransform>(),compact?new Vector2(.49f,.50f):new Vector2(.55f,.55f),compact?new Vector2(.72f,.50f):new Vector2(.96f,.55f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,compact?40:40));
+        PositionBattleUtility(autoTarget.GetComponent<RectTransform>(),compact,2);
         var speed=MakeButton(content,"VELOCIDADE  ×"+battleSpeed,new Color(.035f,.10f,.12f,.91f),gold,11,CycleBattleSpeed);
-        Position(speed.GetComponent<RectTransform>(),compact?new Vector2(.49f,.50f):new Vector2(.76f,.61f),compact?new Vector2(.72f,.50f):new Vector2(.96f,.61f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,40));
-        if(compact)
-        {
-            Position(autoTarget.GetComponent<RectTransform>(),new Vector2(.25f,.59f),new Vector2(.72f,.59f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,36));
-        }
+        PositionBattleUtility(speed.GetComponent<RectTransform>(),compact,3);
         var guard=MakeButton(content,"RECUAR AO BASTIÃO",new Color(.035f,.10f,.12f,.82f),muted,12,()=>ChangePage(Page.Bastion));
-        Position(guard.GetComponent<RectTransform>(),compact?new Vector2(.04f,.50f):new Vector2(.26f,.40f),compact?new Vector2(.24f,.50f):new Vector2(.48f,.40f),new Vector2(0,0),Vector2.zero,new Vector2(0,40));
+        PositionBattleUtility(guard.GetComponent<RectTransform>(),compact,4);
         var history=MakeButton(content,"HISTÓRICO",new Color(.035f,.10f,.12f,.9f),gold,12,()=>{combatHistoryPage=0;combatHistoryOpen=true;RenderPage();});
         history.interactable=!enemyPhase && !playerResolving && !autoBattle;
-        Position(history.GetComponent<RectTransform>(),compact?new Vector2(.04f,.59f):new Vector2(.04f,.40f),
-            compact?new Vector2(.24f,.59f):new Vector2(.25f,.40f),new Vector2(0,0),Vector2.zero,new Vector2(0,40));
+        PositionBattleUtility(history.GetComponent<RectTransform>(),compact,5);
         if(targetPickerOpen)
         {
             if(enemyPhase || playerResolving || autoBattle || !enemyHp.Any(hp=>hp>0)) targetPickerOpen=false;
@@ -7047,6 +7042,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         var cancel=MakeButton(card.transform,"FECHAR",new Color(.10f,.21f,.23f),ink,14,()=>{targetPickerOpen=false;RenderPage();});
         Position(cancel.GetComponent<RectTransform>(),new Vector2(.32f,.04f),new Vector2(.68f,.17f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+    }
+
+    private void PositionBattleUtility(RectTransform element,bool compact,int index)
+    {
+        Rect rect=NacarBattleLayout.Utility(compact,index);
+        Position(element,rect.min,rect.max,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        Text label=element.GetComponentInChildren<Text>();
+        if(label!=null){label.resizeTextForBestFit=true;label.resizeTextMinSize=9;label.resizeTextMaxSize=13;}
     }
 
     private bool CompactBattleLayout()
