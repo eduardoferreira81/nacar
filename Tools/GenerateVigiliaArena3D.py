@@ -38,6 +38,9 @@ def material(name, color, roughness=0.6, metallic=0.0, emission=0.0):
 
 MATS = {
     "Courtyard": material("Vigilia • courtyard pearlstone", (.78,.72,.68), .48, .12),
+    "CourtyardWarm": material("Vigilia • courtyard pearlstone warm", (.78,.72,.64), .50, .10),
+    "CourtyardCool": material("Vigilia • courtyard pearlstone cool", (.68,.73,.78), .50, .10),
+    "CourtyardRose": material("Vigilia • courtyard pearlstone rose", (.78,.68,.68), .50, .10),
     "PearlStone": material("Vigilia • limestone pearl", (0.69, 0.65, 0.56), .42),
     "GlazedNacre": material("Vigilia • glazed nacre", (.42, .69, .67), .25, .18),
     "AgedBrass": material("Vigilia • weathered meridian brass", (.59, .37, .17), .3, .68),
@@ -426,7 +429,9 @@ def cut_paving():
     bed_obj=bpy.data.objects.new("Terrace • recessed mortar",bed)
     bpy.context.collection.objects.link(bed_obj)
 
-    verts=[]; faces=[]
+    stone_keys=("Courtyard","CourtyardWarm","CourtyardCool","CourtyardRose")
+    stone_weights=(.62,.19,.13,.06)
+    stone_meshes={key:{"verts":[],"faces":[]} for key in stone_keys}
     for site_index,site in enumerate(sites):
         row=site_index//columns
         column=site_index%columns
@@ -448,6 +453,9 @@ def cut_paving():
         inset=rng.uniform(.994,.998)
         outline=[center+(point-center)*inset for point in polygon]
         top_y=.053+rng.uniform(-.003,.009)
+        key=rng.choices(stone_keys,weights=stone_weights,k=1)[0]
+        bucket=stone_meshes[key]
+        verts=bucket["verts"]; faces=bucket["faces"]
         first=len(verts)
         for point in outline: verts.append((point.x,point.y,.041))
         for point in outline:
@@ -459,14 +467,16 @@ def cut_paving():
             faces.append((first+i,first+j,first+count+j,first+count+i))
         faces.append(tuple(first+count+i for i in range(count)))
 
-    mesh=bpy.data.meshes.new("Jittered Voronoi pearlstone flags")
-    mesh.from_pydata(verts,[],faces); mesh.materials.append(MATS["Courtyard"]); mesh.update()
-    uv=mesh.uv_layers.new(name="Continuous pearlstone mineral grain")
-    for loop in mesh.loops:
-        point=mesh.vertices[loop.vertex_index].co
-        uv.data[loop.index].uv=(point.x*.23+.5,point.y*.23+.5)
-    obj=bpy.data.objects.new("Terrace • individually beveled irregular flagstones",mesh)
-    bpy.context.collection.objects.link(obj)
+    for key,bucket in stone_meshes.items():
+        if not bucket["faces"]: continue
+        mesh=bpy.data.meshes.new("Jittered Voronoi pearlstone flags • "+key)
+        mesh.from_pydata(bucket["verts"],[],bucket["faces"]); mesh.materials.append(MATS[key]); mesh.update()
+        uv=mesh.uv_layers.new(name="Continuous pearlstone mineral grain")
+        for loop in mesh.loops:
+            point=mesh.vertices[loop.vertex_index].co
+            uv.data[loop.index].uv=(point.x*.23+.5,point.y*.23+.5)
+        obj=bpy.data.objects.new("Terrace • irregular pearlstone flagstones • "+key,mesh)
+        bpy.context.collection.objects.link(obj)
 
 
 def build_arena():

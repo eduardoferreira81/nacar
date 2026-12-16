@@ -22,6 +22,9 @@ public static class NacarVigiliaArenaAssetSetup
 
     private static readonly Style[] Styles=
     {
+        new Style{key="CourtyardWarm",sourceName="courtyard pearlstone warm",color=new Color(.97f,.92f,.84f),metallic=.10f,smoothness=.44f},
+        new Style{key="CourtyardCool",sourceName="courtyard pearlstone cool",color=new Color(.88f,.95f,1f),metallic=.10f,smoothness=.44f},
+        new Style{key="CourtyardRose",sourceName="courtyard pearlstone rose",color=new Color(1f,.91f,.90f),metallic=.10f,smoothness=.44f},
         new Style{key="Courtyard",sourceName="courtyard pearlstone",color=Color.white,metallic=.12f,smoothness=.48f},
         new Style{key="PearlStone",sourceName="limestone pearl",color=new Color(.73f,.69f,.60f),metallic=.04f,smoothness=.34f},
         new Style{key="GlazedNacre",sourceName="glazed nacre",color=new Color(.46f,.70f,.67f),metallic=.22f,smoothness=.66f},
@@ -186,7 +189,6 @@ public static class NacarVigiliaArenaAssetSetup
             importer.SaveAndReimport();
             normal=AssetDatabase.LoadAssetAtPath<Texture2D>(folder+"vigilia-pearlstone-normal.png");
         }
-        Material stone=materials.First(material=>material.name=="Vigilia • Courtyard");
         Material architecture=materials.First(material=>material.name=="Vigilia • PearlStone");
         Texture2D limestone=AssetDatabase.LoadAssetAtPath<Texture2D>(folder+"vigilia-limestone-color.png");
         Texture2D limestoneNormal=AssetDatabase.LoadAssetAtPath<Texture2D>(folder+"vigilia-limestone-normal.png");
@@ -204,12 +206,15 @@ public static class NacarVigiliaArenaAssetSetup
         architecture.SetFloat("_BumpScale",.65f);
         architecture.EnableKeyword("_NORMALMAP");
         EditorUtility.SetDirty(architecture);
-        stone.color=Color.white;
-        stone.SetTexture("_MainTex",color);
-        stone.SetTexture("_BumpMap",normal);
-        stone.SetFloat("_BumpScale",.55f);
-        stone.EnableKeyword("_NORMALMAP");
-        EditorUtility.SetDirty(stone);
+        foreach(Material stone in materials.Where(material=>material.name.StartsWith("Vigilia • Courtyard",StringComparison.Ordinal)))
+        {
+            if(stone.name=="Vigilia • Courtyard") stone.color=Color.white;
+            stone.SetTexture("_MainTex",color);
+            stone.SetTexture("_BumpMap",normal);
+            stone.SetFloat("_BumpScale",.55f);
+            stone.EnableKeyword("_NORMALMAP");
+            EditorUtility.SetDirty(stone);
+        }
         string path=folder+"VigiliaSky.mat";
         Material skyMaterial=AssetDatabase.LoadAssetAtPath<Material>(path);
         if(skyMaterial==null)
