@@ -3,7 +3,7 @@ using UnityEngine;
 // Shared framing for encounters, route transitions and preview renders.
 public static class NacarBattleCamera
 {
-    public const float FieldOfView=28f;
+    public const float FieldOfView=25f;
     public const float OrthographicSize=6.5f;
     public static Vector3 Focus(float lateral,float distance)
     {

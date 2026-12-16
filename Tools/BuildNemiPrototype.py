@@ -9,6 +9,15 @@ bpy.ops.import_scene.gltf(filepath=str(src))
 bpy.data.objects.remove(bpy.data.objects['Icosphere'],do_unlink=True)
 arm=next(o for o in bpy.context.scene.objects if o.type=='ARMATURE')
 arm.name='NemiPrototypeRig'
+# Preserve the rig while reducing the expensive source mesh for mobile.
+for mesh in [o for o in bpy.context.scene.objects if o.type=='MESH']:
+ bpy.ops.object.select_all(action='DESELECT')
+ mesh.select_set(True); bpy.context.view_layer.objects.active=mesh
+ modifier=mesh.modifiers.new('Mobile reduction','DECIMATE')
+ modifier.ratio=.35
+ bpy.ops.object.modifier_move_to_index(modifier=modifier.name,index=0)
+ bpy.ops.object.modifier_apply(modifier=modifier.name)
+ print('REDUCED',mesh.name,len(mesh.data.vertices))
 if arm.animation_data: arm.animation_data_clear()
 for action in list(bpy.data.actions): bpy.data.actions.remove(action)
 def make_action(name,keys):
@@ -33,3 +42,4 @@ bpy.ops.export_scene.fbx(filepath=str(out/'NemiPrototype.fbx'),use_selection=Tru
  apply_scale_options='FBX_SCALE_UNITS',bake_anim=True,bake_anim_use_all_actions=True,
  bake_anim_use_nla_strips=False,bake_anim_simplify_factor=0)
 print('NEMI_PROTOTYPE_EXPORTED')
+

@@ -1441,13 +1441,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 {
                     switch(bone.name)
                     {
-                        case "chest": actor.attackChest=bone; break;
-                        case "spine": actor.attackSpine=bone; break;
-                        case "head": actor.attackHead=bone; break;
-                        case "upper_arm.R": actor.attackArm=bone; break;
-                        case "forearm.R": actor.attackForearm=bone; break;
-                        case "upper_arm.L": actor.attackCounterArm=bone; break;
-                        case "forearm.L": actor.attackCounterForearm=bone; break;
+                        case "chest": case "Spine02": actor.attackChest=bone; break;
+                        case "spine": case "Spine": actor.attackSpine=bone; break;
+                        case "head": case "Head": actor.attackHead=bone; break;
+                        case "upper_arm.R": case "RightArm": actor.attackArm=bone; break;
+                        case "forearm.R": case "RightForeArm": actor.attackForearm=bone; break;
+                        case "upper_arm.L": case "LeftArm": actor.attackCounterArm=bone; break;
+                        case "forearm.L": case "LeftForeArm": actor.attackCounterForearm=bone; break;
                     }
                 }
             }
@@ -1489,9 +1489,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 actor.impactBonesChecked=true;
                 foreach(Transform bone in actor.root.GetComponentsInChildren<Transform>(true))
                 {
-                    if(bone.name=="spine") actor.impactSpine=bone;
-                    else if(bone.name=="chest") actor.impactChest=bone;
-                    else if(bone.name=="head") actor.impactHead=bone;
+                    if(bone.name=="spine" || bone.name=="Spine") actor.impactSpine=bone;
+                    else if(bone.name=="chest" || bone.name=="Spine02") actor.impactChest=bone;
+                    else if(bone.name=="head" || bone.name=="Head") actor.impactHead=bone;
                 }
             }
             if(actor.impactSpine==null || actor.impactChest==null) continue;
@@ -1534,12 +1534,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 {
                     switch(bone.name)
                     {
-                        case "thigh.L": actor.thighLeft=bone; break;
-                        case "thigh.R": actor.thighRight=bone; break;
-                        case "shin.L": actor.shinLeft=bone; break;
-                        case "shin.R": actor.shinRight=bone; break;
-                        case "foot.L": actor.footLeft=bone; break;
-                        case "foot.R": actor.footRight=bone; break;
+                        case "thigh.L": case "LeftUpLeg": actor.thighLeft=bone; break;
+                        case "thigh.R": case "RightUpLeg": actor.thighRight=bone; break;
+                        case "shin.L": case "LeftLeg": actor.shinLeft=bone; break;
+                        case "shin.R": case "RightLeg": actor.shinRight=bone; break;
+                        case "foot.L": case "LeftFoot": actor.footLeft=bone; break;
+                        case "foot.R": case "RightFoot": actor.footRight=bone; break;
                     }
                 }
             }
@@ -2779,7 +2779,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         NacarRegionalAtmosphere.Build(string.IsNullOrWhiteSpace(region.horizonStyle)?region.key:region.horizonStyle,instance.transform);
         NacarScenicMotion.Build(region.key,instance.transform);
         NacarRegionalInlays.Build(region.key,instance.transform);
-        if(region.key=="vigilia") NacarVigiliaEngraving.Build(instance.transform);
+        if(region.key=="vigilia")
+        {
+            NacarVigiliaEngraving.Build(instance.transform);
+            NacarVigiliaStone.Apply(instance.transform);
+        }
         instance.SetActive(false);
         regionalArenaModels[region.key]=instance;
         if(!string.IsNullOrWhiteSpace(region.horizonPrefabResource))
@@ -6759,6 +6763,30 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private static void ApplyRepresentativeSurface(Transform model)
     {
+        // The imported hand may inherit FBX unit conversions. Size the prop
+        // using world-space bounds and retain its grip at the hand origin.
+        Transform hand=model.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name=="RightHand");
+        var instrument=Resources.Load<GameObject>("Characters/Models/NemiFinal/Astrolabe");
+        if(hand!=null && instrument!=null)
+        {
+            var prop=Instantiate(instrument,hand,false).transform;
+            var pieces=prop.GetComponentsInChildren<Renderer>(true);
+            if(pieces.Length>0)
+            {
+                Bounds bounds=pieces[0].bounds;
+                foreach(var piece in pieces) bounds.Encapsulate(piece.bounds);
+                float length=Mathf.Max(bounds.size.x,Mathf.Max(bounds.size.y,bounds.size.z));
+
+                float characterHeight=0f;
+                foreach(var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    characterHeight=Mathf.Max(characterHeight,skin.bounds.size.y);
+                float factor=characterHeight*.52f/Mathf.Max(.001f,length);
+                prop.localScale*=factor;
+                bounds=pieces[0].bounds;
+                foreach(var piece in pieces) bounds.Encapsulate(piece.bounds);
+                prop.position+=hand.position-bounds.center;
+            }
+        }
         var surface=Resources.Load<Material>("Characters/Models/NemiFinal/NemiSurface");
         if(surface==null) return;
         foreach(var renderer in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))

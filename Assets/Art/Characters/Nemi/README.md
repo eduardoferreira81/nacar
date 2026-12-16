@@ -11,3 +11,5 @@ O arquivo original está em Source/knight-cc0.glb. PrepareNemiFinalTextures.py e
 A versão final exige rosto e figurino próprios, astrolábio ajustado à mão, revisão de animações e otimização para Android. A repetição dos atores é temporária e serve à validação visual da batalha.
 
 Proof/battle-prototype.png registra a batalha renderizada na Unity com o modelo repetido. A malha importada tem cerca de 236 mil vértices e precisa de redução para Android. O cenário permanece em revisão visual.
+
+A malha de teste passou por redução para 112 mil vértices antes da exportação. O astrolábio é anexado à mão em tempo de execução. O enquadramento de batalha foi aproximado para revisão visual. A qualidade final e o desempenho em Android ainda precisam de validação.
