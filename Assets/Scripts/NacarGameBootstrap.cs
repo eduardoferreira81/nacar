@@ -4493,6 +4493,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         trainingCount=Mathf.Clamp(trainingCount,1,Mathf.Max(1,available));
         int level=levels[id],experience=xp[id];
         int gained=NacarTrainingRules.Apply(ref level,ref experience,LevelCap(id),shells,trainingCount);
+        int wasted=NacarTrainingRules.WastedExperience(levels[id],xp[id],LevelCap(id),trainingCount);
         var veil=MakePanel(content,"Treino de rota",new Color(.008f,.025f,.03f,.98f));
         Stretch(veil.rectTransform,0,0,0,0);
         var card=MakeFramedPanel(veil.transform,"Treino de rota");
@@ -4511,10 +4512,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         Label("TREINO  ·  "+Roster[id].name.ToUpper(),24,ink,.79f,.96f);
         Label("NÍVEL  "+levels[id]+"  →  "+level+" / "+LevelCap(id)+"    ·    XP +"+gained+"\n"+
-            (level>=LevelCap(id)?"LIMITE DO RUMO": "XP FINAL  "+experience+" / 100"),18,gold,.50f,.76f);
-        Button("−",.10f,.24f,.28f,.46f,()=>{trainingCount--;RenderPage();},trainingCount>1);
-        Label(trainingCount+" TREINOS  ·  "+(trainingCount*NacarTrainingRules.Cost)+" C",17,ink,.28f,.46f);
-        Button("+",.76f,.90f,.28f,.46f,()=>{trainingCount++;RenderPage();},trainingCount<available);
+            (level>=LevelCap(id)?"LIMITE DO RUMO"+(wasted>0?" · "+wasted+" XP excedente":""): "XP FINAL  "+experience+" / 100"),18,gold,.50f,.76f);
+        Button("−",.05f,.19f,.28f,.46f,()=>{trainingCount--;RenderPage();},trainingCount>1);
+        Label(trainingCount+" TREINOS  ·  "+(trainingCount*NacarTrainingRules.Cost)+" C",15,ink,.28f,.46f);
+        Button("+",.66f,.77f,.28f,.46f,()=>{trainingCount++;RenderPage();},trainingCount<available);
+        Button("MÁX.",.79f,.95f,.28f,.46f,()=>{trainingCount=available;RenderPage();},available>trainingCount);
         Button("CANCELAR",.09f,.47f,.07f,.23f,()=>{pendingTraining=-1;RenderPage();},true);
         Button("CONFIRMAR",.53f,.91f,.07f,.23f,()=>{int count=trainingCount;pendingTraining=-1;TrainHero(id,count);},available>0);
     }
