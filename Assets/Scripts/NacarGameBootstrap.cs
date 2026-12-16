@@ -7395,6 +7395,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         int[] alive=Enumerable.Range(0,enemyHp.Length).Where(i=>enemyHp[i]>0).ToArray();
         if(alive.Length==0) return -1;
+        int chargedBoss=NacarAutoTargetRules.ChargedBoss(alive,bossAttackCharged,i=>EnemyArchetype(i,campaignWave));
+        if(chargedBoss>=0) return chargedBoss;
         int weakest=alive.OrderBy(i=>enemyHp[i]/(float)GetWaveEnemyHealth(campaignWave)[i]).ThenBy(i=>i).First();
         switch(automaticTargetPolicy)
         {
@@ -7433,6 +7435,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         selectedTarget=ChooseAutomaticTarget();
         if(selectedTarget<0) yield break;
         bool special=skillCooldown.ContainsKey(heroId) && skillCooldown[heroId]<=0;
+        bool interruptTarget=NacarBossBreakRules.Interrupts(bossAttackCharged,EnemyArchetype(selectedTarget,campaignWave),enemyHp[selectedTarget]);
+        bool tacticalReady=!tacticalCooldown.ContainsKey(heroId) || tacticalCooldown[heroId]==0;
+        if(interruptTarget && hero.role==Role.Vanguarda)
+        {
+            if(special && hero.skillProfile=="fracture-strike") { PlayerAction(true); yield break; }
+            if(tacticalReady) { UseTacticalAction(); yield break; }
+        }
         if(special && hero.role==Role.Guardiao)
             special=crew.Any(id=>heroHp[id]>0 && (!wardPoints.ContainsKey(id) || wardPoints[id]<8)) ||
                 (hero.skillProfile=="salt-ward" && crew.Any(id=>NacarWardSupportRules.CanAccelerate(heroId,id,heroHp[id]>0,skillCooldown[id])));

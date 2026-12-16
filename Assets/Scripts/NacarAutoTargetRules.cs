@@ -4,6 +4,13 @@ using System.Linq;
 
 public static class NacarAutoTargetRules
 {
+    // A charged boss is the only enemy whose attack can be interrupted.
+    public static int ChargedBoss(IList<int> enemies,bool charged,Func<int,int> archetype)
+    {
+        if(!charged || enemies==null) return -1;
+        return enemies.Where(i=>archetype(i)==2).OrderBy(i=>i).DefaultIfEmpty(-1).First();
+    }
+
     // Estimate the next enemy turns using the same initiative simulation as the HUD.
     public static int NextEnemy(IList<int> enemies,Dictionary<int,float> meters,Func<int,int> speed)
     {
