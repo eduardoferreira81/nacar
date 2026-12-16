@@ -397,6 +397,28 @@ def causeway():
     obj=bpy.data.objects.new("Terrace • continuous pearlstone paving",mesh)
     bpy.context.collection.objects.link(obj)
     cut_paving()
+    # Inlaid meridian borders frame the combat lane. Keep the middle clear
+    # for feet and targeting indicators; the paired waves follow the route.
+    for side in (-1,1):
+        for offset in (0,.18):
+            points=[]
+            for i in range(593):
+                y=-37+i*.20
+                x=side*(5.8+offset+.34*math.sin(y*math.tau/8))
+                points.append((x,y,.071))
+            curve_line("Terrace • engraved meridian ribbon",points,"AgedBrass",.025)
+        # Small enamel lozenges between the border and the parapet.
+        for i in range(59):
+            y=-35+i*2
+            x=side*(6.55+.34*math.sin(y*math.tau/8))
+            z=.071
+            verts=[(x-.14,y,z),(x,y-.32,z),(x+.14,y,z),(x,y+.32,z)]
+            mesh=bpy.data.meshes.new("Meridian enamel tessera")
+            mesh.from_pydata(verts,[],[(0,1,2,3)])
+            mesh.materials.append(MATS["GlazedNacre"]); mesh.update()
+            obj=bpy.data.objects.new("Terrace • enamel tessera",mesh)
+            bpy.context.collection.objects.link(obj)
+            curve_line("Terrace • tessera brass setting",verts,"AgedBrass",.016,True)
     for side in (-1,1):
         verts=[]
         levels=((0,.034),(.15,-.24),(.22,-.58),(.65,-1.0),(1.3,-2.0),(3.5,-4.2),(6,-6.8))
