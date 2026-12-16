@@ -44,7 +44,8 @@ public static class NacarAttackPoseChecks
             string project=Directory.GetParent(Application.dataPath).FullName;
             string output=Path.GetFullPath(Path.Combine(project,"..","..","work","ArtProof","Attack")); Directory.CreateDirectory(output);
             foreach(var style in new[]{NacarAttackPose.Style.Strike,NacarAttackPose.Style.Sweep,NacarAttackPose.Style.Bow,NacarAttackPose.Style.Cast})
-            foreach(float time in new[]{0f,.20f,.32f,.70f})
+            foreach(float time in new[]{0f,NacarStrikeMotion.ImpactDelay*.55f/NacarAttackPose.Duration,
+                NacarStrikeMotion.ImpactDelay/NacarAttackPose.Duration,.70f})
             {
                 Set("attackStyle",style);
                 Set("attackWeight",NacarAttackPose.Weight(time));
@@ -73,9 +74,15 @@ public static class NacarAttackPoseChecks
         try
         {
             if(Mathf.Abs(NacarAttackPose.Weight(0))>.001f || Mathf.Abs(NacarAttackPose.Weight(1))>.001f ||
-               NacarAttackPose.Weight(.20f)>=0 || NacarAttackPose.Weight(.32f)<.99f ||
+               NacarAttackPose.Weight(NacarStrikeMotion.ImpactDelay*.55f/NacarAttackPose.Duration)>=0 ||
+               NacarAttackPose.Weight(NacarStrikeMotion.ImpactDelay/NacarAttackPose.Duration)<.99f ||
                Mathf.Abs(Vector3.Dot(NacarAttackPose.Axis(Vector3.forward),Vector3.forward))>.001f)
                 throw new Exception("Curva de ataque inválida.");
+            Vector3 direction=Vector3.forward;
+            if(Vector3.Distance(NacarAttackPose.Motion(0,Vector3.zero,direction),Vector3.zero)>.001f ||
+               Vector3.Distance(NacarAttackPose.Motion(NacarStrikeMotion.ImpactDelay,Vector3.zero,direction),direction*.68f)>.001f ||
+               Vector3.Distance(NacarAttackPose.Motion(NacarAttackPose.Duration,Vector3.zero,direction),Vector3.zero)>.001f)
+                throw new Exception("O avanço precisa coincidir com o impacto e retornar à posição inicial.");
             if(NacarAttackPose.ForProfile("sweep")!=NacarAttackPose.Style.Sweep ||
                NacarAttackPose.ForProfile("double-strike")!=NacarAttackPose.Style.Bow ||
                NacarAttackPose.ForProfile("mark-strike")!=NacarAttackPose.Style.Cast ||

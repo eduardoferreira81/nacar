@@ -8807,17 +8807,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         actor.attackDirection=direction;
         actor.attackStyle=style;
         Vector3 start=actor.motionOffset;
-        Vector3 anticipation=-direction*.18f;
-        Vector3 strike=direction*.68f;
         float elapsed=0f;
-        const float windup=.10f, impact=.13f, recovery=.23f;
-        while(elapsed<windup+impact+recovery && actor.root!=null && sequence==actor.motionSequence)
+        while(elapsed<NacarAttackPose.Duration && actor.root!=null && sequence==actor.motionSequence)
         {
             elapsed+=Time.deltaTime;
             actor.attackWeight=NacarAttackPose.Weight(elapsed/NacarAttackPose.Duration);
-            if(elapsed<windup) actor.motionOffset=Vector3.Lerp(start,anticipation,Mathf.SmoothStep(0,1,elapsed/windup));
-            else if(elapsed<windup+impact) actor.motionOffset=Vector3.Lerp(anticipation,strike,Mathf.SmoothStep(0,1,(elapsed-windup)/impact));
-            else actor.motionOffset=Vector3.Lerp(strike,Vector3.zero,Mathf.SmoothStep(0,1,(elapsed-windup-impact)/recovery));
+            actor.motionOffset=NacarAttackPose.Motion(elapsed,start,direction);
             yield return null;
         }
         if(sequence==actor.motionSequence) { actor.motionOffset=Vector3.zero; actor.attackWeight=0f; }
