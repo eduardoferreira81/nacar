@@ -7184,11 +7184,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var tacticalLabel=tactical.GetComponentInChildren<Text>();
         if(tacticalLabel!=null){tacticalLabel.resizeTextForBestFit=true;tacticalLabel.resizeTextMinSize=9;tacticalLabel.resizeTextMaxSize=12;}
         Position(tactical.GetComponent<RectTransform>(),new Vector2(.54f,0),new Vector2(.77f,0),new Vector2(1,0),new Vector2(3,15),new Vector2(-3,68));
-        basic.interactable=!enemyPhase && !playerResolving; special.interactable=!enemyPhase && !playerResolving && (!skillCooldown.ContainsKey(active) || skillCooldown[active]==0);
-        tactical.interactable=!enemyPhase && !playerResolving && tacticalCd==0;
+        basic.interactable=!autoBattle && !enemyPhase && !playerResolving; special.interactable=!autoBattle && !enemyPhase && !playerResolving && (!skillCooldown.ContainsKey(active) || skillCooldown[active]==0);
+        tactical.interactable=!autoBattle && !enemyPhase && !playerResolving && tacticalCd==0;
         var defend=MakeButton(action.transform,keys[3]+(guarding.Contains(active)?"EM GUARDA":"DEFENDER"),new Color(.16f,.30f,.36f),ink,11,UseGuard);
         Position(defend.GetComponent<RectTransform>(),new Vector2(.79f,0),new Vector2(1,0),new Vector2(1,0),new Vector2(3,15),new Vector2(-12,68));
-        defend.interactable=!enemyPhase && !playerResolving && NacarGuardRules.CanGuard(heroHp[active]>0,guarding.Contains(active));
+        defend.interactable=!autoBattle && !enemyPhase && !playerResolving && NacarGuardRules.CanGuard(heroHp[active]>0,guarding.Contains(active));
         AddBattleIcon(basic,"Strike");
         AddBattleIcon(special,"Skill");
         AddBattleIcon(tactical,"Tactic");
@@ -7868,6 +7868,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void ToggleAutoBattle()
     {
         autoBattle=!autoBattle;
+        if(!autoBattle && autoBattleRoutine!=null)
+        {
+            StopCoroutine(autoBattleRoutine);
+            autoBattleRoutine=null;
+        }
         PlaySfx("ui-shell-click-v01");
         RenderPage();
         QueueAutoBattleAction();
