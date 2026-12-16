@@ -8,6 +8,7 @@ public sealed class NacarVigiliaSails : MonoBehaviour
     private Mesh cloth, stitching, spars;
     private Material fabric, thread, brass;
     private Vector3[] rest, stitchRest, moving, stitchMoving;
+    private Vector3[] normals, stitchNormals, movingNormals, stitchMovingNormals;
     private float clock, nextUpdate;
 
     public static void Build(Transform parent)
@@ -78,6 +79,11 @@ public sealed class NacarVigiliaSails : MonoBehaviour
         spars=Create("Mastros",pv,pt,brass);
         rest=v.ToArray(); stitchRest=sv.ToArray();
         moving=(Vector3[])rest.Clone(); stitchMoving=(Vector3[])stitchRest.Clone();
+        normals=cloth.normals; stitchNormals=stitching.normals;
+        movingNormals=(Vector3[])normals.Clone(); stitchMovingNormals=(Vector3[])stitchNormals.Clone();
+        // The maximum wind displacement is .26 units. Fixed bounds avoid a mesh scan per update.
+        var bounds=cloth.bounds; bounds.Expand(.6f); cloth.bounds=bounds;
+        bounds=stitching.bounds; bounds.Expand(.6f); stitching.bounds=bounds;
     }
 
     private static void AddReverseFace(List<Vector3> vertices,List<int> triangles,int first)
@@ -135,10 +141,11 @@ public sealed class NacarVigiliaSails : MonoBehaviour
         clock+=Time.deltaTime;
         // 15 Hz is sufficient for these distant cloth surfaces.
         if(clock<nextUpdate) return;
-        nextUpdate=clock+1f/15f;
+        nextUpdate=clock+(Application.isMobilePlatform?1f/10f:1f/15f);
         Bend(rest,moving); Bend(stitchRest,stitchMoving);
-        cloth.vertices=moving; cloth.RecalculateNormals(); cloth.RecalculateBounds();
-        stitching.vertices=stitchMoving; stitching.RecalculateNormals(); stitching.RecalculateBounds();
+        BendNormals(rest,normals,movingNormals); BendNormals(stitchRest,stitchNormals,stitchMovingNormals);
+        cloth.SetVertices(moving,0,moving.Length,MeshUpdateFlags.DontRecalculateBounds); cloth.SetNormals(movingNormals);
+        stitching.SetVertices(stitchMoving,0,stitchMoving.Length,MeshUpdateFlags.DontRecalculateBounds); stitching.SetNormals(stitchMovingNormals);
     }
 
     private void Bend(Vector3[] source,Vector3[] destination)
@@ -149,6 +156,23 @@ public sealed class NacarVigiliaSails : MonoBehaviour
             p.z+=weight*weight*(.19f*Mathf.Sin(clock*1.8f+p.z*.65f+weight*3f)+
                 .07f*Mathf.Sin(clock*3.1f+weight*5f));
             destination[i]=p;
+        }
+    }
+
+    // Transform rest normals by the inverse transpose of the wind deformation.
+    private void BendNormals(Vector3[] points,Vector3[] source,Vector3[] destination)
+    {
+        for(int i=0;i<points.Length;i++)
+        {
+            Vector3 p=points[i], n=source[i];
+            float raw=(3.15f-p.y)/1.28f, w=Mathf.Clamp01(raw);
+            float a=clock*1.8f+p.z*.65f+w*3f, b=clock*3.1f+w*5f;
+            float wave=.19f*Mathf.Sin(a)+.07f*Mathf.Sin(b);
+            float dw=2*w*wave+w*w*(.57f*Mathf.Cos(a)+.35f*Mathf.Cos(b));
+            float dy=raw>0 && raw<1?-dw/1.28f:0;
+            float dz=w*w*.19f*.65f*Mathf.Cos(a);
+            float nz=n.z/(1+dz);
+            destination[i]=new Vector3(n.x,n.y-dy*nz,nz).normalized;
         }
     }
 

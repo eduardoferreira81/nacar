@@ -29,6 +29,13 @@ public static class NacarTravelChecks
                 if(Vector3.Distance(rest[i],moved[i])>.01f) motion=true;
             }
             if(!motion) throw new Exception("As velas precisam reagir ao vento.");
+            var normalMethod=typeof(NacarVigiliaSails).GetMethod("BendNormals",BindingFlags.Instance|BindingFlags.NonPublic);
+            var normals=cloth.normals; var bentNormals=new Vector3[normals.Length];
+            normalMethod.Invoke(sails,new object[]{rest,normals,bentNormals});
+            for(int i=0;i<normals.Length;i++)
+                if(Mathf.Abs(bentNormals[i].magnitude-1f)>.001f ||
+                   (rest[i].y>3.14f && Vector3.Distance(normals[i],bentNormals[i])>.001f))
+                    throw new Exception("Normais da vela inválidas.");
             UnityEngine.Object.DestroyImmediate(root); root=null;
             var skyTexture=Resources.Load<Texture2D>("Environments/Vigilia/vigilia-sky-panorama");
             Material sky=NacarRegionalSky.Create(skyTexture);
