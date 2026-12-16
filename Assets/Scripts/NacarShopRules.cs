@@ -2,6 +2,13 @@ using System;
 
 public static class NacarShopRules
 {
+    public const int EnergyStorageLimit=99;
+
+    public static bool CanStoreEnergy(int current,int offered)
+    {
+        return offered<=0 || current>=0 && current<=EnergyStorageLimit-offered;
+    }
+
     public static int EnergyGranted(int current,int maximum,int offered)
     {
         return Math.Max(0,Math.Min(Math.Max(0,maximum-current),Math.Max(0,offered)));

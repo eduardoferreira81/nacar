@@ -15,7 +15,8 @@ public static class NacarDailyClock
 
     public static int Recharge(ref int energy,ref long tick,long now,int maximum,long interval)
     {
-        energy=Math.Max(0,Math.Min(maximum,energy));
+        // Purchased energy may exceed the natural regeneration ceiling.
+        energy=Math.Max(0,energy);
         if(interval<=0 || maximum<=0) return 0;
         if(tick<=0) tick=now;
         if(now<tick) return 0;

@@ -12,7 +12,7 @@ No Códice, selecione um navegante ainda não recrutado e escolha Rastrear fragm
 
 ## Confirmação da Loja
 
-A confirmação mostra o saldo de Pérolas após a compra e a energia que será recebida. Quando a carga excede o limite, a tela informa o descarte. A compra de energia isolada fica indisponível com a reserva cheia. `NacarShopChecks.RunFromCommandLine` verifica esses limites.
+A confirmação mostra o saldo de Pérolas e a energia recebida. A energia comprada pode exceder a recarga natural de 20 e fica disponível até ser usada. A reserva aceita até 99 pontos e bloqueia compras que não caibam integralmente.
 
 ## Filtros do Arsenal
 
