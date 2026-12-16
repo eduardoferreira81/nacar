@@ -9,6 +9,7 @@ $LogDirectory=(Resolve-Path $LogDirectory).Path
 $checks=@(
     "NacarCombatChecks.RunFromCommandLine",
     "NacarCheckpointChecks.RunFromCommandLine",
+    "NacarLifecycleChecks.RunFromCommandLine",
     "NacarTrainingChecks.RunFromCommandLine",
     "NacarEquipmentChecks.RunFromCommandLine",
     "NacarRecruitExchangeChecks.RunFromCommandLine",

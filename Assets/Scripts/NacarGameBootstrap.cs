@@ -641,6 +641,36 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private readonly Dictionary<int,Texture2D> heroPortraits = new Dictionary<int,Texture2D>();
     private Texture2D illustratedShadowTexture;
     private Material crewContactMaterial, enemyContactMaterial;
+    private bool gameInitialized, suspensionSaved;
+
+    private void OnApplicationQuit()
+    {
+        if(gameInitialized && !armoryPreviewMode && !suspensionSaved) SaveGame();
+    }
+
+    private void OnApplicationPause(bool paused)
+    {
+        if(paused)
+        {
+            if(gameInitialized && !armoryPreviewMode && !suspensionSaved)
+            {
+                // Keep the last committed turn checkpoint while combat animations finish.
+                SaveGame();
+                suspensionSaved=true;
+            }
+        }
+        else if(suspensionSaved)
+        {
+            suspensionSaved=false;
+            int before=energy;
+            int taskDay=dailyTaskDayStamp, offerDay=shopDay;
+            RefreshEnergy();
+            EnsureDailyTaskProgressIsCurrent();
+            RefreshShopDay();
+            if(before!=energy || taskDay!=dailyTaskDayStamp || offerDay!=shopDay) SaveGame();
+            if(content!=null) RenderPage();
+        }
+    }
 
     private void OnDestroy()
     {
@@ -1146,6 +1176,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         InitializeAudio();
         CreateInterface();
         RenderPage();
+        gameInitialized=true;
     }
 
     private void Update()
