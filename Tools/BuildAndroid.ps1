@@ -1,6 +1,7 @@
 param(
     [string]$UnityPath = "C:\Program Files\Unity\Hub\Editor\2021.1.21f1\Editor\Unity.exe",
-    [string]$TrustStorePath = ""
+    [string]$TrustStorePath = "",
+    [switch]$AppBundle
 )
 
 $ErrorActionPreference = "Stop"
@@ -102,7 +103,8 @@ if ($trustStoreForJava) {
     $gradleArgs += "-Djavax.net.ssl.trustStore=$trustStoreForJava"
     $gradleArgs += "-Djavax.net.ssl.trustStorePassword=changeit"
 }
-$gradleArgs += @("-Dfile.encoding=UTF-8","-cp",$gradleLauncher,"org.gradle.launcher.GradleMain","assembleRelease","--stacktrace")
+$gradleTask = if ($AppBundle) { "bundleRelease" } else { "assembleRelease" }
+$gradleArgs += @("-Dfile.encoding=UTF-8","-cp",$gradleLauncher,"org.gradle.launcher.GradleMain",$gradleTask,"--stacktrace")
 Push-Location $gradleProject
 try {
     # Native tools can write ordinary warnings to stderr. Capture both
@@ -116,6 +118,15 @@ try {
     Pop-Location
 }
 
+if ($AppBundle) {
+    $bundle = Join-Path $gradleProject "launcher\build\outputs\bundle\release\launcher-release.aab"
+    if (-not (Test-Path -LiteralPath $bundle)) { throw "App Bundle não encontrado: $bundle" }
+    $bundleOutput = Join-Path $projectRoot "Builds\Android\NacarEcos.aab"
+    Copy-Item -LiteralPath $bundle -Destination $bundleOutput -Force
+    Write-Output "App Bundle gerado: $bundleOutput"
+    Write-Output "Antes de publicar, configure a assinatura de upload e valide o target SDK exigido pelo Google Play."
+    return
+}
 $builtApk = Join-Path $gradleProject "launcher\build\outputs\apk\release\launcher-release.apk"
 if (-not (Test-Path -LiteralPath $builtApk)) { throw "APK de saída não encontrado: $builtApk" }
 Copy-Item -LiteralPath $builtApk -Destination $apkOutput -Force
