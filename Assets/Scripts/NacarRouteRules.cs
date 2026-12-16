@@ -8,6 +8,20 @@ public static class NacarRouteRules
         return routeIndex>=0 && routeIndex<7 && (wave==2 && routeIndex>=3 || wave==3 && routeIndex>=2);
     }
 
+    // Reinforcements fill the missing role in the regional formation.
+    public static int ReinforcementArchetype(int region,int routeIndex,int wave,int first,int second)
+    {
+        if(wave==3) return 1;
+        if(first==0 && second==0) return 1;
+        if(first==1 && second==1) return 0;
+        return (region+routeIndex+wave)%2==0?0:1;
+    }
+
+    public static float ReinforcementHealth(int region,int routeIndex,int wave)
+    {
+        return .82f+((region+routeIndex+wave)%3)*.06f;
+    }
+
     // Opening initiative is applied once when a new enemy wave enters.
     public static float ArrivalTempo(int region,int routeIndex,int wave,int slot)
     {

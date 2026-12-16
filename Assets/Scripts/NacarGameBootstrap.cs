@@ -822,6 +822,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int previewRoute;
     private bool sweepConfirmation;
     private bool campaignStoryOpen;
+    private int storyWave;
     private int sweepCount=1;
     private int victoryBatchCount=1;
     private float campaignAtlasScroll=1f;
@@ -2098,7 +2099,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int EnemyArchetype(int slot,int wave)
     {
         CampaignWaveRecord profile=WaveProfile(wave);
-        if(slot==2) return wave==3?1:0;
+        if(slot==2) return NacarRouteRules.ReinforcementArchetype(BattleRegionIndex(),(CombatRoute-1)%StagesPerRegion,wave,
+            profile==null?0:profile.firstArchetype,profile==null?1:profile.secondArchetype);
         return profile==null?(slot==0?0:wave>=3?2:1):slot==0?profile.firstArchetype:profile.secondArchetype;
     }
 
@@ -3886,7 +3888,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         else if(previewBest==3) detail.text+="\nTodas as estrelas conquistadas.";
         detail.resizeTextForBestFit=true; detail.resizeTextMinSize=9; detail.resizeTextMaxSize=15;
         Position(detail.rectTransform,new Vector2(.32f,.045f),new Vector2(.75f,.13f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-        var story=MakeButton(content,"HISTÓRIA",new Color(.12f,.26f,.27f),gold,13,()=>{campaignStoryOpen=true;RenderPage();});
+        var story=MakeButton(content,"HISTÓRIA",new Color(.12f,.26f,.27f),gold,13,()=>{storyWave=0;campaignStoryOpen=true;RenderPage();});
         Position(story.GetComponent<RectTransform>(),new Vector2(.76f,.16f),new Vector2(.95f,.21f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var enter=MakeButton(content,"INICIAR  ·  "+ExpeditionEnergyCost+" ⚡",new Color(.66f,.42f,.25f),ink,13,()=>SelectCampaignStage(previewRoute));
         Position(enter.GetComponent<RectTransform>(),new Vector2(.76f,.10f),new Vector2(.95f,.15f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
@@ -3908,17 +3910,34 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var heading=MakeText(card.transform,"Região",26,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
         heading.text=region==null?"Relato indisponível":region.name;
         Position(heading.rectTransform,new Vector2(.06f,.82f),new Vector2(.94f,.96f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        storyWave=Mathf.Clamp(storyWave,0,2);
         for(int i=0;i<3;i++)
         {
-            var wave=ResolveWave(region,previewRoute,i+1);
-            var label=MakeText(card.transform,"Encontro "+i,14,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
-            label.text="ONDA "+(i+1)+(wave==null?"":"  /  "+wave.name.ToUpper());
-            Position(label.rectTransform,new Vector2(.08f,.66f-i*.18f),new Vector2(.92f,.72f-i*.18f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-            var line=MakeText(card.transform,"Relato "+i,17,gold,TextAnchor.MiddleLeft,FontStyle.Normal);
-            line.text=region!=null && region.story!=null && i<region.story.Length?region.story[i]:"";
-            line.resizeTextForBestFit=true; line.resizeTextMinSize=11; line.resizeTextMaxSize=17;
-            float y=.575f-i*.18f;
-            Position(line.rectTransform,new Vector2(.08f,y),new Vector2(.92f,y+.085f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+            int waveIndex=i;
+            var tab=MakeButton(card.transform,"ONDA "+(i+1),i==storyWave?new Color(.43f,.30f,.19f):new Color(.10f,.23f,.24f),ink,14,()=>{storyWave=waveIndex;RenderPage();});
+            float x=.07f+i*.29f;
+            Position(tab.GetComponent<RectTransform>(),new Vector2(x,.70f),new Vector2(x+.27f,.80f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
+        var wave=ResolveWave(region,previewRoute,storyWave+1);
+        var label=MakeText(card.transform,"Nome do encontro",19,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
+        label.text=wave==null?"Encontro":"ONDA "+(storyWave+1)+"  /  "+wave.name.ToUpper();
+        Position(label.rectTransform,new Vector2(.08f,.59f),new Vector2(.92f,.68f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var line=MakeText(card.transform,"Relato",16,gold,TextAnchor.UpperLeft,FontStyle.Normal);
+        line.text=region!=null && region.story!=null && storyWave<region.story.Length?region.story[storyWave]:"";
+        line.resizeTextForBestFit=true; line.resizeTextMinSize=11; line.resizeTextMaxSize=16;
+        Position(line.rectTransform,new Vector2(.08f,.43f),new Vector2(.92f,.58f),new Vector2(0,1),Vector2.zero,Vector2.zero);
+        if(region!=null && wave!=null)
+        {
+            int routeIndex=(previewRoute-1)%StagesPerRegion;
+            int regionIndex=Array.IndexOf(CampaignRegions,region);
+            var types=new List<int>{wave.firstArchetype,wave.secondArchetype};
+            if(NacarRouteRules.Reinforcement(routeIndex,storyWave+1))
+                types.Add(NacarRouteRules.ReinforcementArchetype(regionIndex,routeIndex,storyWave+1,wave.firstArchetype,wave.secondArchetype));
+            var entries=MakeText(card.transform,"Inimigos previstos",15,muted,TextAnchor.UpperLeft,FontStyle.Normal);
+            entries.text="OPOSIÇÃO\n"+string.Join("\n",types.Select(type=>type==0?region.enemy0Name+" · "+region.enemy0SkillName:
+                type==2?region.enemy1BossName+" · "+region.bossAttackName:region.enemy1Name+" · Investida").ToArray());
+            entries.resizeTextForBestFit=true; entries.resizeTextMinSize=11; entries.resizeTextMaxSize=15;
+            Position(entries.rectTransform,new Vector2(.08f,.17f),new Vector2(.92f,.42f),new Vector2(0,1),Vector2.zero,Vector2.zero);
         }
         var close=MakeButton(card.transform,"FECHAR",new Color(.12f,.26f,.27f),ink,14,()=>{campaignStoryOpen=false;RenderPage();});
         Position(close.GetComponent<RectTransform>(),new Vector2(.32f,.035f),new Vector2(.68f,.14f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
@@ -3978,8 +3997,13 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int regionIndex=Array.IndexOf(CampaignRegions,region), routeIndex=Mathf.Max(0,route-1)%StagesPerRegion;
             float firstTempo=NacarRouteRules.ArrivalTempo(regionIndex,routeIndex,i+1,0);
             float secondTempo=NacarRouteRules.ArrivalTempo(regionIndex,routeIndex,i+1,1);
-            string tempo=firstTempo>0 || secondTempo>0?"\nRitmo inicial inimigo  ·  +"+firstTempo+" / +"+secondTempo:"";
-            lines.Add("ONDA "+(i+1)+"  ·  "+wave.name+"\n"+Enemy(wave.firstArchetype)+" / "+Enemy(wave.secondArchetype)+tempo);
+            bool hasReinforcement=NacarRouteRules.Reinforcement(routeIndex,i+1);
+            float thirdTempo=hasReinforcement?NacarRouteRules.ArrivalTempo(regionIndex,routeIndex,i+1,2):0f;
+            string tempo=firstTempo>0 || secondTempo>0 || thirdTempo>0?"\nRitmo inicial inimigo  ·  +"+firstTempo+" / +"+secondTempo+
+                (hasReinforcement?" / +"+thirdTempo:""):"";
+            string reinforcement=hasReinforcement?" / "+Enemy(
+                NacarRouteRules.ReinforcementArchetype(regionIndex,routeIndex,i+1,wave.firstArchetype,wave.secondArchetype)):"";
+            lines.Add("ONDA "+(i+1)+"  ·  "+wave.name+"\n"+Enemy(wave.firstArchetype)+" / "+Enemy(wave.secondArchetype)+reinforcement+tempo);
         }
         return lines.ToArray();
     }
@@ -8380,7 +8404,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var profile=WaveProfile(wave);
         return baseHealth[index].Select((h,slot)=>slot==2 && !NacarRouteRules.Reinforcement((CombatRoute-1)%StagesPerRegion,wave)?0:
             NacarCombatRules.ScaleHealth(h,CombatStage,CurrentRouteCondition.health,
-            (profile==null?1f:slot==0?profile.firstHealth:slot==1?profile.secondHealth:1f)*(huntActive?NacarExpeditionRules.Health(huntTier):NacarCampaignDifficulty.Health(campaignDifficulty)))).ToArray();
+            (slot==2?NacarRouteRules.ReinforcementHealth(BattleRegionIndex(),(CombatRoute-1)%StagesPerRegion,wave):
+            profile==null?1f:slot==0?profile.firstHealth:profile.secondHealth)*(huntActive?NacarExpeditionRules.Health(huntTier):NacarCampaignDifficulty.Health(campaignDifficulty)))).ToArray();
     }
 
     private IEnumerator CompleteCurrentWave()
@@ -8500,6 +8525,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 NacarHuntContracts.Recovery(huntActive?huntContract:0)));
         PrepareRoundTurnOrder();
         ReplaceWaveEnemies();
+        enemyPhase=true;
+        if(enemyHp.Length>2 && enemyHp[2]>0)
+        {
+            yield return PresentReinforcement(session);
+            if(!IsBattleSession(session)) yield break;
+        }
         if(Enumerable.Range(0,enemyHp.Length).Any(i=>enemyHp[i]>0 && EnemyArchetype(i,campaignWave)==2))
         {
             enemyPhase=true;
@@ -8514,6 +8545,31 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(enemyPhase) StartCoroutine(EnemyTurn(-activeTurnActor-1));
         RenderPage();
         QueueAutoBattleAction();
+    }
+
+    private IEnumerator PresentReinforcement(int session)
+    {
+        VisualActor actor=actors.FirstOrDefault(a=>a.enemy && a.id==2 && a.root!=null);
+        if(actor==null) yield break;
+        Vector3 destination=actor.home;
+        Vector3 entry=Vector3.forward*2.8f+Vector3.right*1.3f;
+        if(reducedCameraMotion) yield break;
+        float elapsed=0f;
+        while(elapsed<.85f && IsBattleSession(session) && actor.root!=null)
+        {
+            if(page==Page.Settings) { yield return null; continue; }
+            elapsed+=Time.deltaTime;
+            float t=Mathf.Clamp01(elapsed/.85f);
+            float ease=Mathf.SmoothStep(0f,1f,t);
+            actor.home=destination+entry*(1f-ease);
+            actor.travelStride=t;
+            actor.travelDistance=entry.magnitude*ease;
+            actor.travelHeading=-entry.normalized;
+            yield return null;
+        }
+        actor.home=destination;
+        actor.travelStride=0f; actor.travelDistance=0f; actor.travelHeading=Vector3.zero;
+        if(actor.root!=null) actor.root.rotation=actor.baseRotation;
     }
 
     private IEnumerator PresentBoss(int session)
