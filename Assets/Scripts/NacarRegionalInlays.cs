@@ -31,7 +31,7 @@ public sealed class NacarRegionalInlays : MonoBehaviour
             int side=i%2==0?-1:1;
             float z=spiral?-5f+(i/2)*10f:-5f+(i/2)*7.2f;
             float x=side*(region=="agulhas"?4.2f:6.2f);
-            Vector3 center=new Vector3(x,.075f,z);
+            Vector3 center=new Vector3(x,region=="vigilia"?.04f:.075f,z);
             float angle=region=="tormentas"?Mathf.PI/4f:0f;
             for(int j=0;j<12;j++)
             {

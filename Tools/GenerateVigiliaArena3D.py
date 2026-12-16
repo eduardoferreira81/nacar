@@ -424,7 +424,7 @@ def cut_paving():
 
     # A dark bed makes the varied joints read as recessed mortar.
     bed=bpy.data.meshes.new("Pearlstone mortar bed")
-    bed.from_pydata([(min_x,min_y,.041),(max_x,min_y,.041),(max_x,max_y,.041),(min_x,max_y,.041)],[],[(0,1,2,3)])
+    bed.from_pydata([(min_x,min_y,.047),(max_x,min_y,.047),(max_x,max_y,.047),(min_x,max_y,.047)],[],[(0,1,2,3)])
     bed.materials.append(MATS["Basalt"]); bed.update()
     bed_obj=bpy.data.objects.new("Terrace • recessed mortar",bed)
     bpy.context.collection.objects.link(bed_obj)
@@ -450,16 +450,16 @@ def cut_paving():
         if len(polygon)<3: continue
 
         center=sum(polygon,Vector((0,0)))/len(polygon)
-        inset=rng.uniform(.994,.998)
+        inset=rng.uniform(.990,.995)
         outline=[center+(point-center)*inset for point in polygon]
-        top_y=.053+rng.uniform(-.003,.009)
+        top_y=.055+rng.uniform(-.001,.001)
         key=rng.choices(stone_keys,weights=stone_weights,k=1)[0]
         bucket=stone_meshes[key]
         verts=bucket["verts"]; faces=bucket["faces"]
         first=len(verts)
-        for point in outline: verts.append((point.x,point.y,.041))
+        for point in outline: verts.append((point.x,point.y,.047))
         for point in outline:
-            inner=center+(point-center)*.987
+            inner=center+(point-center)*.996
             verts.append((inner.x,inner.y,top_y))
         count=len(outline)
         for i in range(count):

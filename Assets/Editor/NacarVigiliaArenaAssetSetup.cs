@@ -116,7 +116,7 @@ public static class NacarVigiliaArenaAssetSetup
         importer.importAnimation=false;
         importer.importCameras=false;
         importer.importLights=false;
-        importer.meshCompression=ModelImporterMeshCompression.Medium;
+        importer.meshCompression=ModelImporterMeshCompression.Off;
         importer.isReadable=false;
         importer.optimizeMeshPolygons=true;
         importer.optimizeMeshVertices=true;
@@ -208,6 +208,9 @@ public static class NacarVigiliaArenaAssetSetup
         EditorUtility.SetDirty(architecture);
         foreach(Material stone in materials.Where(material=>material.name.StartsWith("Vigilia • Courtyard",StringComparison.Ordinal)))
         {
+            // Thin bevels otherwise produce bright, unstable specular pixels at battle distance.
+            stone.SetFloat("_SpecularHighlights",0f);
+            stone.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
             if(stone.name=="Vigilia • Courtyard") stone.color=Color.white;
             stone.SetTexture("_MainTex",color);
             stone.SetTexture("_BumpMap",normal);
