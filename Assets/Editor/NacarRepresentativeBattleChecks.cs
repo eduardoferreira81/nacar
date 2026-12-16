@@ -46,6 +46,15 @@ public static class NacarRepresentativeBattleChecks
                 if(skin.sharedMesh.vertexCount>120000) throw new Exception("Orçamento de vértices excedido.");
                 if(root.GetComponentsInChildren<Renderer>(true).Length<2)
                     throw new Exception("Astrolábio ausente.");
+                foreach(string part in new[]{"NemiMantle","NemiMantleTrim","NemiMantleYoke","NemiMantleClasp"})
+                {
+                    var cloth=root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                        .FirstOrDefault(r=>r.gameObject.name==part);
+                    if(cloth==null || cloth.sharedMesh==null || cloth.bones.Length==0 ||
+                       cloth.sharedMaterial==null || cloth.sharedMaterial.name!=
+                       ((part.Contains("Trim") || part.Contains("Clasp"))?"NemiMantleTrim":"NemiMantle"))
+                        throw new Exception("Parte do figurino ausente ou sem rig/material: "+part);
+                }
                 actorType.GetField("attackWeight").SetValue(actor,1f);
                 var flags=BindingFlags.Static|BindingFlags.NonPublic;
                 var list=(IList)Activator.CreateInstance(typeof(System.Collections.Generic.List<>).MakeGenericType(actorType));

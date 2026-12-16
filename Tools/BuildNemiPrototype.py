@@ -1,7 +1,10 @@
 """Build the licensed, recolored Nemi prototype FBX. Run in Blender background."""
 import bpy, math
+import sys
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(root/'Tools'))
+from NemiMantle import add_mantle
 src=root/'Assets/Art/Characters/Nemi/Source/knight-cc0.glb'
 out=root/'Assets/Resources/Characters/Models/NemiFinal'
 bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False)
@@ -18,6 +21,8 @@ for mesh in [o for o in bpy.context.scene.objects if o.type=='MESH']:
  bpy.ops.object.modifier_move_to_index(modifier=modifier.name,index=0)
  bpy.ops.object.modifier_apply(modifier=modifier.name)
  print('REDUCED',mesh.name,len(mesh.data.vertices))
+source=next(o for o in bpy.context.scene.objects if o.type=='MESH')
+add_mantle(arm,source)
 if arm.animation_data: arm.animation_data_clear()
 for action in list(bpy.data.actions): bpy.data.actions.remove(action)
 def make_action(name,keys):

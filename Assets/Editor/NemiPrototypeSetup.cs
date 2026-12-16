@@ -30,6 +30,24 @@ public static class NemiPrototypeSetup
         mat.SetTexture("_MetallicGlossMap",AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"NemiMetalSmooth.png"));
         mat.SetFloat("_Metallic",1); mat.SetFloat("_GlossMapScale",1);
         mat.EnableKeyword("_NORMALMAP"); mat.EnableKeyword("_METALLICGLOSSMAP");
+        var mantle=EnsureTintMaterial("NemiMantle",new Color(.025f,.19f,.20f),.12f,.38f);
+        var weave=AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"NemiWeave.png");
+        var weaveImporter=AssetImporter.GetAtPath(Folder+"NemiWeaveNormal.png") as TextureImporter;
+        if(weaveImporter!=null && weaveImporter.textureType!=TextureImporterType.NormalMap)
+        {
+            weaveImporter.textureType=TextureImporterType.NormalMap;
+            weaveImporter.SaveAndReimport();
+        }
+        var weaveNormal=AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"NemiWeaveNormal.png");
+        if(weave!=null && weaveNormal!=null)
+        {
+            mantle.color=Color.white;
+            mantle.SetTexture("_MainTex",weave);
+            mantle.SetTexture("_BumpMap",weaveNormal);
+            mantle.SetFloat("_BumpScale",.45f);
+            mantle.EnableKeyword("_NORMALMAP");
+        }
+        var trim=EnsureTintMaterial("NemiMantleTrim",new Color(.64f,.39f,.15f),.72f,.62f);
         string controllerPath=Folder+"NemiPrototype.controller";
         var controller=AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
         if(controller==null)
@@ -48,7 +66,11 @@ public static class NemiPrototypeSetup
         try
         {
             foreach(var renderer in instance.GetComponentsInChildren<Renderer>(true))
-                renderer.sharedMaterials=renderer.sharedMaterials.Select(m=>mat).ToArray();
+            {
+                var surface=(renderer.gameObject.name.Contains("NemiMantleTrim") || renderer.gameObject.name.Contains("NemiMantleClasp"))?trim:
+                    renderer.gameObject.name.Contains("NemiMantle")?mantle:mat;
+                renderer.sharedMaterials=renderer.sharedMaterials.Select(m=>surface).ToArray();
+            }
             var animator=instance.GetComponentInChildren<Animator>(true);
             if(animator==null) animator=instance.AddComponent<Animator>();
             animator.runtimeAnimatorController=controller; animator.applyRootMotion=false;
@@ -57,5 +79,16 @@ public static class NemiPrototypeSetup
         finally { UnityEngine.Object.DestroyImmediate(instance); }
         AssetDatabase.SaveAssets();
         Debug.Log("NEMI_PROTOTYPE_READY");
+    }
+    private static Material EnsureTintMaterial(string name,Color color,float metallic,float smoothness)
+    {
+        string path=Folder+name+".mat";
+        var material=AssetDatabase.LoadAssetAtPath<Material>(path);
+        if(material==null) { material=new Material(Shader.Find("Standard")); AssetDatabase.CreateAsset(material,path); }
+        material.color=color;
+        material.SetFloat("_Metallic",metallic);
+        material.SetFloat("_Glossiness",smoothness);
+        EditorUtility.SetDirty(material);
+        return material;
     }
 }
