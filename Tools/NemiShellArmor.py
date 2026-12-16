@@ -20,16 +20,18 @@ def add_shell_armor(arm, source):
         # Offset along the ray so neighboring samples keep their ordering.
         return Vector((x,hit.y-offset,z))
 
-    def tube(path,radius):
+    def tube(path,radius,closed=True):
         start=len(trim_v); count=len(path); sides=6
         for i,p in enumerate(path):
-            tangent=(path[(i+1)%count]-path[(i-1)%count]).normalized()
+            prev=(i-1)%count if closed else max(0,i-1)
+            nxt=(i+1)%count if closed else min(count-1,i+1)
+            tangent=(path[nxt]-path[prev]).normalized()
             axis=tangent.cross(Vector((0,1,0))).normalized()
             other=tangent.cross(axis).normalized()
             for j in range(sides):
                 a=math.tau*j/sides
                 trim_v.append(tuple(p+radius*(axis*math.cos(a)+other*math.sin(a))))
-        for i in range(count):
+        for i in range(count if closed else count-1):
             for j in range(sides):
                 trim_f.append((start+i*sides+j,start+i*sides+(j+1)%sides,
                     start+(i+1)%count*sides+(j+1)%sides,start+(i+1)%count*sides+j))
@@ -87,6 +89,46 @@ def add_shell_armor(arm, source):
     border += [panel_v[r*(cols+1)] for r in range(rows-1,0,-1)]
     tube(border,.005)
 
+    # A fitted chart belt sits over the lower cuirass. Project every point
+    # onto the same body surface so its edge follows the animated waist.
+    belt_v=[]; belt_f=[]; rows,cols=4,36
+    for r in range(rows+1):
+        t=r/rows
+        for c in range(cols+1):
+            u=2*c/cols-1
+            p=project(.135*u,1.165-.055*t-.012*u,.018+.003*math.sin(math.pi*t))
+            if p is None:
+                for step in range(1,17):
+                    p=project(.135*u*(1-step/18),1.165-.055*t-.012*u,.018+.003*math.sin(math.pi*t))
+                    if p is not None: break
+            if p is None: raise RuntimeError('Belt projection missed body')
+            belt_v.append(tuple(p))
+    for r in range(rows):
+        for c in range(cols):
+            a=r*(cols+1)+c
+            belt_f.append((a,a+cols+1,a+cols+2,a+1))
+    for r in (0,rows):
+        tube([Vector(p)+Vector((0,-.002,0)) for p in belt_v[r*(cols+1):(r+1)*(cols+1)]],.0025,False)
+
+    # Brass compass clasp, with a raised bezel and eight engraved rays.
+    cx,cz=0,1.135
+    for radius in (.026,.034):
+        path=[]
+        for i in range(48):
+            a=math.tau*i/48
+            p=project(cx+radius*math.cos(a),cz+radius*math.sin(a),.030)
+            if p is None: raise RuntimeError('Clasp projection missed body')
+            path.append(p)
+        tube(path,.0028)
+    for i in range(8):
+        a=math.tau*i/8
+        path=[]
+        for radius in (.004,.009,.022 if i%2==0 else .015):
+            p=project(cx+radius*math.cos(a),cz+radius*math.sin(a),.033)
+            if p is None: raise RuntimeError('Clasp ray projection missed body')
+            path.append(p)
+        tube(path,.002,False)
+
     def attach(name,verts,faces):
         if not faces: raise RuntimeError('No fitted armor surface: '+name)
         mesh=bpy.data.meshes.new(name); mesh.from_pydata(verts,[],faces); mesh.update()
@@ -113,4 +155,5 @@ def add_shell_armor(arm, source):
         for face in mesh.polygons: face.use_smooth=True
     attach('NemiShellArmor',shell_v,shell_f)
     attach('NemiEnamelCuirass',panel_v,panel_f)
+    attach('NemiChartBelt',belt_v,belt_f)
     attach('NemiShellArmorTrim',trim_v,trim_f)

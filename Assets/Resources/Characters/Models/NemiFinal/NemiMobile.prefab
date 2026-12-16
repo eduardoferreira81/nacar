@@ -59,7 +59,7 @@ Transform:
   m_Children:
   - {fileID: 2512110034832330019}
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 17
+  m_RootOrder: 18
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &500943288372904784
 GameObject:
@@ -90,7 +90,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 10
+  m_RootOrder: 11
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!137 &1184049561380800595
 SkinnedMeshRenderer:
@@ -308,6 +308,114 @@ SkinnedMeshRenderer:
     m_Center: {x: -0.93873787, y: -15.140121, z: -0.54435253}
     m_Extent: {x: 58.195015, y: 95.27751, z: 27.566864}
   m_DirtyAABB: 0
+--- !u!1 &1077611526147869507
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5577579503760779837}
+  - component: {fileID: 5296221035966320007}
+  m_Layer: 0
+  m_Name: NemiChartBelt
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5577579503760779837
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1077611526147869507}
+  m_LocalRotation: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+  m_LocalPosition: {x: -0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 7005292092472342469}
+  m_RootOrder: 3
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!137 &5296221035966320007
+SkinnedMeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1077611526147869507}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 3
+  m_RayTraceProcedural: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 0767c02edcfa327479f049c8303dae90, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  serializedVersion: 2
+  m_Quality: 0
+  m_UpdateWhenOffscreen: 0
+  m_SkinnedMotionVectors: 1
+  m_Mesh: {fileID: 8722188680048825250, guid: 0ec99a346244e6a40bab2eaeb97e4969, type: 3}
+  m_Bones:
+  - {fileID: 2512110034832330019}
+  - {fileID: 5593455670906087369}
+  - {fileID: 3251516582303232351}
+  - {fileID: 1752525518044643824}
+  - {fileID: 5747852228340540780}
+  - {fileID: 1955772399256816943}
+  - {fileID: 8064874502280402502}
+  - {fileID: 5895639863600143394}
+  - {fileID: 7232985025171557612}
+  - {fileID: 5959116205324569419}
+  - {fileID: 4482575230540445106}
+  - {fileID: 7822437677227599833}
+  - {fileID: 7972001697650403820}
+  - {fileID: 3180248931951743980}
+  - {fileID: 6848186653768457860}
+  - {fileID: 8084713629033138186}
+  - {fileID: 6567215611755735931}
+  - {fileID: 3973346191001591459}
+  - {fileID: 4629024134422150734}
+  - {fileID: 6130155105479882804}
+  - {fileID: 7861096669498741002}
+  - {fileID: 8887711766915797602}
+  - {fileID: 2626371899992930813}
+  - {fileID: 4051552585910873591}
+  m_BlendShapeWeights: []
+  m_RootBone: {fileID: 2512110034832330019}
+  m_AABB:
+    m_Center: {x: -0.49806213, y: 14.867625, z: 10.476647}
+    m_Extent: {x: 13.952034, y: 5.165265, z: 8.705512}
+  m_DirtyAABB: 0
 --- !u!1 &1312847288854512842
 GameObject:
   m_ObjectHideFlags: 0
@@ -337,7 +445,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 6
+  m_RootOrder: 7
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!137 &574343360790432351
 SkinnedMeshRenderer:
@@ -507,7 +615,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 7
+  m_RootOrder: 8
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!137 &1285145538012094856
 SkinnedMeshRenderer:
@@ -676,7 +784,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 11
+  m_RootOrder: 12
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!137 &3425196581503968122
 SkinnedMeshRenderer:
@@ -815,7 +923,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 12
+  m_RootOrder: 13
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!137 &544584495447295819
 SkinnedMeshRenderer:
@@ -923,7 +1031,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 5
+  m_RootOrder: 6
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!137 &3304465949895990948
 SkinnedMeshRenderer:
@@ -1064,7 +1172,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 19
+  m_RootOrder: 20
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!137 &1631989846635933402
 SkinnedMeshRenderer:
@@ -1203,7 +1311,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 8
+  m_RootOrder: 9
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!137 &4663945412972669633
 SkinnedMeshRenderer:
@@ -1311,7 +1419,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 21
+  m_RootOrder: 22
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!137 &7693946521021559314
 SkinnedMeshRenderer:
@@ -1387,8 +1495,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 2512110034832330019}
   m_AABB:
-    m_Center: {x: -0.5267496, y: 30.340181, z: 8.1934}
-    m_Extent: {x: 29.63216, y: 25.156721, z: 13.662129}
+    m_Center: {x: -0.5267496, y: 30.340181, z: 8.2587}
+    m_Extent: {x: 29.63216, y: 25.156721, z: 13.820468}
   m_DirtyAABB: 0
 --- !u!1 &4451734693384140616
 GameObject:
@@ -1450,7 +1558,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 4
+  m_RootOrder: 5
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!137 &4032295391350857270
 SkinnedMeshRenderer:
@@ -1589,7 +1697,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 20
+  m_RootOrder: 21
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!137 &7491398854901469586
 SkinnedMeshRenderer:
@@ -1728,7 +1836,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 13
+  m_RootOrder: 14
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!137 &995295583006331627
 SkinnedMeshRenderer:
@@ -1899,7 +2007,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 14
+  m_RootOrder: 15
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!137 &8224713970232939151
 SkinnedMeshRenderer:
@@ -2038,7 +2146,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 3
+  m_RootOrder: 4
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!137 &8157087950189632356
 SkinnedMeshRenderer:
@@ -2060,7 +2168,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 1e7d745d7f49b8546910a9490b4e636b, type: 2}
+  - {fileID: 2100000, guid: a8ecaa8e96b34604f82fa6ceb9cb0f13, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -2146,7 +2254,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 16
+  m_RootOrder: 17
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!137 &1765880436477976308
 SkinnedMeshRenderer:
@@ -2517,7 +2625,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 9
+  m_RootOrder: 10
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!137 &4644724944131742467
 SkinnedMeshRenderer:
@@ -2627,6 +2735,7 @@ Transform:
   - {fileID: 6566660547257940571}
   - {fileID: 3799855811600715838}
   - {fileID: 698150803824997576}
+  - {fileID: 5577579503760779837}
   - {fileID: 4415278030749887912}
   - {fileID: 1394999623483086576}
   - {fileID: 1675833324159624567}
@@ -2697,7 +2806,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 18
+  m_RootOrder: 19
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!137 &3577428296794536663
 SkinnedMeshRenderer:
@@ -2944,7 +3053,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 7005292092472342469}
-  m_RootOrder: 15
+  m_RootOrder: 16
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!137 &9101969378088156587
 SkinnedMeshRenderer:
