@@ -4780,10 +4780,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(border.rectTransform,new Vector2(0,.90f),Vector2.one,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var heading=MakeText(border.transform,"Showcase name",23,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
         heading.text=hero.name.ToUpper(); Stretch(heading.rectTransform,14,0,8,0);
-        bool illustrated=AddHeroShowcase(back.transform,hero,new Vector2(.02f,.10f),new Vector2(.98f,.90f));
-        if(!illustrated) illustrated=hero.id==0
-            ?AddNemiKeyArt(back.transform,new Vector2(.02f,.10f),new Vector2(.98f,.90f))
-            :AddFullBodyIllustration(back.transform,hero,new Vector2(.02f,.10f),new Vector2(.98f,.90f));
+        // Nemi's detailed key art leads the collection presentation while her
+        // existing rig remains available in combat.
+        bool illustrated=hero.id==0 && AddNemiKeyArt(back.transform,new Vector2(.02f,.10f),new Vector2(.98f,.90f));
+        if(!illustrated) illustrated=AddHeroShowcase(back.transform,hero,new Vector2(.02f,.10f),new Vector2(.98f,.90f));
+        if(!illustrated) illustrated=AddFullBodyIllustration(back.transform,hero,new Vector2(.02f,.10f),new Vector2(.98f,.90f));
         if(!illustrated) illustrated=AddPortrait(back.transform,hero,new Vector2(.25f,.17f),new Vector2(.75f,.85f));
         if(!illustrated)
         {
@@ -4882,7 +4883,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private bool AddNemiKeyArt(Transform parent,Vector2 anchorMin,Vector2 anchorMax)
     {
-        Texture2D texture=Resources.Load<Texture2D>("Characters/nemi-tide-cartographer-keyart-v01");
+        Texture2D texture=Resources.Load<Texture2D>("Characters/nemi-tide-cartographer-keyart-v02");
         if(texture==null) return false;
         var frame=new GameObject("Key art frame - Nemi",typeof(RectTransform));
         frame.transform.SetParent(parent,false);
@@ -6507,6 +6508,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         Hero h=Roster[id];
         Transform modelParent=parent!=null?parent:arenaWorld.transform;
+        // Use the approved visual study in battle until Nemi has a finished
+        // sculpted model. Her original rig remains available for development.
+        if(id==0 && !preview)
+        {
+            Texture2D keyArt=Resources.Load<Texture2D>("Characters/nemi-tide-cartographer-keyart-v02");
+            if(keyArt!=null)
+                return BuildIllustratedActor(modelParent,"Navegante - "+h.name,id,position,keyArt,false,1f,keyArt.height/2.85f);
+        }
         if(!string.IsNullOrWhiteSpace(h.riggedModelResource))
         {
             GameObject prefab;
