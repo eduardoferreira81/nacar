@@ -7071,6 +7071,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var defend=MakeButton(action.transform,keys[3]+(guarding.Contains(active)?"EM GUARDA":"DEFENDER"),new Color(.16f,.30f,.36f),ink,11,UseGuard);
         Position(defend.GetComponent<RectTransform>(),new Vector2(.79f,0),new Vector2(1,0),new Vector2(1,0),new Vector2(3,15),new Vector2(-12,68));
         defend.interactable=!enemyPhase && !playerResolving && NacarGuardRules.CanGuard(heroHp[active]>0,guarding.Contains(active));
+        AddBattleIcon(basic,"Strike");
+        AddBattleIcon(special,"Skill");
+        AddBattleIcon(tactical,"Tactic");
+        AddBattleIcon(defend,"Guard");
         var targetButtons=MakeButton(content,"ESCOLHER ALVO",new Color(.035f,.10f,.12f,.9f),gold,13,()=>
         { targetPickerOpen=true; RenderPage(); });
         targetButtons.interactable=!enemyPhase && !playerResolving && !autoBattle && enemyHp.Any(hp=>hp>0);
@@ -9660,6 +9664,23 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     new Vector2(.5f,.5f),100f,0,SpriteMeshType.FullRect,new Vector4(16,16,16,16));
         }
         return controlTrim;
+    }
+
+    private void AddBattleIcon(Button button,string icon)
+    {
+        if(button==null) return;
+        var sprite=Resources.Load<Sprite>("UI/Battle/"+icon);
+        var label=button.GetComponentInChildren<Text>();
+        if(sprite==null || label==null) return;
+        var image=MakePanel(button.transform,"Emblema · "+icon,Color.white);
+        image.sprite=sprite;
+        image.preserveAspect=true;
+        image.raycastTarget=false;
+        var rect=image.rectTransform;
+        rect.anchorMin=new Vector2(0,.5f); rect.anchorMax=new Vector2(0,.5f);
+        rect.pivot=new Vector2(0,.5f);
+        rect.anchoredPosition=new Vector2(5,0); rect.sizeDelta=new Vector2(30,30);
+        label.rectTransform.offsetMin=new Vector2(34,4);
     }
 
     private Button MakeButton(Transform parent,string text,Color bg,Color fg,int size,Action action)
