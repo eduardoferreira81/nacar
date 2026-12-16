@@ -67,15 +67,53 @@ def add_eyes(arm,source):
     from mathutils.bvhtree import BVHTree
     surface=BVHTree.FromPolygons([source.matrix_world@v.co for v in source.data.vertices],
                               [tuple(p.vertices) for p in source.data.polygons])
+    def attach(name,verts,faces):
+        mesh=bpy.data.meshes.new(name); mesh.from_pydata(verts,[],faces); mesh.update()
+        obj=bpy.data.objects.new(name,mesh); bpy.context.collection.objects.link(obj)
+        obj.parent=arm; obj.matrix_parent_inverse=arm.matrix_world.inverted()
+        group=obj.vertex_groups.new(name='Head'); group.add(list(range(len(verts))),1,'REPLACE')
+        mod=obj.modifiers.new('Head rig','ARMATURE'); mod.object=arm
+        for face in mesh.polygons: face.use_smooth=True
     for side in (-1,1):
         x=side*.039; z=1.627
         hit,_,_,_=surface.ray_cast(Vector((x,-1,z)),Vector((0,1,0)),2)
         if hit is None: raise RuntimeError('Eye projection missed')
+        # Almond-shaped sclera follows the face instead of exposing a sphere.
+        verts=[]; faces=[]; upper=[]; lower=[]
+        for i in range(25):
+            t=i/24; xx=side*(.020+.038*t)
+            mid=z+.0015*(t-.5)
+            arch=math.sin(math.pi*t)**.8
+            for j in range(9):
+                v=j/8*2-1
+                zz=mid+( .0065 if v>=0 else .0048)*v*arch
+                p,_,_,_=surface.ray_cast(Vector((xx,-1,zz)),Vector((0,1,0)),2)
+                if p is None: raise RuntimeError('Eyelid projection missed')
+                verts.append((xx,p.y-.0018-.004*arch*(1-v*v),zz))
+            upper.append(verts[-1]); lower.append(verts[-9])
+            if i:
+                for j in range(8):
+                    a=(i-1)*9+j
+                    face=(a,a+1,a+10,a+9)
+                    faces.append(face if side<0 else tuple(reversed(face)))
+        attach('NemiEyeWhite'+str(side),verts,faces)
+        # Raised lids frame the sclera and soften the outer corners.
+        for label,path,thickness in [('Upper',upper,.0018),('Lower',lower,.0012)]:
+            verts=[]; faces=[]
+            for i,p in enumerate(path):
+                t=i/(len(path)-1); radius=thickness*max(.12,math.sin(math.pi*t)**.5)
+                for j in range(8):
+                    a=math.tau*j/8
+                    verts.append((p[0],p[1]-radius*math.cos(a),p[2]+radius*math.sin(a)))
+                if i:
+                    for j in range(8):
+                        a=(i-1)*8+j; b=(i-1)*8+(j+1)%8
+                        faces.append((a,b,b+8,a+8))
+            attach('NemiLid'+label+str(side),verts,faces)
         for name,dx,dy,dz,scale in [
-            ('NemiEyeWhite',0,-.002,0,(.019,.006,.008)),
-            ('NemiIris',0,-.007,0,(.006,.003,.006)),
-            ('NemiPupil',0,-.0095,0,(.0026,.0015,.0035)),
-            ('NemiEyeLight',-.0015,-.0105,.0025,(.0014,.001,.0014))]:
+            ('NemiIris',0,-.0065,0,(.0052,.0018,.0052)),
+            ('NemiPupil',0,-.0082,0,(.0023,.001,.0032)),
+            ('NemiEyeLight',-.0015,-.0093,.0025,(.0011,.0008,.0011))]:
             bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=12,
                 location=(x+dx,hit.y+dy,z+dz))
             obj=bpy.context.object; obj.name=name+('L' if side<0 else 'R')

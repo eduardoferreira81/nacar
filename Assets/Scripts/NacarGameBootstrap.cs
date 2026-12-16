@@ -6990,6 +6990,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             string part=renderer.gameObject.name;
             string detail=part.StartsWith("NemiEyeWhite",StringComparison.Ordinal)?"NemiEyeWhite":
                 part.StartsWith("NemiEyeLight",StringComparison.Ordinal)?"NemiEyeLight":
+                part.StartsWith("NemiLid",StringComparison.Ordinal)?"NemiLid":
                 part.StartsWith("NemiIris",StringComparison.Ordinal)?"NemiIris":
                 part.StartsWith("NemiPupil",StringComparison.Ordinal)?"NemiPupil":
                 part.StartsWith("NemiBrows",StringComparison.Ordinal)?"NemiHair":
