@@ -3606,7 +3606,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void RenderPage()
     {
-        if(page!=Page.Crew || showcaseHero!=selectedHero) ReleaseShowcase();
+        bool crewStudio=page==Page.Crew && showcaseHero==selectedHero;
+        bool codexStudio=page==Page.Codex && codexSelected>=0 && showcaseHero==codexSelected;
+        if(!crewStudio && !codexStudio) ReleaseShowcase();
         if(defeatRoot!=null) { Destroy(defeatRoot); defeatRoot=null; }
         if(recruitDialog!=null) { Destroy(recruitDialog);recruitDialog=null; }
         if(equipmentDialog!=null) { Destroy(equipmentDialog);equipmentDialog=null; }
@@ -4993,7 +4995,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Stretch(label.rectTransform,8,0,8,0);
     }
 
-    private bool AddHeroShowcase(Transform parent,Hero hero,Vector2 min,Vector2 max)
+    private bool AddHeroShowcase(Transform parent,Hero hero,Vector2 min,Vector2 max,bool showHint=true)
     {
         if(showcaseWorld==null || showcaseHero!=hero.id)
         {
@@ -5048,15 +5050,23 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         orbit.Initialize(bounds.center,view,10f);
         if(!Application.isPlaying) showcaseCamera.Render();
         }
+        // AspectRatioFitter drives its own anchors. Constrain it to a slot
+        // first so it cannot expand across the surrounding detail panel.
+        var slot=new GameObject("Character studio slot",typeof(RectTransform));
+        slot.transform.SetParent(parent,false);
+        Position(slot.GetComponent<RectTransform>(),min,max,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var frame=new GameObject("Live character",typeof(RectTransform),typeof(RawImage),typeof(AspectRatioFitter));
-        frame.transform.SetParent(parent,false);
+        frame.transform.SetParent(slot.transform,false);
         var image=frame.GetComponent<RawImage>(); image.texture=showcaseTexture; image.raycastTarget=true;
         var drag=frame.AddComponent<NacarShowcaseDrag>(); drag.orbit=showcaseCamera.GetComponent<NacarShowcaseOrbit>();
-        Position(image.rectTransform,min,max,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        Position(image.rectTransform,Vector2.zero,Vector2.one,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var fit=frame.GetComponent<AspectRatioFitter>(); fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent; fit.aspectRatio=.75f;
-        var hint=MakeText(parent,"Rotate character hint",11,gold,TextAnchor.MiddleCenter,FontStyle.Bold);
-        hint.text="ARRASTE PARA GIRAR"; hint.raycastTarget=false;
-        Position(hint.rectTransform,new Vector2(.1f,.105f),new Vector2(.9f,.155f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        if(showHint)
+        {
+            var hint=MakeText(parent,"Rotate character hint",11,gold,TextAnchor.MiddleCenter,FontStyle.Bold);
+            hint.text="ARRASTE PARA GIRAR"; hint.raycastTarget=false;
+            Position(hint.rectTransform,new Vector2(.1f,.105f),new Vector2(.9f,.155f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
         return true;
     }
 
@@ -6485,7 +6495,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Stretch(veil.rectTransform,0,0,0,0);
         var panel=MakeFramedPanel(veil.transform,"Codex detail");
         Position(panel.rectTransform,new Vector2(.20f,.17f),new Vector2(.80f,.84f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
-        AddPortrait(panel.transform,h,new Vector2(.05f,.22f),new Vector2(.36f,.91f));
+        if(!AddHeroShowcase(panel.transform,h,new Vector2(.035f,.25f),new Vector2(.375f,.94f),false))
+            AddPortrait(panel.transform,h,new Vector2(.05f,.22f),new Vector2(.36f,.91f));
+        else
+        {
+            var hint=MakeText(panel.transform,"Codex rotation hint",10,gold,TextAnchor.MiddleCenter,FontStyle.Bold);
+            hint.text="ARRASTE PARA GIRAR"; hint.raycastTarget=false;
+            Position(hint.rectTransform,new Vector2(.035f,.23f),new Vector2(.375f,.26f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        }
         var name=MakeText(panel.transform,"Name",28,ink,TextAnchor.MiddleLeft,FontStyle.Bold); name.text=h.name;
         Position(name.rectTransform,new Vector2(.40f,.79f),new Vector2(.95f,.92f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var traits=MakeText(panel.transform,"Traits",15,gold,TextAnchor.MiddleLeft,FontStyle.Bold);

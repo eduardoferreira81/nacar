@@ -18,7 +18,7 @@ public static class NacarShowcaseChecks
             var canvas=new GameObject("Studio UI",typeof(RectTransform));
             canvas.transform.SetParent(host.transform);
             var show=type.GetMethod("AddHeroShowcase",flags);
-            bool Open(int id)=>(bool)show.Invoke(game,new object[]{canvas.transform,roster.GetValue(id),Vector2.zero,Vector2.one});
+            bool Open(int id)=>(bool)show.Invoke(game,new object[]{canvas.transform,roster.GetValue(id),Vector2.zero,Vector2.one,true});
             object Get(string field)=>type.GetField(field,flags).GetValue(game);
             if(!Open(0)) throw new Exception("Nemi sem estúdio 3D.");
             var world=(GameObject)Get("showcaseWorld");

@@ -418,6 +418,10 @@ public static class NacarCodexPreview
                 {
                     Set(bootstrap,"codexSelected",0);
                     Invoke(bootstrap,"RenderPage");
+                    var studio=typeof(NacarGameBootstrap).GetField("showcaseCamera",Flags).GetValue(bootstrap) as Camera;
+                    if(studio==null || studio.targetTexture==null)
+                        throw new InvalidOperationException("O códice precisa exibir a Nemi em 3D.");
+                    studio.Render();
                 }
                 if(view==2 || view==3)
                 {
@@ -435,6 +439,10 @@ public static class NacarCodexPreview
                     var counts=(System.Collections.Generic.Dictionary<int,int>)typeof(NacarGameBootstrap).GetField("fragmentCounts",Flags).GetValue(bootstrap);
                     counts[3]=7;
                     Invoke(bootstrap,"RenderPage");
+                    var studio=typeof(NacarGameBootstrap).GetField("showcaseCamera",Flags).GetValue(bootstrap) as Camera;
+                    if(studio==null || studio.targetTexture==null)
+                        throw new InvalidOperationException("O códice precisa exibir o modelo ainda não recrutado.");
+                    studio.Render();
                 }
                 Canvas.ForceUpdateCanvases();
                 camera.Render();
