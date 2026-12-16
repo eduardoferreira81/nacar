@@ -320,6 +320,7 @@ public static class NacarProjectSetup
         BuildReport report = BuildPipeline.BuildPlayer(playerOptions);
         Debug.Log("Nácar build " + target + ": " + report.summary.result + " (" + report.summary.totalSize + " bytes)");
         if (report.summary.result != BuildResult.Succeeded)
-            Debug.LogError("Build de " + target + " falhou. Consulte o Editor.log.");
+            throw new UnityEditor.Build.BuildFailedException("Build de " + target + " falhou: " + report.summary.result +
+                ". Consulte o Editor.log.");
     }
 }
