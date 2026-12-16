@@ -30,4 +30,17 @@ public static class NacarBattleLayout
         float left=.55f+col*.205f, bottom=.47f+line*.065f;
         return Rect.MinMaxRect(left,bottom,left+.19f,bottom+.055f);
     }
+
+    // On touch devices reserve a minimum canvas-space target height. The
+    // normalized desktop utility grid can be shorter than a finger on wide phones.
+    public static Rect TouchUtility(bool compact,int index,float canvasHeight)
+    {
+        float height=Mathf.Min(.10f,Mathf.Max(.07f,48f/Mathf.Max(1f,canvasHeight)));
+        float gap=.012f;
+        int columns=compact?3:2;
+        int col=index%columns,row=index/columns;
+        float x=compact?.04f+col*.31f:.55f+col*.205f;
+        float y=(compact?.50f:.47f)+row*(height+gap);
+        return Rect.MinMaxRect(x,y,x+(compact?.29f:.19f),y+height);
+    }
 }

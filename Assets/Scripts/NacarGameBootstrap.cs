@@ -7223,6 +7223,19 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void PositionBattleUtility(RectTransform element,bool compact,int index)
     {
+        if(Application.isMobilePlatform)
+        {
+            Rect touch=NacarBattleLayout.TouchUtility(compact,index,uiSafeRoot.rect.height);
+            Position(element,touch.min,touch.max,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+            Text touchLabel=element.GetComponentInChildren<Text>();
+            if(touchLabel!=null)
+            {
+                touchLabel.resizeTextForBestFit=true;
+                touchLabel.resizeTextMinSize=11;
+                touchLabel.resizeTextMaxSize=16;
+            }
+            return;
+        }
         Rect rect=NacarBattleLayout.Utility(compact,index);
         Position(element,rect.min,rect.max,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         Text label=element.GetComponentInChildren<Text>();

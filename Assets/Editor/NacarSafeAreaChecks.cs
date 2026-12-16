@@ -24,6 +24,21 @@ public static class NacarSafeAreaChecks
             Rect actions=NacarBattleLayout.Actions(true),roster=NacarBattleLayout.Roster(true);
             if(actions.Overlaps(roster) || actions.xMin<0 || roster.xMax>1 || roster.yMax>.5f)
                 throw new Exception("Painéis compactos se sobrepõem.");
+            foreach(bool compact in new[]{false,true})
+            foreach(float height in new[]{360f,480f,720f})
+            {
+                for(int i=0;i<6;i++)
+                {
+                    Rect button=NacarBattleLayout.TouchUtility(compact,i,height);
+                    if(button.xMin<0 || button.xMax>1 || button.yMax>(compact?.77f:.85f) ||
+                       button.Overlaps(NacarBattleLayout.Actions(compact)) ||
+                       button.Overlaps(NacarBattleLayout.Roster(compact)))
+                        throw new Exception("Controle de toque fora da área disponível: "+button);
+                    for(int j=0;j<i;j++)
+                        if(button.Overlaps(NacarBattleLayout.TouchUtility(compact,j,height)))
+                            throw new Exception("Controles de toque sobrepostos.");
+                }
+            }
             Debug.Log("NACAR_SAFE_AREA_CHECKS_PASSED");
             EditorApplication.Exit(0);
         }
