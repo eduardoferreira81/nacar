@@ -26,6 +26,12 @@ public static class NacarSafeAreaChecks
             Vector2 edge=NacarNameplateLayout.Place(new Vector2(900,900),plateSize,canvas,occupied);
             if(first==second || !canvas.Contains(edge+plateSize*.5f-Vector2.one*.01f) || occupied[0].Overlaps(occupied[1]))
                 throw new Exception("Placas de combate sobrepostas ou fora da tela.");
+            occupied.Clear();
+            Rect header=Rect.MinMaxRect(canvas.xMin,Mathf.Lerp(canvas.yMin,canvas.yMax,.75f),canvas.xMax,canvas.yMax);
+            occupied.Add(header);
+            Vector2 underHeader=NacarNameplateLayout.Place(new Vector2(100,180),plateSize,canvas,occupied);
+            if(occupied[1].Overlaps(header) || underHeader.y>=header.yMin)
+                throw new Exception("Placa de combate sobrepõe o cabeçalho.");
             if(!NacarBattleLayout.Compact(1024,768) || !NacarBattleLayout.Compact(1280,960) ||
                 NacarBattleLayout.Compact(1920,1080) || NacarBattleLayout.Compact(0,0))
                 throw new Exception("Seleção de layout inválida.");

@@ -1333,6 +1333,17 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             return;
         }
         occupiedNameplates.Clear();
+        // Reserve the header and initiative area in canvas coordinates before
+        // placing world labels. The safe area may be inset on mobile devices.
+        if(uiSafeRoot!=null)
+        {
+            RectTransform canvasRect=canvas.transform as RectTransform;
+            Vector3[] corners=new Vector3[4];
+            uiSafeRoot.GetWorldCorners(corners);
+            Vector3 lo=canvasRect.InverseTransformPoint(corners[0]);
+            Vector3 hi=canvasRect.InverseTransformPoint(corners[2]);
+            occupiedNameplates.Add(Rect.MinMaxRect(lo.x,Mathf.Lerp(lo.y,hi.y,.75f),hi.x,hi.y));
+        }
         foreach(var actor in actors)
         {
             if(actor.root==null || !actor.root.gameObject.activeInHierarchy) continue;
