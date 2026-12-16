@@ -1136,7 +1136,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private string notice = "";
     private readonly int[] teamOrder = { 0, 1, 2 };
 
-    private void Start()
+    private IEnumerator Start()
     {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "--reference-formation")>=0)
@@ -1231,11 +1231,34 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             notice="";
         }
 #endif
-        CreateWorld();
+        GameObject loading=null;
+        if(Application.isMobilePlatform)
+        {
+            loading=new GameObject("Nácar - loading",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));
+            loading.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;
+            loading.GetComponent<Canvas>().sortingOrder=100;
+            var background=MakePanel(loading.transform,"Loading background",new Color(.025f,.075f,.085f,1f));
+            Stretch(background.rectTransform,0,0,0,0);
+            var label=MakeText(background.transform,"Loading label",28,Color.white,TextAnchor.MiddleCenter,FontStyle.Bold);
+            label.text="NÁCAR  ·  Preparando o Bastião";
+            Stretch(label.rectTransform,0,0,0,0);
+            yield return null;
+            yield return null;
+        }
         InitializeAudio();
-        CreateInterface();
+        if(Application.isMobilePlatform)
+        {
+            yield return StartCoroutine(CreateWorldIncrementally());
+            CreateInterface();
+        }
+        else
+        {
+            CreateWorld();
+            CreateInterface();
+        }
         RenderPage();
         gameInitialized=true;
+        if(loading!=null) Destroy(loading);
     }
 
     private void Update()
@@ -2248,6 +2271,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void CreateWorld()
     {
+        var steps=CreateWorldIncrementally();
+        while(steps.MoveNext()) {}
+    }
+
+    private IEnumerator CreateWorldIncrementally()
+    {
         gameCamera = Camera.main;
         if (gameCamera == null) gameCamera = FindObjectOfType<Camera>();
         if (gameCamera == null) gameCamera = new GameObject("Main Camera").AddComponent<Camera>();
@@ -2283,9 +2312,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         hubWorld = new GameObject("Bastion - floating harbor");
         BuildHub();
         CreateHubBackdrop();
+        if(Application.isMobilePlatform) yield return null;
         arenaWorld = new GameObject("Arena - first expedition");
         BuildArena();
         CreateArenaBackdrop();
+        if(Application.isMobilePlatform) yield return null;
         SetWorldMode(false);
     }
 
