@@ -3,6 +3,45 @@ using UnityEngine.Rendering;
 
 public static class NacarRegionalLighting
 {
+    private static Cubemap reflection;
+
+    // A small analytic sky supplies broad highlights to enamel and brass.
+    // Shared across regions and rebuilt only when Unity releases the texture.
+    private static Cubemap SkyReflection()
+    {
+        if(reflection!=null) return reflection;
+        const int size=32;
+        reflection=new Cubemap(size,TextureFormat.RGBA32,true) { name="Nacar sky reflection" };
+        var faces=new[]{CubemapFace.PositiveX,CubemapFace.NegativeX,CubemapFace.PositiveY,
+            CubemapFace.NegativeY,CubemapFace.PositiveZ,CubemapFace.NegativeZ};
+        Vector3 sun=new Vector3(-.45f,.72f,-.35f).normalized;
+        foreach(var face in faces)
+        {
+            var colors=new Color[size*size];
+            for(int y=0;y<size;y++) for(int x=0;x<size;x++)
+            {
+                float u=2f*(x+.5f)/size-1f,v=2f*(y+.5f)/size-1f;
+                Vector3 d;
+                switch(face)
+                {
+                    case CubemapFace.PositiveX: d=new Vector3(1,-v,-u); break;
+                    case CubemapFace.NegativeX: d=new Vector3(-1,-v,u); break;
+                    case CubemapFace.PositiveY: d=new Vector3(u,1,v); break;
+                    case CubemapFace.NegativeY: d=new Vector3(u,-1,-v); break;
+                    case CubemapFace.PositiveZ: d=new Vector3(u,-v,1); break;
+                    default: d=new Vector3(-u,-v,-1); break;
+                }
+                d.Normalize();
+                Color c=d.y>=0 ? Color.Lerp(new Color(.76f,.80f,.77f),new Color(.25f,.48f,.65f),Mathf.Sqrt(d.y)) :
+                    Color.Lerp(new Color(.76f,.80f,.77f),new Color(.24f,.25f,.26f),Mathf.Sqrt(-d.y));
+                float glow=Mathf.Pow(Mathf.Max(0,Vector3.Dot(d,sun)),48f);
+                colors[y*size+x]=c+new Color(.65f,.48f,.26f,0)*glow;
+            }
+            reflection.SetPixels(colors,face);
+        }
+        reflection.Apply(true,false);
+        return reflection;
+    }
     // Runtime-only layer reserved for battle actors. Camera renders it normally.
     public const int ActorLayer=8;
 
@@ -29,9 +68,14 @@ public static class NacarRegionalLighting
     public static void Apply(Light sun,bool battle,string region)
     {
         RenderSettings.fog=false;
-        RenderSettings.ambientMode=AmbientMode.Flat;
-        RenderSettings.ambientLight=new Color(.57f,.64f,.68f);
+        RenderSettings.ambientMode=AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor=new Color(.56f,.66f,.72f);
+        RenderSettings.ambientEquatorColor=new Color(.38f,.43f,.46f);
+        RenderSettings.ambientGroundColor=new Color(.22f,.24f,.25f);
         RenderSettings.ambientIntensity=.8f;
+        RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;
+        RenderSettings.customReflection=SkyReflection();
+        RenderSettings.reflectionIntensity=.65f;
         if(sun!=null)
         {
             sun.color=new Color(1f,.85f,.68f);
@@ -53,10 +97,6 @@ public static class NacarRegionalLighting
                 horizon=new Color(.72f,.74f,.77f); sunlight=new Color(1f,.87f,.69f); break;
             default: return;
         }
-        // Flat ambient light preserves the authored material values in the
-        // built-in gamma pipeline. Regional tint stays in sunlight and fog.
-        RenderSettings.ambientLight=new Color(.57f,.64f,.68f);
-        RenderSettings.ambientIntensity=.8f;
         RenderSettings.fogColor=horizon;
         RenderSettings.fogMode=FogMode.Linear;
         RenderSettings.fogStartDistance=30f;

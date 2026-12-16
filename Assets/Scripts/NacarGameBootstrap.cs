@@ -2810,7 +2810,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         GameObject instance=new GameObject("Cenário da região - "+region.key);
         instance.transform.SetParent(arenaWorld.transform,false);
         if(prefab!=null) Instantiate(prefab,instance.transform,false);
-        if(hasModules)
+        // Vigília's continuous 3D route already contains its beacons, arches
+        // and paving. Legacy modular props overlap that authored environment.
+        if(hasModules && !(key=="vigilia" && prefab!=null))
             foreach(var module in region.sceneryModules)
             {
                 if(module==null || string.IsNullOrWhiteSpace(module.resource)) continue;
