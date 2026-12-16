@@ -113,6 +113,46 @@ regional_music("music-expedition-spiral-v01",88,57,
     [0,2,4,7,9,12,14],[0,4,1,5,0,3,4,1],
     [4,-1,5,-1,2,4,-1,6,5,-1,3,-1,1,4,-1,2],.15,.28,.085,.025)
 
+def ambience(name, seed, low, high, tonal, air_gain, tone_gain):
+    """Create a soft, seamless regional atmosphere without external samples."""
+    sr=22050
+    duration=24
+    count=sr*duration
+    rng=np.random.default_rng(seed)
+    freq=np.fft.rfftfreq(count,1/sr)
+
+    def colored_noise(low_cut,high_cut,slope):
+        phase=rng.uniform(0,2*np.pi,len(freq))
+        magnitude=np.zeros_like(freq)
+        band=(freq>=low_cut)&(freq<=high_cut)
+        magnitude[band]=1/np.maximum(freq[band],low_cut)**slope
+        spectrum=magnitude*np.exp(1j*phase)
+        spectrum[0]=0
+        noise=np.fft.irfft(spectrum,n=count)
+        return noise/max(1e-9,np.sqrt(np.mean(noise*noise)))
+
+    t=np.arange(count)/sr
+    slow=1+.24*np.sin(2*np.pi*t/duration)+.09*np.sin(4*np.pi*t/duration+.8)
+    left=colored_noise(low,high,.47)*slow*air_gain
+    right=colored_noise(low,high,.47)*slow*air_gain
+    for i,(hz,gain,pan) in enumerate(tonal):
+        phase=rng.uniform(0,2*np.pi)
+        signal=np.sin(2*np.pi*hz*t+phase)*(1+.16*np.sin(2*np.pi*(i+1)*t/duration+phase*.3))
+        left+=signal*tone_gain*gain*np.sqrt((1-pan)/2)
+        right+=signal*tone_gain*gain*np.sqrt((1+pan)/2)
+
+    stereo=np.stack([left,right],axis=1)
+    stereo*=.26/max(1e-9,np.max(np.abs(stereo)))
+    with wave.open(str(OUT/(name+".wav")),"wb") as f:
+        f.setnchannels(2); f.setsampwidth(2); f.setframerate(sr)
+        f.writeframes((np.clip(stereo,-1,1)*32767).astype("<i2").tobytes())
+
+# Low, distant sound beds stay behind the score and share its volume control.
+ambience("ambience-bastion-v01",1201,55,900,[(72,.8,-.4),(108,.35,.5)],.42,.13)
+ambience("ambience-needles-v01",1202,300,2600,[(432,.7,-.5),(648,.4,.6)],.31,.12)
+ambience("ambience-storm-v01",1203,35,520,[(54,.9,-.4),(81,.5,.4)],.56,.15)
+ambience("ambience-spiral-v01",1204,90,1200,[(162,.7,-.5),(243,.45,.5)],.33,.16)
+
 def cue(name, notes, spacing, duration, voice="bell"):
     buf=np.zeros((int((len(notes)*spacing+duration+1)*SR),2))
     for i, midi in enumerate(notes):

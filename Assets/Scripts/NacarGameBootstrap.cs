@@ -419,6 +419,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         string[] keys={
             "music-bastion-tides-v02","music-expedition-current-v01","music-expedition-needles-v01",
             "music-expedition-storm-v01","music-expedition-spiral-v01","music-summon-aurora-v01",
+            "ambience-bastion-v01","ambience-needles-v01","ambience-storm-v01","ambience-spiral-v01",
             "music-victory-sail-v01","ui-shell-click-v01","ui-recruit-reveal-v01",
             "combat-shell-impact-v01","combat-wake-sweep-v01","skill-current-burst-v01",
             "skill-nacre-heal-v01","skill-shell-ward-v01","combat-wave-arrival-v01",
@@ -712,6 +713,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private Vector3 appliedCameraImpact;
     private bool reducedCameraMotion;
     private AudioSource musicSource;
+    private AudioSource ambienceSource;
+    private AudioSource fadingAmbienceSource;
+    private Coroutine ambienceFade;
+    private string activeAmbienceKey;
     private AudioSource fadingMusicSource;
     private AudioSource musicCueSource;
     private AudioSource sfxSource;
@@ -3660,6 +3665,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         musicMix=Mathf.Clamp01(value);
         if(musicSource!=null) musicSource.volume=.17f*musicMix;
+        if(ambienceSource!=null) ambienceSource.volume=.12f*musicMix;
+        if(musicFade!=null && fadingMusicSource!=null) fadingMusicSource.volume=Mathf.Min(fadingMusicSource.volume,.17f*musicMix);
+        if(ambienceFade!=null && fadingAmbienceSource!=null) fadingAmbienceSource.volume=Mathf.Min(fadingAmbienceSource.volume,.12f*musicMix);
         if(musicCueSource!=null) musicCueSource.volume=.36f*musicMix;
         PlayerPrefs.SetFloat("nacar_music_mix",musicMix); PlayerPrefs.Save();
     }
@@ -9098,6 +9106,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         musicSource.playOnAwake=false; musicSource.loop=true; musicSource.spatialBlend=0f; musicSource.volume=.17f*musicMix;
         fadingMusicSource=gameCamera.gameObject.AddComponent<AudioSource>();
         fadingMusicSource.playOnAwake=false; fadingMusicSource.loop=true; fadingMusicSource.spatialBlend=0f; fadingMusicSource.volume=0f;
+        ambienceSource=gameCamera.gameObject.AddComponent<AudioSource>();
+        ambienceSource.playOnAwake=false; ambienceSource.loop=true; ambienceSource.spatialBlend=0f; ambienceSource.volume=0f;
+        fadingAmbienceSource=gameCamera.gameObject.AddComponent<AudioSource>();
+        fadingAmbienceSource.playOnAwake=false; fadingAmbienceSource.loop=true; fadingAmbienceSource.spatialBlend=0f; fadingAmbienceSource.volume=0f;
         musicCueSource=gameCamera.gameObject.AddComponent<AudioSource>();
         musicCueSource.playOnAwake=false; musicCueSource.loop=false; musicCueSource.spatialBlend=0f; musicCueSource.volume=.36f*musicMix;
         sfxSource=gameCamera.gameObject.AddComponent<AudioSource>();
@@ -9124,6 +9136,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void RefreshMusicForPage()
     {
         if(musicSource==null) return;
+        RefreshAmbienceForPage();
         string key=page==Page.Expedition?ExpeditionMusicKey():
             page==Page.Summon?"music-summon-aurora-v01":"music-bastion-tides-v02";
         if(key==activeMusicKey) return;
@@ -9141,6 +9154,53 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             musicFade=null;
         }
         else musicFade=StartCoroutine(CrossfadeMusic());
+    }
+
+    private string AmbienceKey()
+    {
+        CampaignRegionRecord region=page==Page.Expedition?CurrentBattleRegion():null;
+        switch(region==null?null:region.key)
+        {
+            case "agulhas": return "ambience-needles-v01";
+            case "tormentas": return "ambience-storm-v01";
+            case "espiral": return "ambience-spiral-v01";
+            default: return "ambience-bastion-v01";
+        }
+    }
+
+    private void RefreshAmbienceForPage()
+    {
+        if(ambienceSource==null || fadingAmbienceSource==null) return;
+        string key=AmbienceKey();
+        if(key==activeAmbienceKey) return;
+        AudioClip clip=LoadAudio(key);
+        if(clip==null) return;
+        activeAmbienceKey=key;
+        if(ambienceFade!=null) StopCoroutine(ambienceFade);
+        AudioSource previous=ambienceSource;
+        ambienceSource=fadingAmbienceSource;
+        fadingAmbienceSource=previous;
+        ambienceSource.Stop(); ambienceSource.clip=clip; ambienceSource.volume=0f; ambienceSource.Play();
+        if(!fadingAmbienceSource.isPlaying)
+        {
+            ambienceSource.volume=.12f*musicMix;
+            ambienceFade=null;
+        }
+        else ambienceFade=StartCoroutine(CrossfadeAmbience());
+    }
+
+    private IEnumerator CrossfadeAmbience()
+    {
+        float elapsed=0f, oldVolume=fadingAmbienceSource.volume;
+        while(elapsed<1.2f)
+        {
+            elapsed+=Time.unscaledDeltaTime;
+            float blend=Mathf.SmoothStep(0f,1f,Mathf.Clamp01(elapsed/1.2f));
+            ambienceSource.volume=.12f*musicMix*blend;
+            fadingAmbienceSource.volume=oldVolume*(1f-blend);
+            yield return null;
+        }
+        fadingAmbienceSource.Stop(); ambienceSource.volume=.12f*musicMix; ambienceFade=null;
     }
 
     private IEnumerator CrossfadeMusic()
