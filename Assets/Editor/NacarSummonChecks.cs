@@ -15,6 +15,13 @@ public static class NacarSummonChecks
         try
         {
             checks=0;
+            Check(NacarSummonRules.Cost(0)==200 && NacarSummonRules.Cost(1)==1800 &&
+                  NacarSummonRules.Cost(2)==120 && NacarSummonRules.Cost(3)==60 &&
+                  NacarSummonRules.BundleCost<NacarSummonRules.SingleCost*NacarSummonRules.BundleSize &&
+                  NacarSummonRules.EchoReward>0,"Preços e desconto do lote");
+            bool rejected=false;
+            try { NacarSummonRules.Cost(-1); } catch(ArgumentOutOfRangeException) { rejected=true; }
+            Check(rejected,"Ação de compra inválida");
             for(int i=1;i<=100;i++) Check(NacarSummonRules.IsGuaranteed(i)==(i%10==0),"Garantia "+i);
             Check(!NacarSummonRules.IsGuaranteed(0),"Contador inicial");
             Check(NacarRevealRules.BatchDuration(0)==0f && NacarRevealRules.BatchDuration(10)>1.5f,"Duração da abertura");

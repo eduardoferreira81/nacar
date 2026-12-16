@@ -5016,13 +5016,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         string guaranteeRarities=GuaranteeRarityLabel;
         odds.text="CHANCES DE PERSONAGEM\n"+string.Join("\n",chanceLines)+"\n\nA cada 10 chamadas: "+(string.IsNullOrEmpty(guaranteeRarities)?"sem garantia de raridade alta":guaranteeRarities+" garantida")+".\nInéditos priorizados na raridade sorteada.\n\nCAIXA DE RELÍQUIAS\nMesmas chances. Lente, Casco ou Selo;\nbônus para quem equipa.";
         Position(odds.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(22,-364),new Vector2(-20,-174));
-        var summon=MakeButton(left.transform,"CONVOCAR   ·   200 CONCHAS",new Color(.68f,.43f,.24f),Color.white,17,()=>RequestSummon(0));
+        var summon=MakeButton(left.transform,"CONVOCAR   ·   "+NacarSummonRules.SingleCost+" CONCHAS",new Color(.68f,.43f,.24f),Color.white,17,()=>RequestSummon(0));
         Position(summon.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(72,16),new Vector2(-72,76));
-        var itemPack=MakeButton(left.transform,"CAIXA DE RELÍQUIAS   ·   120 CONCHAS",new Color(.11f,.32f,.34f),ink,14,()=>RequestSummon(2));
+        var itemPack=MakeButton(left.transform,"CAIXA DE RELÍQUIAS   ·   "+NacarSummonRules.RelicCost+" CONCHAS",new Color(.11f,.32f,.34f),ink,14,()=>RequestSummon(2));
         Position(itemPack.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(22,86),new Vector2(-22,138));
-        var bundle=MakeButton(content,"10 ROTAS   ·   1.800 CONCHAS   /   −10%",new Color(.63f,.39f,.24f),Color.white,16,()=>RequestSummon(1));
+        var bundle=MakeButton(content,NacarSummonRules.BundleSize+" ROTAS   ·   "+NacarSummonRules.BundleCost.ToString("N0",CultureInfo.GetCultureInfo("pt-BR"))+" CONCHAS   /   −"+
+            (1f-(float)NacarSummonRules.BundleCost/(NacarSummonRules.SingleCost*NacarSummonRules.BundleSize)).ToString("P0",CultureInfo.GetCultureInfo("pt-BR")),new Color(.63f,.39f,.24f),Color.white,16,()=>RequestSummon(1));
         Position(bundle.GetComponent<RectTransform>(),new Vector2(.52f,.30f),new Vector2(.95f,.37f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
-        var pearlPack=MakeButton(content,"GARANTIR "+GuaranteeRarityLabel+"   ·   60 PÉROLAS",new Color(.34f,.25f,.44f),Color.white,14,()=>RequestSummon(3));
+        var pearlPack=MakeButton(content,"GARANTIR "+GuaranteeRarityLabel+"   ·   "+NacarSummonRules.PearlCost+" PÉROLAS",new Color(.34f,.25f,.44f),Color.white,14,()=>RequestSummon(3));
         Position(pearlPack.GetComponent<RectTransform>(),new Vector2(.52f,.22f),new Vector2(.95f,.29f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         RenderAltar();
         int callsUntilGuarantee=NacarSummonRules.CallsUntilGuarantee(summons);
@@ -5037,7 +5038,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(details.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(22,-412),new Vector2(-22,-370));
     }
 
-    private static int SummonCost(int action) { return action==0?200:action==1?1800:action==2?120:60; }
+    private static int SummonCost(int action) { return NacarSummonRules.Cost(action); }
     private static string SummonActionName(int action)
     { return action==0?"Uma rota":action==1?"Dez rotas":action==2?"Caixa de relíquias":"Rota garantida"; }
     private void RequestSummon(int action)
@@ -5281,16 +5282,16 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void OpenCrewPack()
     {
-        if(shells<200){notice="Faltam Conchas. Complete uma expedição para receber mais.";RenderPage();return;}
+        if(shells<NacarSummonRules.SingleCost){notice="Faltam Conchas. Complete uma expedição para receber mais.";RenderPage();return;}
         revealBatchIds.Clear(); revealBatchDuplicates.Clear();
         revealBatchSelected=-1;
         PlaySfx("ui-recruit-reveal-v01");
-        shells-=200; summons++;
+        shells-=NacarSummonRules.SingleCost; summons++;
         RecordDailySummons(1);
         int id=PickHero();
         bool duplicate=owned.Contains(id);
         if(!duplicate) RegisterFragmentDiscovery(id);
-        else pearls+=12;
+        else pearls+=NacarSummonRules.EchoReward;
         SaveGame();
         notice="";
         selectedHero=id;
@@ -5302,8 +5303,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void OpenCrewBundle()
     {
-        const int calls=10;
-        const int cost=1800;
+        const int calls=NacarSummonRules.BundleSize;
+        const int cost=NacarSummonRules.BundleCost;
         if(shells<cost){notice="O lote de 10 rotas requer 1.800 Conchas. Complete expedições para acumular mais.";RenderPage();return;}
         PlaySfx("ui-recruit-reveal-v01");
         shells-=cost;
@@ -5318,7 +5319,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int id=PickHero();
             bool duplicate=owned.Contains(id);
             if(!duplicate) RegisterFragmentDiscovery(id);
-            else pearls+=12;
+            else pearls+=NacarSummonRules.EchoReward;
             revealBatchIds.Add(id);
             revealBatchDuplicates.Add(duplicate);
         }
@@ -5336,7 +5337,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void OpenPearlRoute()
     {
-        const int cost=60;
+        const int cost=NacarSummonRules.PearlCost;
         if(pearls<cost){notice="A rota garantida requer 60 Pérolas de Maré.";RenderPage();return;}
         revealBatchIds.Clear(); revealBatchDuplicates.Clear();
         revealBatchSelected=-1;
@@ -5345,7 +5346,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         pearls-=cost;
         bool duplicate=owned.Contains(id);
         if(!duplicate) RegisterFragmentDiscovery(id);
-        else pearls+=12;
+        else pearls+=NacarSummonRules.EchoReward;
         SaveGame();
         notice="";
         selectedHero=id;
@@ -5806,9 +5807,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void OpenRelicPack()
     {
-        if(shells<120){notice="Faltam Conchas para a caixa de relíquias.";RenderPage();return;}
+        if(shells<NacarSummonRules.RelicCost){notice="Faltam Conchas para a caixa de relíquias.";RenderPage();return;}
         PlaySfx("ui-recruit-reveal-v01");
-        shells-=120;
+        shells-=NacarSummonRules.RelicCost;
         var relic=CreateRandomRelic();
         relics.Add(relic);
         SaveGame();

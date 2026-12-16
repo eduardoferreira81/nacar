@@ -3,6 +3,19 @@ using System.Collections.Generic;
 
 public static class NacarSummonRules
 {
+    public const int SingleCost=200, BundleCost=1800, BundleSize=10, RelicCost=120, PearlCost=60, EchoReward=12;
+
+    public static int Cost(int action)
+    {
+        switch(action)
+        {
+            case 0: return SingleCost;
+            case 1: return BundleCost;
+            case 2: return RelicCost;
+            case 3: return PearlCost;
+            default: throw new ArgumentOutOfRangeException(nameof(action));
+        }
+    }
     // The pearl exchange is independent of the paid Conchas counter.
     public static bool IsGuaranteed(int completedCalls)
     {
