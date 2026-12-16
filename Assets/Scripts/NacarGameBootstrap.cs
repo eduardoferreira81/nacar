@@ -6763,6 +6763,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private static void ApplyRepresentativeSurface(Transform model)
     {
+        var animation=model.GetComponentInChildren<Animator>(true);
+        if(animation!=null)
+        {
+            animation.runtimeAnimatorController=Resources.Load<RuntimeAnimatorController>("Characters/Models/NemiFinal/NemiPrototype");
+            animation.cullingMode=AnimatorCullingMode.AlwaysAnimate;
+        }
         // The imported hand may inherit FBX unit conversions. Size the prop
         // using world-space bounds and retain its grip at the hand origin.
         Transform hand=model.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name=="RightHand");

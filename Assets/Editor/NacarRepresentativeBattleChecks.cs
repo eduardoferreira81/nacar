@@ -1,0 +1,72 @@
+using System;
+using System.Linq;
+using System.Reflection;
+using System.Collections;
+using UnityEditor;
+using UnityEngine;
+
+// Verify the representative battle uses real skinned models and working poses.
+public static class NacarRepresentativeBattleChecks
+{
+    public static void Run()
+    {
+        GameObject host=null;
+        try
+        {
+            host=new GameObject("Representative battle validation");
+            var game=host.AddComponent<NacarGameBootstrap>();
+            var type=typeof(NacarGameBootstrap);
+            const BindingFlags instance=BindingFlags.Instance|BindingFlags.NonPublic;
+            object Get(string name)=>type.GetField(name,instance).GetValue(game);
+            void Set(string name,object value)=>type.GetField(name,instance).SetValue(game,value);
+            void Call(string name)=>type.GetMethod(name,instance).Invoke(game,null);
+            Set("armoryPreviewMode",true);
+            Call("LoadGame");
+            var camera=new GameObject("Validation camera",typeof(Camera));
+            camera.transform.SetParent(host.transform);
+            Set("gameCamera",camera.GetComponent<Camera>());
+            Call("CreateWorld");
+            var crew=(System.Collections.Generic.List<int>)Get("crew");
+            crew.Clear(); crew.AddRange(new[]{0,1,2});
+            Set("enemyHp",new[]{120,135,0});
+            type.GetMethod("SetWorldMode",instance).Invoke(game,new object[]{true,false});
+            Call("CreateBattleActors");
+            var actors=(IList)Get("actors");
+            if(actors.Count!=5) throw new Exception("Formação de cinco atores ausente.");
+            var actorType=type.GetNestedType("VisualActor",BindingFlags.NonPublic);
+            foreach(object actor in actors)
+            {
+                var root=(Transform)actorType.GetField("root").GetValue(actor);
+                var skin=root.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                var animator=root.GetComponentInChildren<Animator>(true);
+                if(skin==null || skin.sharedMesh==null || skin.bones.Length<15 ||
+                   skin.sharedMaterial==null || Resources.Load<Texture2D>("Characters/Models/NemiFinal/NemiAlbedo")==null ||
+                   animator==null || animator.runtimeAnimatorController==null)
+                    throw new Exception("Ator "+root.name+" skin="+skin+" bones="+(skin==null?0:skin.bones.Length)+" material="+(skin==null?null:skin.sharedMaterial)+" animator="+animator+" controller="+(animator==null?null:animator.runtimeAnimatorController)+" vertices="+(skin==null?0:skin.sharedMesh.vertexCount)+" texture="+Resources.Load<Texture2D>("Characters/Models/NemiFinal/NemiAlbedo"));
+                if(skin.sharedMesh.vertexCount>120000) throw new Exception("Orçamento de vértices excedido.");
+                if(root.GetComponentsInChildren<Renderer>(true).Length<2)
+                    throw new Exception("Astrolábio ausente.");
+                actorType.GetField("attackWeight").SetValue(actor,1f);
+                var flags=BindingFlags.Static|BindingFlags.NonPublic;
+                var list=(IList)Activator.CreateInstance(typeof(System.Collections.Generic.List<>).MakeGenericType(actorType));
+                list.Add(actor);
+                type.GetMethod("ApplyAttackPose",flags).Invoke(null,new object[]{list});
+                if(!(bool)actorType.GetField("attackModified").GetValue(actor))
+                    throw new Exception("Pose de ataque não aplicada. Ossos="+string.Join(",",skin.bones.Select(b=>b.name)));
+                type.GetMethod("RestoreAttackPose",flags).Invoke(null,new object[]{list});
+                if((bool)actorType.GetField("attackModified").GetValue(actor))
+                    throw new Exception("Pose não restaurada.");
+            }
+            Debug.Log("NACAR_REPRESENTATIVE_BATTLE_PASSED");
+        }
+        catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }
+        finally { if(host!=null) UnityEngine.Object.DestroyImmediate(host); }
+        EditorApplication.Exit(0);
+    }
+}
+
+
+
+
+
+
