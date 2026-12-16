@@ -126,6 +126,7 @@ public static class NacarProjectSetup
         if (File.Exists(Path.Combine(javaHome, "bin", "java.exe")))
             AndroidExternalToolsSettings.jdkRootPath = javaHome;
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.nacar.ecosdacorrente");
+        PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel23;
         EditorUserBuildSettings.buildAppBundle = false;

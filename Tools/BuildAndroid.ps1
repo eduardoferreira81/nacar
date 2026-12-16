@@ -134,5 +134,10 @@ $packageLine = $badging | Where-Object { $_ -match "^package: name='com\.nacar\.
 if ($LASTEXITCODE -ne 0 -or -not $packageLine) {
     throw "O APK não contém o identificador esperado com.nacar.ecosdacorrente."
 }
+$nativeLine = $badging | Where-Object { $_ -match '^native-code:' } | Select-Object -First 1
+if (-not $nativeLine -or $nativeLine -notmatch "'arm64-v8a'" -or $nativeLine -notmatch "'armeabi-v7a'") {
+    throw "O APK precisa conter as bibliotecas ARM64 e ARMv7. Encontrado: $nativeLine"
+}
+Write-Output $nativeLine
 Write-Output "APK Android gerado: $apkOutput"
 Get-Item -LiteralPath $apkOutput | Select-Object FullName, Length, LastWriteTime
