@@ -6599,8 +6599,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
         Hero h=Roster[id];
         Transform modelParent=parent!=null?parent:arenaWorld.transform;
-        // Representative 3D prototype used across the crew while validating the scene.
-        const bool useRepresentativeCharacter=true;
+        // Nemi's reference asset has its own fitted costume and astrolabe.
+        // Other navigators use the prefabs declared in the roster.
+        bool useRepresentativeCharacter=id==0;
         if(useRepresentativeCharacter)
         {
             var prototype=LoadRepresentativeModel();
@@ -6610,7 +6611,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 representativeRoot.SetParent(modelParent,false);
                 representativeRoot.localPosition=position;
                 var model=Instantiate(prototype,representativeRoot,false).transform;
-                ApplyRepresentativeSurface(model,h.color,false);
                 model.localPosition=Vector3.zero;
                 model.localRotation=Quaternion.identity;
                 model.localScale=Vector3.one;
@@ -6625,6 +6625,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     model.localScale=Vector3.one*factor;
                 }
                 representativeRoot.localScale=Vector3.one*displayScale;
+                ApplyRepresentativeSurface(model,h.color,false);
                 var animator=model.GetComponentInChildren<Animator>(true);
                 if(animator!=null) animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
                 AddIllustratedGroundShadow(representativeRoot,false,true);
@@ -6953,27 +6954,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     }
     private VisualActor BuildEnemyModel(int id,Vector3 position)
     {
-        // Repeat the representative model on the opposing side for scene validation.
-        var representative=LoadRepresentativeModel();
-        if(representative!=null)
-        {
-            var representativeRoot=new GameObject("Inimigo 3D de teste - "+EnemyName(id)).transform;
-            representativeRoot.SetParent(arenaWorld.transform,false); representativeRoot.localPosition=position;
-            var model=Instantiate(representative,representativeRoot,false).transform;
-            ApplyRepresentativeSurface(model,new Color(.85f,.22f,.15f),true);
-            var renderers=model.GetComponentsInChildren<Renderer>(true);
-            if(renderers.Length>0)
-            {
-                Bounds bounds=renderers[0].bounds;
-                foreach(var renderer in renderers) bounds.Encapsulate(renderer.bounds);
-                Vector3 foot=representativeRoot.InverseTransformPoint(new Vector3(bounds.center.x,bounds.min.y,bounds.center.z));
-                float factor=2.85f/Mathf.Max(.01f,bounds.size.y);
-                model.localPosition=-foot*factor; model.localScale=Vector3.one*factor;
-            }
-            AddIllustratedGroundShadow(representativeRoot,true,true);
-            return new VisualActor{root=representativeRoot,home=position,baseScale=representativeRoot.localScale,
-                baseRotation=representativeRoot.rotation,phase=id*1.6f,id=id,enemy=true,billboard=false};
-        }
         CampaignRegionRecord region=CurrentBattleRegion();
         int archetype=EnemyArchetype(id,campaignWave);
         bool boss=archetype==2;

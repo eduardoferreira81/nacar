@@ -46,11 +46,22 @@ public static class NacarRepresentativeBattleChecks
             var actors=(IList)Get("actors");
             if(actors.Count!=5) throw new Exception("Formação de cinco atores ausente.");
             var actorType=type.GetNestedType("VisualActor",BindingFlags.NonPublic);
-            Color? firstTint=null;
-            bool distinct=false;
+            int referenceCount=0, catalogCount=0;
             foreach(object actor in actors)
             {
                 var root=(Transform)actorType.GetField("root").GetValue(actor);
+                bool hostile=(bool)actorType.GetField("enemy").GetValue(actor);
+                int actorId=(int)actorType.GetField("id").GetValue(actor);
+                if(hostile || actorId!=0)
+                {
+                    if(root.GetComponentsInChildren<Renderer>(true).Length==0 ||
+                       root.GetComponentsInChildren<Animator>(true).Length==0 ||
+                       root.GetComponentsInChildren<Transform>(true).Any(t=>t.name=="NemiHair"))
+                        throw new Exception("Modelo do catálogo ausente ou substituído pela Nemi: "+root.name);
+                    catalogCount++;
+                    continue;
+                }
+                referenceCount++;
                 var skin=root.GetComponentInChildren<SkinnedMeshRenderer>(true);
                 var animator=root.GetComponentInChildren<Animator>(true);
                 if(skin==null || skin.sharedMesh==null || skin.bones.Length<15 ||
@@ -65,12 +76,6 @@ public static class NacarRepresentativeBattleChecks
                        !controller.layers[0].stateMachine.states.Any(s=>s.state.name==reaction && s.state.motion!=null && s.state.motion.name.Contains(reaction)))
                         throw new Exception("Animação de reação ausente: "+reaction);
                 }
-                var properties=new MaterialPropertyBlock();
-                skin.GetPropertyBlock(properties);
-                Color tint=properties.GetColor("_Color");
-                if(!firstTint.HasValue) firstTint=tint;
-                else if(tint!=firstTint.Value) distinct=true;
-                bool hostile=(bool)actorType.GetField("enemy").GetValue(actor);
                 var hairRenderer=root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
                     .FirstOrDefault(r=>r.gameObject.name=="NemiHair");
                 if(hairRenderer!=null && hairRenderer.enabled==hostile)
@@ -121,7 +126,7 @@ public static class NacarRepresentativeBattleChecks
                 if((bool)actorType.GetField("attackModified").GetValue(actor))
                     throw new Exception("Pose não restaurada.");
             }
-            if(!distinct) throw new Exception("Identidades de combate sem variação de material.");
+            if(referenceCount!=1 || catalogCount!=4) throw new Exception("Seleção dos modelos incorreta.");
             Debug.Log("NACAR_REPRESENTATIVE_BATTLE_PASSED");
         }
         catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }
