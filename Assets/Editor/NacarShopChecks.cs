@@ -45,6 +45,20 @@ public static class NacarShopChecks
                     throw new Exception("Contadores de ofertas interferem entre si.");
             if(NacarShopRules.CanBuy(0,8,1,10,1) || NacarShopRules.CanBuy(0,0,16,10,1))
                 throw new Exception("Índice ou limite inválido aceito.");
+            var grant=new NacarShopRules.Grant(10,1,2,3);
+            if(!NacarShopRules.CanReceive(grant,89,0,0,0) ||
+                NacarShopRules.CanReceive(grant,90,0,0,0) ||
+                NacarShopRules.CanReceive(grant,0,int.MaxValue,0,0) ||
+                NacarShopRules.CanReceive(new NacarShopRules.Grant(-1,1,0,0),0,0,0,0) ||
+                NacarShopRules.CanReceive(new NacarShopRules.Grant(0,0,0,0),0,0,0,0))
+                throw new Exception("Entrega parcial ou inválida aceita.");
+            for(int i=0;i<offers.Length;i++)
+            {
+                object offer=offers.GetValue(i);
+                var delivery=(NacarShopRules.Grant)offer.GetType().GetProperty("Grant").GetValue(offer);
+                if(!delivery.Valid || !NacarShopRules.CanReceive(delivery,0,0,0,0))
+                    throw new Exception("Entrega inválida na oferta "+i);
+            }
             Debug.Log("NACAR_SHOP_CHECKS_PASSED");
             EditorApplication.Exit(0);
         }

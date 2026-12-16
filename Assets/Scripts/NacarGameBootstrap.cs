@@ -874,17 +874,26 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         public string name,description;
         public int cost,limit,amount;
         public int bundleKind=-1, energyAmount, coreAmount, mistAmount, sealAmount;
-        public ShopOffer(string name,string description,int cost,int limit,int amount)
-        { this.name=name; this.description=description; this.cost=cost; this.limit=limit; this.amount=amount; }
+        private NacarShopRules.Grant grant;
+        public ShopOffer(string name,string description,int cost,int limit,int amount,int resource)
+        {
+            this.name=name; this.description=description; this.cost=cost; this.limit=limit; this.amount=amount;
+            grant=new NacarShopRules.Grant(resource==0?amount:0,resource==1?amount:0,
+                resource==2?amount:0,resource==3?amount:0);
+        }
         public ShopOffer(string name,string description,int cost,int limit,int bundleKind,int energy,int cores,int mist,int seals)
-            :this(name,description,cost,limit,0)
-        { this.bundleKind=bundleKind; energyAmount=energy; coreAmount=cores; mistAmount=mist; sealAmount=seals; }
+        {
+            this.name=name; this.description=description; this.cost=cost; this.limit=limit;
+            this.bundleKind=bundleKind; energyAmount=energy; coreAmount=cores; mistAmount=mist; sealAmount=seals;
+            grant=new NacarShopRules.Grant(energy,cores,mist,seals);
+        }
+        public NacarShopRules.Grant Grant => grant;
     }
     private static readonly ShopOffer[] ShopOffers={
-        new ShopOffer("Carga de Energia","Recupera até 10 de energia.",160,2,10),
-        new ShopOffer("Núcleos de Eco","Materiais para promover navegantes.",180,3,2),
-        new ShopOffer("Bruma de Ascensão","Materiais para ascender navegantes.",160,3,2),
-        new ShopOffer("Selos de Técnica","Materiais para aprimorar habilidades.",140,3,2),
+        new ShopOffer("Carga de Energia","Adiciona 10 à reserva de energia.",160,2,10,0),
+        new ShopOffer("Núcleos de Eco","Materiais para promover navegantes.",180,3,2,1),
+        new ShopOffer("Bruma de Ascensão","Materiais para ascender navegantes.",160,3,2,2),
+        new ShopOffer("Selos de Técnica","Materiais para aprimorar habilidades.",140,3,2,3),
         new ShopOffer("Pacote de Expedição","10 Energia, 1 Núcleo de Eco e 1 Selo de Técnica.",260,2,0,10,1,0,1),
         new ShopOffer("Pacote de Ascensão","3 Brumas de Ascensão e 2 Núcleos de Eco.",390,2,1,0,2,3,0),
         new ShopOffer("Pacote de Técnicas","4 Selos de Técnica e 1 Bruma de Ascensão.",320,2,2,0,0,1,4),
@@ -1983,32 +1992,21 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(offer<0 || offer>=ShopOffers.Length) return false;
         ShopOffer item=ShopOffers[offer];
         return NacarShopRules.CanBuy(shopPurchases,offer,item.limit,pearls,item.cost) &&
-            NacarShopRules.CanStoreEnergy(energy,offer==0?item.amount:item.energyAmount);
+            NacarShopRules.CanReceive(item.Grant,energy,echoCores,tideMist,skillSeals);
     }
     private void ConfirmShopOffer(int offer)
     {
         RefreshShopDay(); RefreshEnergy();
         if(!CanBuyShopOffer(offer)) { pendingShopOffer=-1; notice="Oferta indisponível. Confira saldo e limite diário."; RenderPage(); return; }
         ShopOffer item=ShopOffers[offer];
-        int energyGain=offer==0?item.amount:item.energyAmount;
+        var grant=item.Grant;
         pearls-=item.cost;
         shopPurchases=NacarShopRules.Record(shopPurchases,offer,item.limit,pearls+item.cost,item.cost);
-        switch(offer)
-        {
-            case 0: energy+=energyGain; break;
-            case 1: echoCores+=item.amount; break;
-            case 2: tideMist+=item.amount; break;
-            case 3: skillSeals+=item.amount; break;
-            default:
-                energy+=energyGain;
-                echoCores+=item.coreAmount; tideMist+=item.mistAmount; skillSeals+=item.sealAmount;
-                break;
-        }
+        energy+=grant.Energy; echoCores+=grant.Cores; tideMist+=grant.Mist; skillSeals+=grant.Seals;
         pendingShopOffer=-1;
         SaveGame();
         PlaySfx("ui-recruit-reveal-v01");
-        notice="Compra concluída · "+item.name+" adicionada aos recursos."+
-            ((offer==0?item.amount:item.energyAmount)>energyGain?" Energia recebida: "+energyGain+".":"");
+        notice="Compra concluída · "+item.name+" adicionada aos recursos.";
         RenderPage();
     }
     private void ClaimDailyTaskReward(int taskId)
@@ -4087,7 +4085,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             var description=MakeText(card.transform,"Offer details",14,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
             description.text=item.description+"  ·  "+ShopPurchaseCount(i)+"/"+item.limit+" hoje";
             Position(description.rectTransform,new Vector2(.08f,.42f),new Vector2(.94f,.68f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-            string label=ShopPurchaseCount(i)>=item.limit?"LIMITE DIÁRIO":!NacarShopRules.CanStoreEnergy(energy,i==0?item.amount:item.energyAmount)?"RESERVA CHEIA":item.cost+" PÉROLAS  ·  COMPRAR";
+            string label=ShopPurchaseCount(i)>=item.limit?"LIMITE DIÁRIO":!NacarShopRules.CanReceive(item.Grant,energy,echoCores,tideMist,skillSeals)?"RESERVA CHEIA":item.cost+" PÉROLAS  ·  COMPRAR";
             var buy=MakeButton(card.transform,label,new Color(.23f,.27f,.39f),ink,15,()=>{pendingShopOffer=offer; RenderPage();});
             Position(buy.GetComponent<RectTransform>(),new Vector2(.08f,.08f),new Vector2(.92f,.38f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
             buy.interactable=CanBuyShopOffer(i);
@@ -4105,10 +4103,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             var veil=MakePanel(content,"Shop confirmation",new Color(.01f,.025f,.03f,.98f));
             Stretch(veil.rectTransform,0,0,0,0);
             var prompt=MakeText(veil.transform,"Confirm offer",24,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
-            int offeredEnergy=offer==0?item.amount:item.energyAmount;
+            int offeredEnergy=item.Grant.Energy;
             int energyGain=offeredEnergy;
             prompt.text="Comprar "+item.name+" por "+item.cost+" Pérolas?"+
                 "\nSaldo: "+pearls+" → "+(pearls-item.cost)+" Pérolas"+
+                "\nReceber: "+item.Grant.Description()+
                 (offeredEnergy>0?"\nEnergia recebida: "+energyGain+" / "+offeredEnergy+
                     (energyGain>0 && energy>=MaxEnergy?" · reserva adicional":""):"");
             Position(prompt.rectTransform,new Vector2(.12f,.53f),new Vector2(.88f,.68f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
