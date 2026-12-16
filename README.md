@@ -174,6 +174,8 @@ As Agulhas já usam os módulos 3D AgulhaCristalina e ArcoQuebrado. Os prefabs f
 
 ## Estado visual e Android
 
+No Arsenal, a sugestão de melhoria considera os atributos finais após a troca e a ressonância. Vanguardas dão maior peso ao ataque, Guardiões à vida, e Tecelas e Vigias à velocidade. A confirmação mostra a prioridade usada e as diferenças de atributos.
+
 A música de expedição varia por região. Um canal separado mistura vento e ressonâncias de cada ambiente com a trilha, com transição gradual entre regiões. O controle Música e Ambiência ajusta ambos os canais. Os loops são sintetizados por `Tools/GenerateNacarAudio.py`.
 
 O combate usa geometria ambiental 3D, sem plano panorâmico 2D. Terraços da Vigília já tem fonte Blender, FBX, materiais Unity e prefab regional, mas sua primeira composição ainda precisa de revisão de câmera, escala e distribuição dos elementos antes de orientar os próximos cenários. A arquitetura compartilhada permanece como reserva para regiões sem prefab próprio. Os dados permitem marcar cada arena como fixa ou como percurso contínuo revelado a cada onda. Quatorze navegantes e a maioria dos inimigos ainda aparecem como ilustrações 2.5D; Nemi, Eshira e o Guardião de Sal são os primeiros modelos 3D esqueléticos experimentais. Modelagem, rig, animação, materiais e iluminação de produção ainda precisam ser feitos para boa parte do elenco e dos ambientes.

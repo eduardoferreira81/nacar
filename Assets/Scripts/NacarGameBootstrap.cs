@@ -5777,10 +5777,32 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             Relic relic=relics[i];
             if(relic.equippedHero!=-1 || !NacarEquipmentRules.CanSalvage(relic.slot,relic.equippedHero)) continue;
             Vector3Int delta=EquipmentPreview(heroId,i,current);
-            double score=NacarEquipmentRecommendation.Score(delta.x,delta.y,delta.z,attack,health,speed);
+            double score=NacarEquipmentRecommendation.Score(delta.x,delta.y,delta.z,attack,health,speed,EquipmentPriority(heroId));
             if(NacarEquipmentRecommendation.Better(score,best)) { best=score; bestIndex=i; }
         }
         return bestIndex;
+    }
+
+    private NacarEquipmentRecommendation.Priority EquipmentPriority(int id)
+    {
+        switch(Roster[id].role)
+        {
+            case Role.Vanguarda: return NacarEquipmentRecommendation.Priority.Damage;
+            case Role.Guardiao: return NacarEquipmentRecommendation.Priority.Defense;
+            case Role.Tecela: case Role.Vigia: return NacarEquipmentRecommendation.Priority.Support;
+            default: return NacarEquipmentRecommendation.Priority.Balanced;
+        }
+    }
+
+    private string EquipmentPriorityLabel(int id)
+    {
+        switch(EquipmentPriority(id))
+        {
+            case NacarEquipmentRecommendation.Priority.Damage: return "ataque";
+            case NacarEquipmentRecommendation.Priority.Defense: return "vida";
+            case NacarEquipmentRecommendation.Priority.Support: return "velocidade";
+            default: return "atributos equilibrados";
+        }
     }
 
     private static string Signed(int value) { return value>0?"+"+value:value.ToString(); }
@@ -5933,7 +5955,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         comparison.text=Roster[selectedHero].name+"  ·  "+relic.slot+"\nATQ "+Signed(delta.x)+"     VIDA "+Signed(delta.y)+"     VEL "+Signed(delta.z);
         Position(comparison.rectTransform,new Vector2(.08f,.43f),new Vector2(.92f,.73f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var note=MakeText(card.transform,"Equipment note",14,muted,TextAnchor.MiddleCenter,FontStyle.Normal);
-        note.text=relic.equippedHero>=0 && !remove?"Será removido de "+Roster[relic.equippedHero].name+".":"A comparação inclui a ressonância de equipamento.";
+        note.text=relic.equippedHero>=0 && !remove?"Será removido de "+Roster[relic.equippedHero].name+".":
+            "A comparação inclui ressonância. Prioridade sugerida · "+EquipmentPriorityLabel(selectedHero)+".";
+        note.resizeTextForBestFit=true; note.resizeTextMinSize=10; note.resizeTextMaxSize=14;
         Position(note.rectTransform,new Vector2(.08f,.30f),new Vector2(.92f,.43f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var cancel=MakeButton(card.transform,"CANCELAR",new Color(.10f,.21f,.23f),ink,14,()=>{pendingRelic=-1;RenderPage();});
         Position(cancel.GetComponent<RectTransform>(),new Vector2(.08f,.09f),new Vector2(.47f,.27f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
@@ -5951,7 +5975,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(sub.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(28,-112),new Vector2(-28,-72));
         int matching=EquipmentResonanceCount(selectedHero);
         var resonance=MakeText(panel.transform,"Equipment resonance",14,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
-        resonance.text="RESSONÂNCIA  "+matching+"/3  ·  2 peças da mesma raridade: VIDA +3%  ·  3 peças: ATQ +6%";
+        resonance.text="RESSONÂNCIA  "+matching+"/3  ·  2 peças: VIDA +3%  ·  3 peças: ATQ +6%  ·  Sugestão prioriza "+EquipmentPriorityLabel(selectedHero);
+        resonance.resizeTextForBestFit=true; resonance.resizeTextMinSize=10; resonance.resizeTextMaxSize=14;
         Position(resonance.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(28,-147),new Vector2(-28,-115));
         var heroButton=MakeButton(panel.transform,"TROCAR NAVEGANTE",new Color(.12f,.27f,.29f),ink,13,()=>ChangePage(Page.Crew));
         Position(heroButton.GetComponent<RectTransform>(),new Vector2(.72f,1),new Vector2(.96f,1),new Vector2(.5f,1),new Vector2(0,-72),new Vector2(0,-36));
