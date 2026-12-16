@@ -7027,6 +7027,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 part.StartsWith("NemiPupil",StringComparison.Ordinal)?"NemiPupil":
                 part.StartsWith("NemiBrows",StringComparison.Ordinal)?"NemiHair":
                 part.StartsWith("NemiBraidBrass",StringComparison.Ordinal)?"NemiMantleTrim":
+                part.StartsWith("NemiSurveyCases",StringComparison.Ordinal)?"NemiChartLeather":
+                part.StartsWith("NemiChartBelt",StringComparison.Ordinal)?"NemiChartLeather":
                 part.StartsWith("NemiShellArmorTrim",StringComparison.Ordinal)?"NemiMantleTrim":
                 part.StartsWith("NemiShellArmor",StringComparison.Ordinal)?"NemiShellPearl":
                 part.StartsWith("NemiEnamelCuirass",StringComparison.Ordinal)?"NemiMantle":null;

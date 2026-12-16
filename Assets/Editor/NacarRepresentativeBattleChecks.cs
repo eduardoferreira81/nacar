@@ -90,6 +90,11 @@ public static class NacarRepresentativeBattleChecks
                     throw new Exception("Silhueta inimiga não diferenciada.");
                 if(root.GetComponentsInChildren<Renderer>(true).Length<2)
                     throw new Exception("Astrolábio ausente.");
+                var cases=root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                    .FirstOrDefault(r=>r.name=="NemiSurveyCases");
+                if(cases==null || cases.sharedMesh.vertexCount<100 ||
+                   cases.sharedMaterial==null || cases.sharedMaterial.name!="NemiChartLeather")
+                    throw new Exception("Estojos de couro da cartógrafa ausentes.");
                 foreach(string part in new[]{"NemiMantle","NemiMantleTrim","NemiMantleYoke","NemiMantleClasp","NemiMantleTidecoat","NemiMantleTidecoatTrim"})
                 {
                     var cloth=root.GetComponentsInChildren<SkinnedMeshRenderer>(true)

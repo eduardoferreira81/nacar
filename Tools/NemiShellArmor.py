@@ -129,6 +129,38 @@ def add_shell_armor(arm, source):
             path.append(p)
         tube(path,.002,False)
 
+    # Surveyor's leather cases sit over the belt at the rear hips. Rounded
+    # cross sections keep the silhouette soft while the flap has a firm edge.
+    case_v=[]; case_f=[]
+    def case_point(side, u, v, depth):
+        return Vector((side*(.155+u*.073+depth*.035),
+                       .125-u*.041+depth*.040, 1.105+v*.078))
+    for side in (-1,1):
+        start=len(case_v)
+        segments=32
+        rings=[(-1,.76),(-.83,1),(.83,1),(1,.76)]
+        for depth,scale in rings:
+            for i in range(segments):
+                a=math.tau*i/segments
+                u=math.copysign(abs(math.cos(a))**.38,math.cos(a))*scale
+                v=math.copysign(abs(math.sin(a))**.38,math.sin(a))*scale
+                case_v.append(tuple(case_point(side,u,v,depth)))
+        for r in range(len(rings)-1):
+            for i in range(segments):
+                a=start+r*segments+i; b=start+r*segments+(i+1)%segments
+                face=(a,b,b+segments,a+segments)
+                case_f.append(face if side>0 else tuple(reversed(face)))
+        for ring in (0,len(rings)-1):
+            face=tuple(start+ring*segments+i for i in range(segments))
+            case_f.append(face if (ring>0)==(side>0) else tuple(reversed(face)))
+        # The embossed flap seam and brass catch face outwards.
+        tube([case_point(side,u,v,1.035) for u,v in
+              [(-.83,.56),(-.72,.20),(-.4,-.06),(0,-.20),
+               (.4,-.06),(.72,.20),(.83,.56)]],.0028,False)
+        tube([case_point(side,.19*math.cos(math.tau*i/32),
+                         -.18+.18*math.sin(math.tau*i/32),1.07)
+              for i in range(32)],.0025)
+
     def attach(name,verts,faces):
         if not faces: raise RuntimeError('No fitted armor surface: '+name)
         mesh=bpy.data.meshes.new(name); mesh.from_pydata(verts,[],faces); mesh.update()
@@ -157,3 +189,4 @@ def add_shell_armor(arm, source):
     attach('NemiEnamelCuirass',panel_v,panel_f)
     attach('NemiChartBelt',belt_v,belt_f)
     attach('NemiShellArmorTrim',trim_v,trim_f)
+    attach('NemiSurveyCases',case_v,case_f)
