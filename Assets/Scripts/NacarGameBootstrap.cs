@@ -6865,7 +6865,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         Position(special.GetComponent<RectTransform>(),new Vector2(.25f,0),new Vector2(.52f,0),new Vector2(0,0),new Vector2(3,15),new Vector2(-3,68));
         int tacticalCd=tacticalCooldown.ContainsKey(active)?tacticalCooldown[active]:0;
-        var tactical=MakeButton(action.transform,keys[2]+TacticalName(hero.role).ToUpper()+(tacticalCd>0?" · "+tacticalCd:""),new Color(.31f,.27f,.46f),Color.white,12,()=>UseTacticalAction());
+        string tacticalDetail=tacticalCd>0?"\nRECARGA  "+tacticalCd:validTarget?TacticalReadout(active,selectedTarget):"";
+        var tactical=MakeButton(action.transform,keys[2]+TacticalName(hero.role).ToUpper()+tacticalDetail,new Color(.31f,.27f,.46f),Color.white,12,()=>UseTacticalAction());
+        var tacticalLabel=tactical.GetComponentInChildren<Text>();
+        if(tacticalLabel!=null){tacticalLabel.resizeTextForBestFit=true;tacticalLabel.resizeTextMinSize=9;tacticalLabel.resizeTextMaxSize=12;}
         Position(tactical.GetComponent<RectTransform>(),new Vector2(.54f,0),new Vector2(.77f,0),new Vector2(1,0),new Vector2(3,15),new Vector2(-3,68));
         basic.interactable=!enemyPhase && !playerResolving; special.interactable=!enemyPhase && !playerResolving && (!skillCooldown.ContainsKey(active) || skillCooldown[active]==0);
         tactical.interactable=!enemyPhase && !playerResolving && tacticalCd==0;
@@ -8324,6 +8327,16 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         return normal+"–"+CriticalFor(attacker,normal);
     }
 
+    private string TacticalReadout(int heroId,int target)
+    {
+        Hero hero=Roster[heroId];
+        if(hero.role==Role.Tecela) return "\nCURA  "+(20+(skillRanks[heroId]-1)*3)+" / EQUIPE";
+        if(hero.role==Role.Guardiao) return "\nBARREIRA  "+NacarPassiveRules.Ward(hero.passive,18+(skillRanks[heroId]-1)*3);
+        float multiplier=hero.role==Role.Vanguarda?1.35f:1.15f;
+        string effect=hero.role==Role.Vanguarda?" · RUP. 2":" · −22 RITMO";
+        return "\n"+PreviewHitRange(heroId,target,Mathf.RoundToInt(HeroAttack(heroId)*multiplier))+effect;
+    }
+
     private string SkillDamageReadout(int heroId,int target)
     {
         if(target<0 || target>=enemyHp.Length || enemyHp[target]<=0) return "";
@@ -8336,7 +8349,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(hero.skillProfile=="heal-single" || (hero.role==Role.Tecela && hero.skillProfile!="heal-team" && hero.skillProfile!="relay-heal"))
             return "\nCURA  "+(38+(rank-1)*5);
         if(hero.skillProfile=="heal-team") return "\nCURA  "+(26+(rank-1)*5)+" / EQUIPE";
-        if(hero.skillProfile=="relay-heal") return "\nCURA  "+(18+(rank-1)*4)+" / EQUIPE";
+        if(hero.skillProfile=="relay-heal") return "\nCURA  "+(18+(rank-1)*4)+" / EQUIPE · +24 RITMO";
         int raw=Mathf.RoundToInt(Mathf.Max(8,HeroAttack(heroId)+(skillRanks[heroId]-1)*2)*SkillDamageMultiplier(hero));
         int first=PreviewHitDamage(heroId,target,raw);
         if(hero.skillProfile=="double-strike")
@@ -8354,7 +8367,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             return "\n"+first+"–"+CriticalFor(heroId,first)+" + "+second+"–"+CriticalFor(heroId,second);
         }
         if(hero.skillProfile=="sweep") return "\n"+first+"–"+CriticalFor(heroId,first)+" / ALVO";
-        return "\n"+first+"–"+CriticalFor(heroId,first)+" DANO";
+        string effect=hero.skillProfile=="fracture-strike"?" · RUP. 2":hero.skillProfile=="mark-strike"?" · MARCA":
+            hero.skillProfile=="drag-strike"?" · −28 RITMO":hero.skillProfile=="resonance-strike"?" · +18 RITMO EQUIPE":
+            hero.skillProfile=="tempo-strike"?" · +"+(20+(rank-1)*3)+" RITMO":
+            hero.skillProfile=="ward-strike"?" · BARREIRA "+NacarPassiveRules.Ward(hero.passive,16+(rank-1)*4):
+            hero.skillProfile=="recoil-strike"?" · DRENO "+Mathf.RoundToInt(28+(rank-1)*2.5f)+"%":"";
+        return "\n"+first+"–"+CriticalFor(heroId,first)+" DANO"+effect;
     }
 
     private Vector3 ActorStrikeDirection(VisualActor actor,int targetId=-1)
