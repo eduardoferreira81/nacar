@@ -38,10 +38,14 @@ shimmer=np.sin(2*np.pi*(u*2-v*3+n*1.3))
 grain=noise(w,h,160,160)-.5
 # The mesh supplies the cut joints and bevels. Keep the texture on each face
 # as continuous mineral variation so it doesn't print a second paving grid.
-base=np.stack([.60+.15*n+.022*shimmer, .59+.16*n+.018*shimmer, .57+.17*n-.012*shimmer],axis=-1)
-base+=vein[...,None]*np.array([.045,.041,.030])+grain[...,None]*.030
+clouding=noise(w,h,12,12)*.55+noise(w,h,48,48)*.30+noise(w,h,128,128)*.15
+fissure=np.exp(-np.abs(np.sin(2*np.pi*(u*5-v*3+n*3.2+clouding*.28)))*65)
+base=np.stack([.49+.24*n+.045*shimmer, .49+.24*n+.040*shimmer, .49+.25*n+.026*shimmer],axis=-1)
+base+=(clouding[...,None]-.5)*np.array([.15,.14,.12])
+base+=vein[...,None]*np.array([.14,.115,.075])+grain[...,None]*.055
+base-=fissure[...,None]*np.array([.10,.095,.085])
 save('vigilia-pearlstone-color.png',base)
-height=n*.12+vein*.007+grain*.008
+height=n*.15+vein*.012+grain*.013-fissure*.012
 dx=(np.roll(height,-1,1)-np.roll(height,1,1))*9
 dy=(np.roll(height,-1,0)-np.roll(height,1,0))*9
 normal=np.stack([-dx,-dy,np.ones_like(dx)],axis=-1)

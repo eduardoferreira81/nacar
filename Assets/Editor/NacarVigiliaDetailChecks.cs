@@ -13,13 +13,27 @@ public static class NacarVigiliaDetailChecks
             var orun=Resources.Load<GameObject>("Characters/Models/OrunRigged");
             if(arena==null || sky==null || sky.width<2048 || orun==null)
                 throw new Exception("Recursos visuais da Vigília ausentes.");
+            var instance=UnityEngine.Object.Instantiate(arena);
+            try
+            {
+                NacarVigiliaStone.Apply(instance.transform);
+                bool mineral=false;
+                foreach(var renderer in instance.GetComponentsInChildren<Renderer>(true))
+                    foreach(var material in renderer.sharedMaterials)
+                    {
+                        if(material!=null && material.shader.name=="Nacar/VigiliaStone" && material.mainTexture!=null)
+                            mineral=true;
+                    }
+                if(!mineral) throw new Exception("Material mineral da Vigília não foi aplicado.");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(instance); }
             bool floor=false,glass=false;
             foreach(var renderer in arena.GetComponentsInChildren<MeshRenderer>(true))
             {
                 var mesh=renderer.GetComponent<MeshFilter>().sharedMesh;
                 if(renderer.name.Contains("_Courtyard"))
                 {
-                    floor=mesh!=null && mesh.vertexCount>20000 && mesh.uv.Length==mesh.vertexCount &&
+                    floor|=mesh!=null && mesh.vertexCount>20000 && mesh.uv.Length==mesh.vertexCount &&
                         renderer.sharedMaterial.mainTexture!=null;
                 }
                 if(renderer.name.Contains("_GlazedNacre")) glass=mesh!=null && mesh.vertexCount>100;

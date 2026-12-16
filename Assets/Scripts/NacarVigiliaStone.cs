@@ -14,6 +14,9 @@ public sealed class NacarVigiliaStone : MonoBehaviour
     {
         var shader=Resources.Load<Shader>("NacarVigiliaStone");
         if(shader==null || !shader.isSupported) return;
+        var mineral=Resources.Load<Texture2D>("Environments/Vigilia/vigilia-pearlstone-color");
+        var relief=Resources.Load<Texture2D>("Environments/Vigilia/vigilia-pearlstone-normal");
+        if(mineral==null || relief==null) return;
         var copies=new Dictionary<Material,Material>();
         foreach(var renderer in GetComponentsInChildren<Renderer>(true))
         {
@@ -22,13 +25,14 @@ public sealed class NacarVigiliaStone : MonoBehaviour
             for(int i=0;i<slots.Length;i++)
             {
                 var source=slots[i];
-                if(source==null || !source.name.StartsWith("Vigilia • Courtyard")) continue;
+                if(source==null || !(source.name.StartsWith("Vigilia • Courtyard",System.StringComparison.OrdinalIgnoreCase) ||
+                    source.name.StartsWith("vigilia-courtyard",System.StringComparison.OrdinalIgnoreCase))) continue;
                 if(!copies.TryGetValue(source,out var copy))
                 {
                     copy=new Material(shader);
                     copy.name=source.name+" mineral";
-                    copy.SetTexture("_MainTex",source.GetTexture("_MainTex"));
-                    copy.SetTexture("_BumpMap",source.GetTexture("_BumpMap"));
+                    copy.SetTexture("_MainTex",mineral);
+                    copy.SetTexture("_BumpMap",relief);
                     copy.SetColor("_Color",source.color);
                     copies.Add(source,copy); owned.Add(copy);
                 }
