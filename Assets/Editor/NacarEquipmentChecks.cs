@@ -63,6 +63,15 @@ public static class NacarEquipmentChecks
                   NacarEquipmentRules.CanSalvage("Selo",-1) && !NacarEquipmentRules.CanSalvage("Selo",0) &&
                   !NacarEquipmentRules.CanSalvage("Legado",-2),"Proteção de peças equipadas e legadas");
             string upgradedSave=NacarEquipmentRules.EncodeUpgraded(1,"Selo","Maré",upgraded,2,1);
+            string lockedSave=NacarEquipmentRules.EncodeLocked(1,"Selo","Maré",upgraded,2,1,true);
+            Check(NacarEquipmentRules.TryDecodeLocked(lockedSave,out _,out _,out var lockedPiece,out int lockedOwner,out int lockedLevel,out bool locked) &&
+                  locked && lockedOwner==2 && lockedLevel==1 && lockedPiece.attack==upgraded.attack,"Persistência da trava");
+            Check(NacarEquipmentRules.TryDecodeLocked(upgradedSave,out _,out _,out _,out _,out _,out bool oldLocked) && !oldLocked,"Migração sem trava");
+            Check(!NacarEquipmentRules.TryDecodeLocked(lockedSave+":erro",out _,out _,out _,out _,out _,out _),"Formato inválido");
+            var entries=new[]{new NacarRelicInventory.Entry{index=0,owner=-1,slot="Selo",rarity="Vela",locked=true},
+                new NacarRelicInventory.Entry{index=1,owner=-1,slot="Selo",rarity="Vela"}};
+            Check(NacarRelicInventory.SalvageCandidates(entries,0).Count==1 && NacarRelicInventory.SalvageCandidates(entries,0)[0]==1 &&
+                  NacarRelicInventory.View(entries,6,0,0).Count==1,"Filtro e proteção de peças travadas");
             Check(NacarEquipmentRules.TryDecodeUpgraded(upgradedSave,out string upgradedName,out string upgradedRarity,
                 out var decoded,out int upgradedOwner,out int level) && level==1 && upgradedOwner==2 &&
                 decoded.attack==5 && decoded.health==14 && decoded.speed==3,"Persistência v5");

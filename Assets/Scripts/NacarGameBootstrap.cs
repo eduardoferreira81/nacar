@@ -6032,7 +6032,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             new Color(.24f,.32f,.25f),gold,13,()=>{if(recommended>=0){pendingRelic=recommended;RenderPage();}});
         recommendation.interactable=recommended>=0;
         Position(recommendation.GetComponent<RectTransform>(),new Vector2(.45f,1),new Vector2(.70f,1),new Vector2(.5f,1),new Vector2(0,-72),new Vector2(0,-36));
-        string[] filters={"TODAS","NA BOLSA","NAVEGANTE","LENTE","CASCO","SELO"};
+        string[] filters={"TODAS","NA BOLSA","NAVEGANTE","LENTE","CASCO","SELO","TRAVADAS"};
         string[] orders={"RECENTES","RARIDADE","GRAU","VELOCIDADE"};
         var filterButton=MakeButton(panel.transform,"FILTRO · "+filters[relicFilter],new Color(.10f,.24f,.25f),gold,13,()=>
         { relicFilter=(relicFilter+1)%filters.Length; relicScrollPosition=1f; RenderPage(); });
