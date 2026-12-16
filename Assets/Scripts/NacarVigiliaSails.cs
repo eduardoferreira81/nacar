@@ -24,6 +24,14 @@ public sealed class NacarVigiliaSails : MonoBehaviour
         if(template==null) return;
         fabric=new Material(template); fabric.color=new Color(.12f,.34f,.34f);
         fabric.SetFloat("_Metallic",.05f); fabric.SetFloat("_Glossiness",.32f);
+        var weave=Resources.Load<Texture2D>("Environments/Surfaces/cloth-normal");
+        if(weave!=null)
+        {
+            fabric.SetTexture("_BumpMap",weave);
+            fabric.SetTextureScale("_BumpMap",new Vector2(4,6));
+            fabric.SetFloat("_BumpScale",.45f);
+            fabric.EnableKeyword("_NORMALMAP");
+        }
         thread=new Material(template); thread.color=new Color(.72f,.49f,.22f);
         thread.SetFloat("_Metallic",.55f);
         brass=new Material(thread); brass.color=new Color(.36f,.23f,.10f);
@@ -121,13 +129,21 @@ public sealed class NacarVigiliaSails : MonoBehaviour
 
     private static Vector3 Point(float x,float z,int side,float u,float t)
     {
-        return new Vector3(x+side*(u*.72f),3.15f-t*(1.28f-.22f*u),z+.07f*u);
+        // The top edge is tied to the spar. The free edge bows between
+        // stitched seams and curls into a shallow swallowtail.
+        float fold=Mathf.Sin(u*Mathf.PI*2+t*1.8f)*.13f*t;
+        float notch=.18f*Mathf.Pow(Mathf.Sin(Mathf.PI*u),6)*t*t;
+        return new Vector3(x+side*(u*.72f),3.15f-t*(1.28f-.22f*u)+notch,
+            z+.07f*u+fold);
     }
 
     private Mesh Create(string label,List<Vector3> vertices,List<int> triangles,Material material)
     {
         var mesh=new Mesh{name=label}; mesh.SetVertices(vertices); mesh.SetTriangles(triangles,0);
-        mesh.RecalculateNormals(); mesh.RecalculateBounds(); mesh.MarkDynamic();
+        var uv=new List<Vector2>(vertices.Count);
+        foreach(var p in vertices) uv.Add(new Vector2(p.x*.8f,p.y*.8f));
+        mesh.SetUVs(0,uv);
+        mesh.RecalculateNormals(); mesh.RecalculateTangents(); mesh.RecalculateBounds(); mesh.MarkDynamic();
         var part=new GameObject(label,typeof(MeshFilter),typeof(MeshRenderer));
         part.transform.SetParent(transform,false); part.GetComponent<MeshFilter>().sharedMesh=mesh;
         var renderer=part.GetComponent<MeshRenderer>(); renderer.sharedMaterial=material;

@@ -17,6 +17,9 @@ public static class NacarTravelChecks
             if(sails==null || sails.GetComponentsInChildren<MeshFilter>().Length!=3)
                 throw new Exception("Velas ambientais ausentes.");
             var cloth=sails.GetComponentsInChildren<MeshFilter>()[0].sharedMesh;
+            if(cloth.uv.Length!=cloth.vertexCount || cloth.tangents.Length!=cloth.vertexCount ||
+               sails.GetComponentsInChildren<MeshRenderer>()[0].sharedMaterial.GetTexture("_BumpMap")==null)
+                throw new Exception("A vela precisa de UVs, tangentes e textura normal.");
             var bend=typeof(NacarVigiliaSails).GetMethod("Bend",BindingFlags.Instance|BindingFlags.NonPublic);
             var clock=typeof(NacarVigiliaSails).GetField("clock",BindingFlags.Instance|BindingFlags.NonPublic);
             var rest=cloth.vertices; var moved=new Vector3[rest.Length];
