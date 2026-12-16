@@ -4142,7 +4142,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var reward=MakeText(content,"Hunt rewards",18,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
         reward.text="GRAU "+huntPreviewTier+"   ·   VIDA INIMIGA +"+Mathf.RoundToInt((NacarExpeditionRules.Health(huntPreviewTier)-1)*100)+
             "%   ·   DANO +"+Mathf.RoundToInt((NacarExpeditionRules.Damage(huntPreviewTier)-1)*100)+"%\nRECOMPENSA   "+
-            NacarHuntContracts.Shells(huntPreviewTier,huntPreviewContract)+" CONCHAS  +  "+NacarExpeditionRules.Cores(huntPreviewTier)+" NÚCLEOS  ·  "+NacarHuntContracts.Description(huntPreviewContract);
+            NacarHuntContracts.Shells(huntPreviewTier,huntPreviewContract)+" CONCHAS  +  "+NacarHuntContracts.Cores(huntPreviewTier,huntPreviewContract)+" NÚCLEOS  ·  "+NacarHuntContracts.Description(huntPreviewContract);
         reward.resizeTextForBestFit=true; reward.resizeTextMinSize=11; reward.resizeTextMaxSize=18;
         Position(reward.rectTransform,new Vector2(.20f,.15f),new Vector2(.70f,.23f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
         var back=MakeButton(content,"VOLTAR",new Color(.07f,.15f,.17f),gold,14,()=>ChangePage(Page.Bastion));
@@ -9041,7 +9041,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             levels[id]=level; xp[id]=experience;
             heroHp[id]=HeroMaxHp(id);
         }
-        echoCores+=(huntActive?NacarExpeditionRules.Cores(huntTier):1)*victoryBatchCount; tideMist+=victoryBatchCount; skillSeals+=victoryBatchCount+(victoryDailyContractReward?1:0);
+        echoCores+=(huntActive?NacarHuntContracts.Cores(huntTier,huntContract):1)*victoryBatchCount; tideMist+=victoryBatchCount; skillSeals+=victoryBatchCount+(victoryDailyContractReward?1:0);
         if(huntActive)
             PlayerPrefs.SetInt("nacar_hunt_best_"+huntRegion,Mathf.Max(HuntBest(huntRegion),huntTier));
         if(!huntActive && campaignDifficulty==0 && NacarCampaignRewards.RelicMilestone(victoryStage,relicMilestoneStage))
@@ -9127,7 +9127,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         string milestoneLabel=victoryRelicId>=0?relics[victoryRelicId].name+"\n"+relics[victoryRelicId].rarity.ToUpper()+"  ·  "+relics[victoryRelicId].slot.ToUpper():"FASES ATÉ A PRÓXIMA RELÍQUIA";
         if(!huntActive && campaignDifficulty>0) { milestoneValue=NacarCampaignDifficulty.Names[campaignDifficulty].ToUpper(); milestoneLabel="DIFICULDADE DA CAMPANHA"; }
         int baseShellReward=huntActive?NacarHuntContracts.Shells(huntTier,huntContract):Mathf.RoundToInt(90*NacarCampaignDifficulty.Reward(campaignDifficulty));
-        int coreReward=huntActive?NacarExpeditionRules.Cores(huntTier):1;
+        int coreReward=huntActive?NacarHuntContracts.Cores(huntTier,huntContract):1;
         string xpReward=victoryExperience.Values.Count==0?"—":victoryExperience.Values.Distinct().Count()==1?
             "+"+victoryExperience.Values.First():"VARIÁVEL";
         string[] values={"+"+(baseShellReward*victoryBatchCount+(victoryDailyContractReward?60:0)),xpReward,"+"+(coreReward*victoryBatchCount)+" / +"+victoryBatchCount+" / +"+(victoryBatchCount+(victoryDailyContractReward?1:0)),victoryStarPearls>0?"+"+victoryStarPearls:"—",huntActive?"GRAU "+huntTier:milestoneValue};
