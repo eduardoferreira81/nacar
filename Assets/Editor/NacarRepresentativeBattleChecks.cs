@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using System.Collections;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEngine;
 
 // Verify the representative battle uses real skinned models and working poses.
@@ -46,6 +47,13 @@ public static class NacarRepresentativeBattleChecks
                    animator==null || animator.runtimeAnimatorController==null)
                     throw new Exception("Ator "+root.name+" skin="+skin+" bones="+(skin==null?0:skin.bones.Length)+" material="+(skin==null?null:skin.sharedMaterial)+" animator="+animator+" controller="+(animator==null?null:animator.runtimeAnimatorController)+" vertices="+(skin==null?0:skin.sharedMesh.vertexCount)+" texture="+Resources.Load<Texture2D>("Characters/Models/NemiFinal/NemiAlbedo"));
                 if(skin.sharedMesh.vertexCount>120000) throw new Exception("Orçamento de vértices excedido.");
+                var controller=animator.runtimeAnimatorController as AnimatorController;
+                foreach(string reaction in new[]{"Guard","Flinch"})
+                {
+                    if(controller==null || !controller.parameters.Any(p=>p.name==reaction && p.type==AnimatorControllerParameterType.Trigger) ||
+                       !controller.layers[0].stateMachine.states.Any(s=>s.state.name==reaction && s.state.motion!=null && s.state.motion.name.Contains(reaction)))
+                        throw new Exception("Animação de reação ausente: "+reaction);
+                }
                 var properties=new MaterialPropertyBlock();
                 skin.GetPropertyBlock(properties);
                 Color tint=properties.GetColor("_Color");

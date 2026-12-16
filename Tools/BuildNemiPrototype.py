@@ -39,6 +39,11 @@ idle=make_action('NemiPrototype_Idle',[(1,{}),(21,{'Spine':(.012,0,0),'Head':(0,
 cast=make_action('NemiPrototype_Cast',[(1,{}),(9,{'RightArm':(0,.35,-.20),'RightForeArm':(.3,0,0)}),
  (17,{'RightArm':(0,.70,-.35),'RightForeArm':(.45,0,0),'Spine':(.06,0,0)}),(32,{})])
 arm.animation_data.action=idle
+guard=make_action('NemiPrototype_Guard',[(1,{}),(9,{'Spine':(.10,0,.06),'LeftArm':(0,-.45,.35),'LeftForeArm':(.65,0,0),'RightArm':(0,.25,-.25),'Head':(0,0,-.06)}),
+ (23,{'Spine':(.10,0,.06),'LeftArm':(0,-.45,.35),'LeftForeArm':(.65,0,0),'RightArm':(0,.25,-.25),'Head':(0,0,-.06)}),(34,{})])
+flinch=make_action('NemiPrototype_Flinch',[(1,{}),(5,{'Spine':(-.18,0,.10),'Head':(-.12,0,.06),'LeftArm':(0,-.10,.12),'RightArm':(0,.10,-.12)}),
+ (12,{'Spine':(.04,0,-.03)}),(20,{})])
+arm.animation_data.action=idle
 scene=bpy.context.scene; scene.frame_start=1; scene.frame_end=41; scene.frame_set(1)
 bpy.ops.object.select_all(action='DESELECT')
 for o in scene.objects:

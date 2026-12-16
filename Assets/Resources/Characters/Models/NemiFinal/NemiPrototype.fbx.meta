@@ -9,6 +9,12 @@ ModelImporter:
   - first:
       74: -1154935954741992195
     second: NemiPrototypeRig|NemiPrototype_Idle
+  - first:
+      74: -7081759507221440334
+    second: NemiPrototypeRig|NemiPrototype_Flinch
+  - first:
+      74: -4962814939413187571
+    second: NemiPrototypeRig|NemiPrototype_Guard
   externalObjects: {}
   materials:
     materialImportMode: 0

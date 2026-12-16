@@ -78,6 +78,9 @@ public static class NemiPrototypeSetup
             t.AddCondition(AnimatorConditionMode.If,0,"Cast");
             t=b.AddTransition(a); t.hasExitTime=true; t.exitTime=.92f; t.duration=.15f;
         }
+        EnsureReaction(controller, "Guard", clips.First(c=>c.name.Contains("Guard")));
+        EnsureReaction(controller, "Flinch", clips.First(c=>c.name.Contains("Flinch")));
+        EditorUtility.SetDirty(controller);
         var source=AssetDatabase.LoadAssetAtPath<GameObject>(Folder+"NemiPrototype.fbx");
         var instance=UnityEngine.Object.Instantiate(source);
         try
@@ -97,6 +100,22 @@ public static class NemiPrototypeSetup
         finally { UnityEngine.Object.DestroyImmediate(instance); }
         AssetDatabase.SaveAssets();
         Debug.Log("NEMI_PROTOTYPE_READY");
+    }
+    private static void EnsureReaction(AnimatorController controller,string name,AnimationClip clip)
+    {
+        var machine=controller.layers[0].stateMachine;
+        if(!controller.parameters.Any(p=>p.name==name)) controller.AddParameter(name,AnimatorControllerParameterType.Trigger);
+        var state=machine.states.Select(s=>s.state).FirstOrDefault(s=>s.name==name);
+        if(state==null)
+        {
+            state=machine.AddState(name);
+            var enter=machine.AddAnyStateTransition(state);
+            enter.hasExitTime=false; enter.duration=.08f; enter.canTransitionToSelf=false;
+            enter.AddCondition(AnimatorConditionMode.If,0,name);
+            var leave=state.AddTransition(machine.defaultState);
+            leave.hasExitTime=true; leave.exitTime=.92f; leave.duration=.12f;
+        }
+        state.motion=clip;
     }
     private static Material EnsureTintMaterial(string name,Color color,float metallic,float smoothness)
     {

@@ -7437,6 +7437,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int id=CurrentHero();
         if(!NacarGuardRules.CanGuard(heroHp[id]>0,guarding.Contains(id))) return;
         guarding.Add(id); bossChargeActorsNeeded.Remove(id);
+        PlayPrototypeReaction(id,"Guard");
         PlayTeamSupportEffect(id,new Color(.48f,.83f,.98f),true);
         notice=Roster[id].name+" se defende. O próximo golpe causa 30% menos dano.";
         FinishPlayerAction();
@@ -7736,6 +7737,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Animator animator=actor.root.GetComponentInChildren<Animator>(true);
         if(animator!=null && animator.runtimeAnimatorController!=null)
             animator.SetTrigger(animator.runtimeAnimatorController.name=="NemiPrototype" ? "Cast" : hero.skillAnimationTrigger);
+    }
+    private void PlayPrototypeReaction(int heroId,string trigger)
+    {
+        VisualActor actor=actors.FirstOrDefault(item=>item.id==heroId && !item.enemy);
+        if(actor==null || actor.root==null) return;
+        Animator animator=actor.root.GetComponentInChildren<Animator>(true);
+        if(animator!=null && animator.runtimeAnimatorController!=null && animator.runtimeAnimatorController.name=="NemiPrototype")
+            animator.SetTrigger(trigger);
     }
     private void PlayEnemyAttackAnimation(int enemyId)
     {
@@ -8100,7 +8109,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(target!=null && target.root!=null)
         {
             if(heroHp.ContainsKey(target.id) && heroHp[target.id]<=0) BeginFall(target,attacker);
-            else StartCoroutine(ReactToHit(target,damage>=30,attacker));
+            else
+            {
+                PlayPrototypeReaction(target.id,"Flinch");
+                StartCoroutine(ReactToHit(target,damage>=30,attacker));
+            }
         }
         Color impact=new Color(1f,.48f,.25f);
         TriggerCameraShake(.055f);
