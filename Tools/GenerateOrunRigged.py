@@ -60,10 +60,26 @@ for side in (-1,1):
 for side, suffix in ((-1,"L"),(1,"R")):
     shoulder=(side*.27,0,1.59); elbow=(side*.45,0,1.38); wrist=(side*.56,.10,1.13)
     g.segment("Sleeve",shoulder,elbow,.12,"cloth","upper_arm."+suffix,.095)
-    g.sphere("Shell pauldron",(side*.32,0,1.59),(.19,.23,.15),"shell","chest",24,16)
-    for z in (1.51,1.56,1.61):
-        g.curved_tube("Pauldron ridge",[(side*.20,.15,z),(side*.33,.22,z+.035),
-                      (side*.46,.14,z)],.014,"edge","chest")
+    # Three overlapping, flared lamellae wrap each shoulder. The lower
+    # edges follow the arm's curve and leave clearance at the elbow.
+    for layer in range(3):
+        z=1.66-layer*.066
+        cx=side*(.30+layer*.027)
+        rx=.17-layer*.009; ry=.215-layer*.010
+        def lamella(a,t):
+            flare=.83+.17*t
+            return (cx+rx*flare*math.cos(a),ry*flare*math.sin(a),
+                    z-.085*t+.035*side*math.cos(a))
+        verts=[lamella(math.tau*i/32,j/4) for j in range(5) for i in range(32)]
+        faces=[(j*32+i,j*32+(i+1)%32,(j+1)*32+(i+1)%32,(j+1)*32+i)
+               for j in range(4) for i in range(32)]
+        g.mesh_object("Orun | shoulder lamella %d"%layer,verts,faces,"shell","chest")
+        edge=[lamella(math.tau*i/32,1) for i in range(33)]
+        g.curved_tube("Orun | shoulder rim",edge,.009,"edge","chest")
+        for a in (math.pi*.5,math.pi*1.5):
+            x,y,h=lamella(a,.7)
+            g.sphere("Orun | shoulder stud",(x,y+math.copysign(.006,y),h),
+                     (.018,.012,.018),"edge","chest",12,8)
     g.segment("Arm guard",elbow,wrist,.105,"shell","forearm."+suffix,.07)
     g.torus("Bracer trim",wrist,.072,.014,"edge","forearm."+suffix,"horizontal",24,8)
     g.sphere("Glove",(side*.58,.12,1.07),(.078,.10,.11),"leather","hand."+suffix)
