@@ -1,0 +1,35 @@
+"""Build the licensed, recolored Nemi prototype FBX. Run in Blender background."""
+import bpy, math
+from pathlib import Path
+root=Path(__file__).resolve().parents[1]
+src=root/'Assets/Art/Characters/Nemi/Source/knight-cc0.glb'
+out=root/'Assets/Resources/Characters/Models/NemiFinal'
+bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False)
+bpy.ops.import_scene.gltf(filepath=str(src))
+bpy.data.objects.remove(bpy.data.objects['Icosphere'],do_unlink=True)
+arm=next(o for o in bpy.context.scene.objects if o.type=='ARMATURE')
+arm.name='NemiPrototypeRig'
+if arm.animation_data: arm.animation_data_clear()
+for action in list(bpy.data.actions): bpy.data.actions.remove(action)
+def make_action(name,keys):
+ act=bpy.data.actions.new(name); arm.animation_data_create(); arm.animation_data.action=act
+ for frame,angles in keys:
+  for pb in arm.pose.bones:
+   pb.rotation_mode='XYZ'; pb.rotation_euler=angles.get(pb.name,(0,0,0))
+   pb.keyframe_insert(data_path='rotation_euler',frame=frame,group=pb.name)
+ act.use_fake_user=True
+ return act
+idle=make_action('NemiPrototype_Idle',[(1,{}),(21,{'Spine':(.012,0,0),'Head':(0,.02,0)}),(41,{})])
+cast=make_action('NemiPrototype_Cast',[(1,{}),(9,{'RightArm':(0,.35,-.20),'RightForeArm':(.3,0,0)}),
+ (17,{'RightArm':(0,.70,-.35),'RightForeArm':(.45,0,0),'Spine':(.06,0,0)}),(32,{})])
+arm.animation_data.action=idle
+scene=bpy.context.scene; scene.frame_start=1; scene.frame_end=41; scene.frame_set(1)
+bpy.ops.object.select_all(action='DESELECT')
+for o in scene.objects:
+ if o.type in ('MESH','ARMATURE'): o.select_set(True)
+bpy.context.view_layer.objects.active=arm
+bpy.ops.export_scene.fbx(filepath=str(out/'NemiPrototype.fbx'),use_selection=True,
+ object_types={'MESH','ARMATURE'},add_leaf_bones=False,axis_forward='-Z',axis_up='Y',
+ apply_scale_options='FBX_SCALE_UNITS',bake_anim=True,bake_anim_use_all_actions=True,
+ bake_anim_use_nla_strips=False,bake_anim_simplify_factor=0)
+print('NEMI_PROTOTYPE_EXPORTED')
