@@ -1,5 +1,7 @@
 # Protótipo de batalha da Nemi
 
+`Proof/nemi-concept-v02.png` apresenta a direção visual original para a próxima escultura. A folha inclui vistas de frente e costas e detalha a trança, o manto, o casaco e a madrepérola. O conceito ainda precisa ser convertido em malha 3D e validado no jogo.
+
 A batalha de validação repete um único modelo 3D nos dois lados. A geometria de referência é Female Knight Rigged, disponibilizada por Grab3D sob CC0 1.0. O modelo não é exclusivo do Nácar e seu figurino ainda difere da arte da cartógrafa. É uma referência provisória de acabamento e integração.
 
 Fonte https://grab3d.com/models/characters/female-knight/
