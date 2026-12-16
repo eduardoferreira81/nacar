@@ -667,6 +667,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 #endif
     private Vector2Int lastScreenSize;
     private RectTransform content;
+    private RectTransform battleTopLayer;
     private GameObject hubWorld;
     private Transform hubCrewRoot;
     private GameObject arenaWorld;
@@ -3162,6 +3163,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         BuildFooter(uiSafeRoot);
         hintText = MakeText(uiSafeRoot, "Notice", 18, muted, TextAnchor.MiddleCenter, FontStyle.Normal);
         Position(hintText.rectTransform, new Vector2(.25f,.145f), new Vector2(.75f,.19f), new Vector2(.5f,.5f), Vector2.zero, Vector2.zero);
+        battleTopLayer = new GameObject("Battle top overlay", typeof(RectTransform)).GetComponent<RectTransform>();
+        battleTopLayer.SetParent(uiSafeRoot, false);
+        Stretch(battleTopLayer, 0, 0, 0, 0);
     }
 
     public static Rect SafeAreaAnchors(Rect safe,int width,int height)
@@ -3381,6 +3385,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(summonDialog!=null){Destroy(summonDialog);summonDialog=null;}
         RefreshMusicForPage();
         foreach(Transform child in content) Destroy(child.gameObject);
+        if(battleTopLayer!=null)
+            foreach(Transform child in battleTopLayer) Destroy(child.gameObject);
         UpdateResources();
         // Keep a visual environment behind every collection/menu page. The
         // summon screen hides the 3D bastion, so it needs this authored sky too.
@@ -3418,6 +3424,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         RenderJourneyGuide();
         if(page==Page.Journey && loginCalendarOpen) RenderLoginCalendar();
+        if(resourceText!=null)
+            resourceText.gameObject.SetActive(!(page==Page.Expedition && battleStarted && !victoryPending && !defeatPending));
     }
 
     private void RenderJourneyGuide()
@@ -6669,34 +6677,16 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             StartBattle();
             if(!battleStarted){RenderBastion();return;}
         }
-        var top=MakePanel(content,"Battle info",new Color(.025f,.09f,.10f,.90f));
-        Position(top.rectTransform,new Vector2(.035f,.77f),new Vector2(.43f,.875f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-        var title=MakeText(top.transform,"Stage title",20,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text=BattleRegionShortName().ToUpper()+"   /   "+(huntActive?"CAÇADA "+huntTier+" · "+NacarHuntContracts.Name(huntContract).ToUpper():"FASE "+stage.ToString("00")+(campaignDifficulty>0?" · "+NacarCampaignDifficulty.Names[campaignDifficulty].ToUpper():""));
+        var top=MakePanel(battleTopLayer,"Battle info",new Color(.025f,.09f,.10f,0f));
+        Position(top.rectTransform,new Vector2(.16f,.89f),new Vector2(.45f,.99f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
+        var title=MakeText(top.transform,"Stage title",16,ink,TextAnchor.MiddleLeft,FontStyle.Bold); title.text=BattleRegionShortName().ToUpper()+"   /   "+(huntActive?"CAÇADA "+huntTier+" · "+NacarHuntContracts.Name(huntContract).ToUpper():"FASE "+stage.ToString("00")+(campaignDifficulty>0?" · "+NacarCampaignDifficulty.Names[campaignDifficulty].ToUpper():""));
+        title.resizeTextForBestFit=true; title.resizeTextMinSize=10; title.resizeTextMaxSize=16;
         Position(title.rectTransform,new Vector2(.035f,.48f),new Vector2(.97f,.96f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-        var subtitle=MakeText(top.transform,"Stage sub",13,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
+        var subtitle=MakeText(top.transform,"Stage sub",11,muted,TextAnchor.MiddleLeft,FontStyle.Normal);
         var waveProfile=WaveProfile(campaignWave);
         subtitle.text="Onda  "+campaignWave+" de 3      ·      "+(waveProfile==null?"Rodada "+round:waveProfile.name)+"      ·      "+CurrentRouteCondition.name;
+        subtitle.resizeTextForBestFit=true; subtitle.resizeTextMinSize=9; subtitle.resizeTextMaxSize=11;
         Position(subtitle.rectTransform,new Vector2(.035f,.05f),new Vector2(.97f,.46f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-        if(battleStarted && !victoryPending)
-        {
-            int[] living=crew.Where(id=>heroHp.ContainsKey(id) && heroHp[id]>0).ToArray();
-            var intents=new List<string>();
-            for(int slot=0;slot<enemyHp.Length;slot++)
-            {
-                if(enemyHp[slot]<=0) continue;
-                var intent=EnemyIntent(slot);
-                int targetId=IntentTarget(intent,slot,living);
-                intents.Add(EnemyName(slot)+" · "+NacarEnemyIntent.Label(intent)+
-                    (targetId>=0?" → "+Roster[targetId].name:""));
-            }
-            var forecast=MakePanel(content,"Intenções inimigas",new Color(.035f,.075f,.09f,.91f));
-            Position(forecast.rectTransform,new Vector2(.035f,.675f),new Vector2(.43f,.76f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-            var intentText=MakeText(forecast.transform,"Previsão inimiga",12,new Color(.95f,.72f,.45f),TextAnchor.MiddleLeft,FontStyle.Bold);
-            intentText.text="INTENÇÃO ATUAL\n"+string.Join("\n",intents.ToArray());
-            if(bossAttackCharged) intentText.text+="\nQuebre o casco para interromper a descarga.";
-            intentText.resizeTextForBestFit=true; intentText.resizeTextMinSize=9; intentText.resizeTextMaxSize=12;
-            Stretch(intentText.rectTransform,9,2,9,2);
-        }
         RenderTurnForecast();
         RenderBattleRoster();
         bool compact=CompactBattleLayout();
@@ -6719,6 +6709,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             if(enemyFractureTurns[selectedTarget]>0) states.Add("CASCO ROMPIDO  "+enemyFractureTurns[selectedTarget]);
             if(enemyDragTurns[selectedTarget]>0) states.Add("ARRASTO  "+enemyDragTurns[selectedTarget]);
             if(states.Count>0) target.text+="\n"+string.Join("    /    ",states.ToArray());
+            if(enemyHp[selectedTarget]>0)
+            {
+                int[] living=crew.Where(id=>heroHp.ContainsKey(id) && heroHp[id]>0).ToArray();
+                var intent=EnemyIntent(selectedTarget);
+                int recipient=IntentTarget(intent,selectedTarget,living);
+                target.text+="\nPREPARA · "+NacarEnemyIntent.Label(intent)+
+                    (recipient>=0?" → "+Roster[recipient].name:"");
+                if(bossAttackCharged) target.text+="\nDESCARGA DO CHEFE · interrompa antes de completar";
+            }
         }
         if(!Application.isMobilePlatform && !compact && enemyHp.Count(hp=>hp>0)>1)
             target.text+="\nTAB · alternar alvo";
@@ -6729,8 +6728,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             target.resizeTextMaxSize=11;
             target.verticalOverflow=VerticalWrapMode.Truncate;
         }
-        Position(target.rectTransform,new Vector2(compact?.32f:0f,1),new Vector2(1,1),new Vector2(0,1),new Vector2(18,compact?-53:-103),new Vector2(-16,-14));
-        if(!compact) Position(target.rectTransform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,1),new Vector2(18,-103),new Vector2(-16,-48));
+        Position(target.rectTransform,new Vector2(compact?.32f:0f,1),new Vector2(1,1),new Vector2(0,1),new Vector2(18,compact?-53:-142),new Vector2(-16,compact?-14:-50));
         string basicDamage="";
         bool validTarget=!enemyPhase && !playerResolving && selectedTarget>=0 && selectedTarget<enemyHp.Length && enemyHp[selectedTarget]>0;
         if(validTarget)
@@ -6917,8 +6915,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         var living=crew.Where(id=>heroHp.ContainsKey(id) && heroHp[id]>0)
             .Concat(Enumerable.Range(0,enemyHp.Length).Where(i=>enemyHp[i]>0).Select(i=>-i-1)).ToList();
         var forecast=NacarCombatRules.PredictTurns(living,combatTurnMeters,CombatActorSpeed,activeTurnActor,6);
-        var panel=MakeFramedPanel(content,"Previsão de iniciativa");
-        Position(panel.rectTransform,new Vector2(.52f,.77f),new Vector2(.965f,.875f),new Vector2(1,1),Vector2.zero,Vector2.zero);
+        var panel=MakeFramedPanel(battleTopLayer,"Previsão de iniciativa");
+        bool compact=CompactBattleLayout();
+        Position(panel.rectTransform,compact?new Vector2(.52f,.77f):new Vector2(.54f,.89f),
+            compact?new Vector2(.965f,.875f):new Vector2(.82f,.99f),new Vector2(1,1),Vector2.zero,Vector2.zero);
         var heading=MakeText(panel.transform,"Initiative label",11,gold,TextAnchor.MiddleLeft,FontStyle.Bold);
         heading.text="RITMO  /  PRÓXIMOS TURNOS";
         Position(heading.rectTransform,new Vector2(.04f,.60f),new Vector2(.96f,.88f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
@@ -6932,6 +6932,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             Position(tile.rectTransform,new Vector2(x,.10f),new Vector2(x+.145f,.57f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
             var label=MakeText(tile.transform,"Actor",12,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
             label.text=enemy?"INIM. "+(-actor):Roster[actor].name;
+            label.resizeTextForBestFit=true; label.resizeTextMinSize=9; label.resizeTextMaxSize=12;
             Stretch(label.rectTransform,1,1,1,1);
         }
     }

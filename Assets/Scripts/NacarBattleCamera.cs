@@ -12,7 +12,9 @@ public static class NacarBattleCamera
 
     public static Vector3 Position(float lateral,float distance)
     {
-        return new Vector3(lateral+6.75f,6.5f,distance-11.34f);
+        // Step back along the same diagonal so the crew occupies less of the
+        // frame while preserving the elevated three-quarter battle angle.
+        return new Vector3(lateral+8.78f,8.24f,distance-15.09f);
     }
 
     public static void Apply(Camera camera,float lateral,float distance,bool orthographic)
