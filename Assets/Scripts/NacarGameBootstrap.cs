@@ -417,7 +417,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private static void ValidateAudioResources(List<string> errors)
     {
         string[] keys={
-            "music-bastion-tides-v02","music-expedition-current-v01","music-summon-aurora-v01",
+            "music-bastion-tides-v02","music-expedition-current-v01","music-expedition-needles-v01",
+            "music-expedition-storm-v01","music-expedition-spiral-v01","music-summon-aurora-v01",
             "music-victory-sail-v01","ui-shell-click-v01","ui-recruit-reveal-v01",
             "combat-shell-impact-v01","combat-wake-sweep-v01","skill-current-burst-v01",
             "skill-nacre-heal-v01","skill-shell-ward-v01","combat-wave-arrival-v01",
@@ -9107,10 +9108,23 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         RefreshMusicForPage();
     }
 
+    private string ExpeditionMusicKey()
+    {
+        CampaignRegionRecord region=CurrentBattleRegion();
+        if(region==null) return "music-expedition-current-v01";
+        switch(region.key)
+        {
+            case "agulhas": return "music-expedition-needles-v01";
+            case "tormentas": return "music-expedition-storm-v01";
+            case "espiral": return "music-expedition-spiral-v01";
+            default: return "music-expedition-current-v01";
+        }
+    }
+
     private void RefreshMusicForPage()
     {
         if(musicSource==null) return;
-        string key=page==Page.Expedition?"music-expedition-current-v01":
+        string key=page==Page.Expedition?ExpeditionMusicKey():
             page==Page.Summon?"music-summon-aurora-v01":"music-bastion-tides-v02";
         if(key==activeMusicKey) return;
         AudioClip clip=LoadAudio(key);
