@@ -103,6 +103,38 @@ for i in range(9):
         ((x-.64)/2,.35,(z+1.28)/2),(x,.27,z)],.016,"edge",bone,[.6,1,.45])
 g.torus("Shield boss rim",(-.64,.35,1.29),.105,.023,"edge",bone,"front",32,8)
 g.sphere("Shield pearl",(-.64,.36,1.29),(.08,.035,.08),"pearl",bone)
+# Raised concentric rings and engraved radial ribs make the shield legible
+# from both sides as the guardian turns through a defensive pose.
+for radius in (.20,.31):
+    points=[]
+    for i in range(65):
+        a=math.tau*i/64
+        x=radius*math.cos(a); z=radius*1.36*math.sin(a)
+        y=.23+.11*math.sqrt(max(0,1-(x/.39)**2-(z/.55)**2))
+        points.append((-.64+x,y+.006,1.31+z))
+    g.curved_tube("Orun | shield chased ring",points,.009,"edge",bone)
+for i in range(16):
+    a=math.tau*i/16
+    x=.36*math.cos(a); z=.50*math.sin(a)
+    g.sphere("Orun | shield rim rivet",(-.64+x,.282,1.31+z),
+             (.022,.014,.022),"edge",bone,12,8)
+    points=[]
+    for t in (.36,.52,.72,.90):
+        px=x*t; pz=z*t
+        y=.23+.11*math.sqrt(max(0,1-(px/.39)**2-(pz/.55)**2))
+        points.append((-.64+px,y+.008,1.31+pz))
+    g.curved_tube("Orun | shield fluting",points,.009,"dark",bone,[.3,1,1,.2])
+# The rear of the shield is visible from the combat camera as well.
+for side in (-1,1):
+    for j in range(4):
+        x=side*(.055+j*.075)
+        points=[]
+        for k in range(9):
+            t=k/8
+            px=x*(.55+.45*t); pz=-.39+.78*t
+            y=.23-.11*math.sqrt(max(0,1-(px/.39)**2-(pz/.55)**2))
+            points.append((-.64+px,y-.006,1.31+pz))
+        g.curved_tube("Orun | inner shield rib",points,.010,"edge",bone)
 parts=[obj for obj in bpy.context.scene.objects if obj.type=="MESH"]
 g.attach_rig(arm,parts)
 g.join_skin_meshes(parts).name="Orun_SkinnedMesh"
