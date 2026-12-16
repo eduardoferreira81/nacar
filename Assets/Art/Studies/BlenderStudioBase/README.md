@@ -14,3 +14,5 @@ O arquivo é uma base de estudo. Ainda requer identidade facial, cabelo, figurin
 BuildNacarStudioRig.py cria um esqueleto de estudo com pesos automáticos. A revisão de poses e a integração ao jogo continuam pendentes.
 
 Os pontos do esqueleto foram ajustados à anatomia da base. pose-study.png mostra uma pose de teste. Os pesos e as roupas ainda precisam de revisão artística.
+
+O estudo separado do astrolábio inclui haste, anéis e pérola. BuildNemiAstrolabeStudy.py reconstrói o objeto editável. Ainda falta ajustar a empunhadura à mão e integrar ao personagem.
