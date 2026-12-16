@@ -75,6 +75,12 @@ public static class NacarRepresentativeBattleChecks
                        ((part.Contains("Trim") || part.Contains("Clasp"))?"NemiMantleTrim":"NemiMantle"))
                         throw new Exception("Parte do figurino ausente ou sem rig/material: "+part);
                 }
+                foreach(string part in new[]{"NemiShellArmor","NemiShellArmorTrim","NemiEnamelCuirass"})
+                {
+                    var armor=root.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(r=>r.gameObject.name==part);
+                    if(armor==null || armor.bones.Length==0 || armor.sharedMesh.vertexCount<100)
+                        throw new Exception("Armadura sem malha ou rig: "+part);
+                }
                 var hair=root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
                     .FirstOrDefault(r=>r.gameObject.name=="NemiHair");
                 if(hair==null || hair.sharedMesh.vertexCount<500 || hair.sharedMaterial==null ||

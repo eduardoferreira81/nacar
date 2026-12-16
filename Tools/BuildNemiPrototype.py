@@ -6,6 +6,7 @@ root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'Tools'))
 from NemiMantle import add_mantle
 from NemiHair import add_hair
+from NemiShellArmor import add_shell_armor
 src=root/'Assets/Art/Characters/Nemi/Source/knight-cc0.glb'
 out=root/'Assets/Resources/Characters/Models/NemiFinal'
 bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False)
@@ -25,6 +26,7 @@ for mesh in [o for o in bpy.context.scene.objects if o.type=='MESH']:
 source=next(o for o in bpy.context.scene.objects if o.type=='MESH')
 add_mantle(arm,source)
 add_hair(arm)
+add_shell_armor(arm,source)
 if arm.animation_data: arm.animation_data_clear()
 for action in list(bpy.data.actions): bpy.data.actions.remove(action)
 def make_action(name,keys):
