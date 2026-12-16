@@ -664,6 +664,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private bool lastCompactBattleLayout;
 #if UNITY_EDITOR
     private bool forceCompactBattlePreview;
+    private bool forceWideBattlePreview;
 #endif
     private Vector2Int lastScreenSize;
     private RectTransform content;
@@ -6232,7 +6233,10 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         PrepareRoundTurnOrder();
         CreateBattleActors();
         enemyPhase=activeTurnActor<0;
-        notice=enemyPhase?"Encontro iniciado. A maré inimiga abre o combate.":"Encontro iniciado. Escolha uma ação para "+Roster[CurrentHero()].name+".";
+        // The active-turn panel already announces whose action begins. A
+        // persistent toast here sits over the battle controls until the first
+        // action resolves, so keep the opening HUD clear.
+        notice="";
         SaveBattleCheckpoint();
         if(enemyPhase) StartCoroutine(EnemyTurn(-activeTurnActor-1));
     }
@@ -6776,11 +6780,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             Position(autoTarget.GetComponent<RectTransform>(),new Vector2(.25f,.59f),new Vector2(.72f,.59f),new Vector2(1,.5f),Vector2.zero,new Vector2(0,36));
         }
         var guard=MakeButton(content,"RECUAR AO BASTIÃO",new Color(.035f,.10f,.12f,.82f),muted,12,()=>ChangePage(Page.Bastion));
-        Position(guard.GetComponent<RectTransform>(),compact?new Vector2(.04f,.50f):new Vector2(.04f,.14f),compact?new Vector2(.24f,.50f):new Vector2(.24f,.14f),new Vector2(0,0),new Vector2(0,compact?0:12),new Vector2(0,compact?40:50));
+        Position(guard.GetComponent<RectTransform>(),compact?new Vector2(.04f,.50f):new Vector2(.26f,.40f),compact?new Vector2(.24f,.50f):new Vector2(.48f,.40f),new Vector2(0,0),Vector2.zero,new Vector2(0,40));
         var history=MakeButton(content,"HISTÓRICO",new Color(.035f,.10f,.12f,.9f),gold,12,()=>{combatHistoryPage=0;combatHistoryOpen=true;RenderPage();});
         history.interactable=!enemyPhase && !playerResolving && !autoBattle;
-        Position(history.GetComponent<RectTransform>(),compact?new Vector2(.04f,.59f):new Vector2(.04f,.22f),
-            compact?new Vector2(.24f,.59f):new Vector2(.24f,.22f),new Vector2(0,0),Vector2.zero,new Vector2(0,36));
+        Position(history.GetComponent<RectTransform>(),compact?new Vector2(.04f,.59f):new Vector2(.04f,.40f),
+            compact?new Vector2(.24f,.59f):new Vector2(.25f,.40f),new Vector2(0,0),Vector2.zero,new Vector2(0,40));
         if(targetPickerOpen)
         {
             if(enemyPhase || playerResolving || autoBattle || !enemyHp.Any(hp=>hp>0)) targetPickerOpen=false;
@@ -6910,6 +6914,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     {
 #if UNITY_EDITOR
         if(forceCompactBattlePreview) return true;
+        if(forceWideBattlePreview) return false;
 #endif
         return uiSafeRoot!=null && NacarBattleLayout.Compact(uiSafeRoot.rect.width,uiSafeRoot.rect.height);
     }

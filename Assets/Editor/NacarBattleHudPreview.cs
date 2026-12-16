@@ -66,6 +66,7 @@ public static class NacarBattleHudPreview
             void Invoke(string method,params object[] args) { typeof(NacarGameBootstrap).GetMethod(method,Flags).Invoke(bootstrap,args); }
             Set("gameCamera",camera); Set("armoryPreviewMode",true);
             if(compactPreview) Set("forceCompactBattlePreview",true);
+            else Set("forceWideBattlePreview",true);
             Invoke("LoadGame");
             if(supportPreview)
             {
