@@ -72,9 +72,10 @@ def add_shell_armor(arm, source):
             z=1.485-.39*t-.026*(1-u*u)*t**5
             p=project(u*width,z,.006+.003*(1-u*u))
             if p is None:
-                nearest,normal,_,_=surface.find_nearest(Vector((u*width,-.16,z)))
-                if nearest is None: raise RuntimeError('Cuirass projection missed body')
-                p=nearest+normal*.008
+                for step in range(1,17):
+                    p=project(u*width*(1-step/18),z,.008)
+                    if p is not None: break
+                if p is None: raise RuntimeError('Cuirass projection missed body')
             panel_v.append(p)
     for r in range(rows):
         for c in range(cols):

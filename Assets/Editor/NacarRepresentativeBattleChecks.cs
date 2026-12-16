@@ -81,6 +81,13 @@ public static class NacarRepresentativeBattleChecks
                     if(armor==null || armor.bones.Length==0 || armor.sharedMesh.vertexCount<100)
                         throw new Exception("Armadura sem malha ou rig: "+part);
                 }
+                foreach(string part in new[]{"NemiBrows","NemiEyeWhite","NemiIris","NemiPupil","NemiEyeLight"})
+                {
+                    var facial=root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                        .FirstOrDefault(r=>r.gameObject.name.StartsWith(part));
+                    if(facial==null || facial.bones.Length==0 || facial.sharedMaterial==null)
+                        throw new Exception("Detalhe facial ausente: "+part);
+                }
                 var hair=root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
                     .FirstOrDefault(r=>r.gameObject.name=="NemiHair");
                 if(hair==null || hair.sharedMesh.vertexCount<500 || hair.sharedMaterial==null ||

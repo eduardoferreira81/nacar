@@ -87,10 +87,14 @@ public static class NemiPrototypeSetup
         {
             foreach(var renderer in instance.GetComponentsInChildren<Renderer>(true))
             {
-                var surface=renderer.gameObject.name.Contains("NemiEnamelCuirass")?mantle:
+                var surface=renderer.gameObject.name.Contains("NemiEyeWhite")?EnsureTintMaterial("NemiEyeWhite",new Color(.8f,.72f,.60f),0,.55f):
+                    renderer.gameObject.name.Contains("NemiIris")?EnsureTintMaterial("NemiIris",new Color(.025f,.22f,.18f),.12f,.68f):
+                    renderer.gameObject.name.Contains("NemiPupil")?EnsureTintMaterial("NemiPupil",new Color(.018f,.012f,.01f),0,.6f):
+                    renderer.gameObject.name.Contains("NemiEyeLight")?EnsureTintMaterial("NemiEyeLight",Color.white,0,.7f):
+                    renderer.gameObject.name.Contains("NemiEnamelCuirass")?mantle:
                     renderer.gameObject.name.Contains("NemiShellArmorTrim")?trim:
                     renderer.gameObject.name.Contains("NemiShellArmor")?EnsureTintMaterial("NemiShellPearl",new Color(.72f,.63f,.48f),.42f,.56f):
-                    renderer.gameObject.name.Contains("NemiHair")?hair:
+                    (renderer.gameObject.name.Contains("NemiHair") || renderer.gameObject.name.Contains("NemiBrows"))?hair:
                     (renderer.gameObject.name.Contains("NemiMantleTrim") || renderer.gameObject.name.Contains("NemiMantleClasp"))?trim:
                     renderer.gameObject.name.Contains("NemiMantle")?mantle:mat;
                 renderer.sharedMaterials=renderer.sharedMaterials.Select(m=>surface).ToArray();
