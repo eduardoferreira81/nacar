@@ -64,6 +64,17 @@ def add_hair(arm):
               (u*.125,.155,1.53),
               (u*.14,.17,1.44),
               (u*.16,.18,1.37+.025*abs(u))],.025,.013)
+    # Three interlaced strands descend behind the mantle. The overlapping
+    # helices taper towards the end, with a loose tuft below the brass tie.
+    for strand in range(3):
+        points=[]
+        for j in range(25):
+            t=j/24; angle=math.tau*(t*3.2+strand/3)
+            radius=.041*(1-.60*t)
+            points.append((radius*math.sin(angle)+.025*t*t,
+                           .165+.075*t+radius*.65*math.cos(angle),1.59-.48*t))
+        lock(points,.018,.013)
+    lock([(.025,.24,1.13),(.028,.25,1.10),(.035,.25,1.06),(.045,.24,1.025)],.024,.014)
     data=bpy.data.meshes.new('NemiHair')
     data.from_pydata(vertices,[],faces)
     data.update()
@@ -79,3 +90,22 @@ def add_hair(arm):
     modifier=obj.modifiers.new('Head rig','ARMATURE')
     modifier.object=arm
     for face in data.polygons: face.use_smooth=True
+    # Brass ties around the braid, weighted to the same head bone.
+    verts=[]; faces=[]
+    for z,y,x,r in [(1.48,.182,.004,.046),(1.32,.207,.012,.038),(1.13,.24,.025,.029)]:
+        start=len(verts)
+        for i in range(32):
+            a=math.tau*i/32
+            for j in range(6):
+                b=math.tau*j/6; rad=r+.004*math.cos(b)
+                verts.append((x+rad*math.cos(a),y+rad*.72*math.sin(a),z+.005*math.sin(b)))
+        for i in range(32):
+            for j in range(6):
+                faces.append((start+i*6+j,start+((i+1)%32)*6+j,
+                    start+((i+1)%32)*6+(j+1)%6,start+i*6+(j+1)%6))
+    mesh=bpy.data.meshes.new('Nemi braid ties'); mesh.from_pydata(verts,[],faces); mesh.update()
+    ties=bpy.data.objects.new('NemiBraidBrass',mesh); bpy.context.collection.objects.link(ties)
+    ties.parent=arm; ties.matrix_parent_inverse=arm.matrix_world.inverted()
+    group=ties.vertex_groups.new(name='Head'); group.add(list(range(len(verts))),1,'REPLACE')
+    mod=ties.modifiers.new('Head rig','ARMATURE'); mod.object=arm
+    for face in mesh.polygons: face.use_smooth=True

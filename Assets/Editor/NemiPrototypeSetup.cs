@@ -92,6 +92,7 @@ public static class NemiPrototypeSetup
                     renderer.gameObject.name.Contains("NemiPupil")?EnsureTintMaterial("NemiPupil",new Color(.018f,.012f,.01f),0,.6f):
                     renderer.gameObject.name.Contains("NemiEyeLight")?EnsureTintMaterial("NemiEyeLight",Color.white,0,.7f):
                     renderer.gameObject.name.Contains("NemiEnamelCuirass")?mantle:
+                    renderer.gameObject.name.Contains("NemiBraidBrass")?trim:
                     renderer.gameObject.name.Contains("NemiShellArmorTrim")?trim:
                     renderer.gameObject.name.Contains("NemiShellArmor")?EnsureTintMaterial("NemiShellPearl",new Color(.72f,.63f,.48f),.42f,.56f):
                     (renderer.gameObject.name.Contains("NemiHair") || renderer.gameObject.name.Contains("NemiBrows"))?hair:
