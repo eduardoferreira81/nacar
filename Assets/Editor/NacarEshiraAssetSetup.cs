@@ -5,6 +5,38 @@ using UnityEngine;
 
 public static class NacarEshiraAssetSetup
 {
+    public static void PrepareNamedFromCommandLine()
+    {
+        try
+        {
+            string[] args=System.Environment.GetCommandLineArgs();
+            string Value(string key)
+            {
+                int index=System.Array.IndexOf(args,key);
+                if(index<0 || index+1>=args.Length) throw new System.ArgumentException("Argumento ausente: "+key);
+                return args[index+1];
+            }
+            string name=Value("-nacarName"), file=Value("-nacarFile"), action=Value("-nacarAction");
+            if(!System.Text.RegularExpressions.Regex.IsMatch(name,@"^[A-Z][A-Za-z0-9]*$") ||
+               !System.Text.RegularExpressions.Regex.IsMatch(file,@"^[a-z0-9]+(-[a-z0-9]+)*$") ||
+               (action!="Attack" && action!="Cast" && action!="Guard"))
+                throw new System.ArgumentException("Identificação de personagem inválida.");
+            if(!args.Contains("-nacarValidateOnly")) PrepareCharacterFromCommandLine(name,file,action);
+            var prefab=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/Characters/Models/"+name+"Rigged.prefab");
+            if(prefab==null || prefab.GetComponentInChildren<SkinnedMeshRenderer>(true)==null ||
+               prefab.GetComponentInChildren<Animator>(true)?.runtimeAnimatorController==null)
+                throw new System.InvalidOperationException("Prefab rigado inválido para "+name);
+            var controller=prefab.GetComponentInChildren<Animator>(true).runtimeAnimatorController as AnimatorController;
+            if(controller==null || !controller.parameters.Any(p=>p.name==action && p.type==AnimatorControllerParameterType.Trigger) ||
+               !controller.layers[0].stateMachine.states.Any(s=>s.state.name=="Idle" && s.state.motion!=null) ||
+               !controller.layers[0].stateMachine.states.Any(s=>s.state.name==action && s.state.motion!=null))
+                throw new System.InvalidOperationException("Animações inválidas para "+name);
+            NacarGameBootstrap.ValidateRosterForProduction();
+            Debug.Log("NACAR_NAMED_PIPELINE_COMPLETE "+name);
+            EditorApplication.Exit(0);
+        }
+        catch(System.Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+    }
     public static void PrepareTalvenFromCommandLine()
     {
         try
@@ -255,6 +287,10 @@ public static class NacarEshiraAssetSetup
     {
         const string folder="Assets/Resources/Characters/Models/";
         string fbx=folder+fileName+"-rigged-v01.fbx";
+        string controllerPath=folder+name+".controller";
+        if(AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath)!=null ||
+           AssetDatabase.LoadAssetAtPath<GameObject>(folder+name+"Rigged.prefab")!=null)
+            throw new System.InvalidOperationException("Controller ou prefab já existe para "+name+". Use validação para recursos existentes.");
         AssetDatabase.ImportAsset(fbx,ImportAssetOptions.ForceUpdate);
         var importer=AssetImporter.GetAtPath(fbx) as ModelImporter;
         if(importer==null) throw new System.InvalidOperationException("FBX ausente para "+name);
@@ -277,8 +313,6 @@ public static class NacarEshiraAssetSetup
         var idleClip=motions.FirstOrDefault(clip=>clip.name=="Idle");
         var attackClip=motions.FirstOrDefault(clip=>clip.name==action);
         if(idleClip==null || attackClip==null) throw new System.InvalidOperationException(name+" precisa de Idle e "+action);
-        string controllerPath=folder+name+".controller";
-        AssetDatabase.DeleteAsset(controllerPath);
         var controller=AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
         controller.AddParameter(action,AnimatorControllerParameterType.Trigger);
         var machine=controller.layers[0].stateMachine;
