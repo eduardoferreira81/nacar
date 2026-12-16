@@ -331,6 +331,26 @@ def banner(x,y,z,width,height,lean=0):
                 points.append((x+(u-.5)*width+lean*v*v,
                     y+.72*math.sin(u*math.pi*2+v*1.5)*v+offset,z-v*height))
             curve_line("Banner • woven border",points,"GlazedNacre",.035)
+        # The cartographers' compass is embroidered on both faces. Sample
+        # the same displaced cloth surface so the motif follows the folds.
+        def embroider(u,v):
+            return (x+(u-.5)*width+lean*v*v,
+                    y+.72*math.sin(u*math.pi*2+v*1.5)*v+offset,
+                    z-v*height)
+        for radius in (.145,.17):
+            curve_line("Banner • compass ring",
+                [embroider(.5+radius*math.cos(math.tau*i/48),
+                           .43+radius*width/height*math.sin(math.tau*i/48))
+                 for i in range(48)],"AgedBrass",.025,True)
+        for i in range(8):
+            a=math.tau*i/8
+            r=.23 if i%2==0 else .115
+            curve_line("Banner • compass embroidery",
+                [embroider(.5+t*math.cos(a),.43+t*width/height*math.sin(a))
+                 for t in (.018,r*.5,r)],"AgedBrass",.035)
+        for v in (.82,.86):
+            curve_line("Banner • hem embroidery",
+                [embroider(.10+.80*i/32,v) for i in range(33)],"GlazedNacre",.025)
     return obj
 
 
@@ -520,6 +540,18 @@ def build_arena():
             cylinder("Portico • column",(x,y+dy,2.4),.28,4.0,"PearlStone",16,.22)
             cylinder("Portico • capital",(x,y+dy,4.36),.40,.22,"AgedBrass",16)
             torus("Portico • collar",(x,y+dy,1.02),.32,.07,"GlazedNacre",major_segments=24)
+            # Spiral incisions and collar rings follow each column's taper.
+            for z in (.62,.80,3.96,4.12):
+                torus("Portico • engraved collar",(x,y+dy,z),.28,.028,"AgedBrass",
+                      major_segments=24,minor_segments=6)
+            for flute in range(6):
+                points=[]
+                for k in range(33):
+                    t=k/32
+                    angle=math.tau*(flute/6+t*.32)
+                    radius=.274-.055*t
+                    points.append((x+radius*math.cos(angle),y+dy+radius*math.sin(angle),1.10+2.78*t))
+                curve_line("Portico • spiral fluting",points,"GlazedNacre",.018)
         cube("Portico • lintel",(x,y,4.62),(.86,3.8,.44),"PearlStone",.10)
         cube("Portico • brass cornice",(x,y,4.89),(1.0,4.0,.13),"AgedBrass",.04)
         uv_sphere("Portico • nacre crest",(x,y,5.15),(.34,.50,.36),"SeaGlass",16,10)
@@ -532,6 +564,15 @@ def build_arena():
             cube("Portico • enamel door leaf",(face-side*.19,py,2.18),(.12,1.10,3.36),"GlazedNacre",.06)
             for z in (1.02,3.32):
                 cube("Portico • door strap",(face-side*.27,py,z),(.08,.91,.10),"AgedBrass",.025)
+            # Recessed enamel panels framed with fine brass mouldings.
+            for z in (1.58,2.72):
+                cube("Portico • raised panel",(face-side*.27,py,z),(.08,.79,.82),"PearlStone",.05)
+                cube("Portico • inset panel",(face-side*.32,py,z),(.07,.66,.68),"GlazedNacre",.045)
+                for sign in (-1,1):
+                    curve_line("Portico • panel diagonal",
+                        [(face-side*.365,py-.25,z-sign*.25),
+                         (face-side*.365,py+.25,z+sign*.25)],"AgedBrass",.018)
+                uv_sphere("Portico • panel boss",(face-side*.38,py,z),(.055,.09,.09),"AgedBrass",12,8)
             uv_sphere("Portico • door handle",(face-side*.33,y+leaf*.20,2.10),(.11,.12,.14),"AgedBrass",12,8)
         for dy in (-1.38,1.38):
             cube("Portico • carved jamb",(face-side*.18,y+dy,2.28),(.30,.24,3.90),"PearlStone",.06)
