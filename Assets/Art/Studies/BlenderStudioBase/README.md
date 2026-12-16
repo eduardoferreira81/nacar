@@ -12,3 +12,5 @@ Tools/ExtractBlenderStudioBase.py extrai a malha base e os olhos do arquivo huma
 O arquivo é uma base de estudo. Ainda requer identidade facial, cabelo, figurino, rig, animações e revisão de desempenho para uso no jogo.
 
 BuildNacarStudioRig.py cria um esqueleto de estudo com pesos automáticos. A revisão de poses e a integração ao jogo continuam pendentes.
+
+Os pontos do esqueleto foram ajustados à anatomia da base. pose-study.png mostra uma pose de teste. Os pesos e as roupas ainda precisam de revisão artística.

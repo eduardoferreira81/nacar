@@ -19,6 +19,32 @@ for ob in list(bpy.context.scene.objects):
 body.name='Nacar Studio anatomy'
 arm=rig.build_armature()
 arm.name='Nacar_Studio_Rig'
+# Fit the deform skeleton to the Studio base's anatomical landmarks.
+bpy.ops.object.select_all(action='DESELECT')
+arm.select_set(True); bpy.context.view_layer.objects.active=arm
+bpy.ops.object.mode_set(mode='EDIT')
+landmarks={
+ 'root':((0,0,0),(0,0,.25)),
+ 'pelvis':((0,0,1.02),(0,0,1.22)),
+ 'spine':((0,0,1.18),(0,0,1.57)),
+ 'chest':((0,0,1.52),(0,0,1.81)),
+ 'neck':((0,0,1.78),(0,.02,1.94)),
+ 'head':((0,.02,1.91),(0,.02,2.18)),
+}
+for side,sign in [('L',-1),('R',1)]:
+ landmarks.update({
+ 'upper_arm.'+side:((sign*.30,0,1.75),(sign*.49,.01,1.47)),
+ 'forearm.'+side:((sign*.49,.01,1.47),(sign*.68,.06,1.19)),
+ 'hand.'+side:((sign*.68,.06,1.19),(sign*.79,.08,1.04)),
+ 'thigh.'+side:((sign*.16,0,1.08),(sign*.16,0,.61)),
+ 'shin.'+side:((sign*.16,0,.61),(sign*.16,0,.18)),
+ 'foot.'+side:((sign*.16,0,.18),(sign*.16,.23,.07)),
+ 'eye.'+side:((sign*.065,.19,2.04),(sign*.065,.21,2.04)),
+ })
+for name,(head,tail) in landmarks.items():
+ bone=arm.data.edit_bones[name]
+ bone.head=head; bone.tail=tail
+bpy.ops.object.mode_set(mode='OBJECT')
 def distance(point,a,b):
  d=b-a
  t=max(0,min(1,(point-a).dot(d)/max(d.length_squared,1e-9)))
@@ -43,5 +69,6 @@ bpy.ops.object.select_all(action='DESELECT')
 arm.select_set(True); bpy.context.view_layer.objects.active=arm
 bpy.ops.wm.save_as_mainfile(filepath=str(folder/'nacar-studio-rig-study.blend'))
 print('STUDIO_RIG_SAVED',len(body.data.vertices),len(bones))
+
 
 
