@@ -3215,12 +3215,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         go.transform.SetParent(parent, false);
         go.transform.localPosition = pos;
         go.transform.localScale = scale;
-        var col = go.GetComponent<Collider>();
-        if (col != null)
-        {
-            if (Application.isPlaying) Destroy(col);
-            else DestroyImmediate(col);
-        }
         var shared = Resources.Load<Material>("NacarStandard");
         if (shared == null) throw new InvalidOperationException("Material Resources/NacarStandard ausente. Use Nácar > Preparar cena jogável.");
         var mat = new Material(shared);
