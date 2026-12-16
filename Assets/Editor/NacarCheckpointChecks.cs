@@ -70,8 +70,18 @@ public static class NacarCheckpointChecks
                 hp[0]=remaining; wards[0]=9; cooldown[0]=2;
                 var guards=(HashSet<int>)Get("guarding"); guards.Add(0);
                 ((int[])Get("enemyHp"))[0]=37;
+                // Preview checkpoints exist in memory only, even when a real
+                // checkpoint already exists in PlayerPrefs.
+                PlayerPrefs.SetString("nacar_battle_checkpoint","existing-save");
                 Call("SaveBattleCheckpoint");
-                if(!NacarCheckpointCodec.TryDecode(PlayerPrefs.GetString("nacar_battle_checkpoint"),out string captured) || !Valid(Read(captured)))
+                if(PlayerPrefs.GetString("nacar_battle_checkpoint")!="existing-save")
+                    throw new Exception("Prévia alterou o ponto de retomada real.");
+                Call("ClearBattleCheckpoint");
+                if(PlayerPrefs.GetString("nacar_battle_checkpoint")!="existing-save")
+                    throw new Exception("Prévia apagou o ponto de retomada real.");
+                Call("SaveBattleCheckpoint");
+                string captured=JsonUtility.ToJson(Get("checkpoint"));
+                if(!Valid(Read(captured)))
                     throw new Exception("Ponto salvo não passou na verificação de integridade.");
                 hp[0]=1; wards[0]=0; cooldown[0]=0; guards.Clear();
                 ((int[])Get("enemyHp"))[0]=1;
@@ -89,7 +99,8 @@ public static class NacarCheckpointChecks
                    (Transform)rootField.GetValue(actors[actors.Count-1])==enemyRoot || enemyRoot.gameObject.activeSelf)
                     throw new Exception("A troca de onda precisa preservar a tripulação e substituir os inimigos.");
                 Call("ClearBattleCheckpoint");
-                if(PlayerPrefs.HasKey("nacar_battle_checkpoint")) throw new Exception("Ponto de retomada não removido.");
+                if(PlayerPrefs.GetString("nacar_battle_checkpoint")!="existing-save" || Get("checkpoint")!=null)
+                    throw new Exception("Prévia alterou o ponto persistente ou manteve o ponto em memória.");
             }
             finally
             {

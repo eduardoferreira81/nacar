@@ -1025,14 +1025,15 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             enemies=(int[])enemyHp.Clone(),enemySkills=(int[])enemySkillCooldown.Clone(),drag=(int[])enemyDragTurns.Clone(),
             fracture=(int[])enemyFractureTurns.Clone(),actorsDone=actorsThisRound.ToArray(),chargeNeeded=bossChargeActorsNeeded.ToArray(),
             meterIds=meters.Select(p=>p.Key).ToArray(),meters=meters.Select(p=>p.Value).ToArray(),history=combatHistory.ToArray(),performance=performance};
-        PlayerPrefs.SetString("nacar_battle_checkpoint",NacarCheckpointCodec.Encode(JsonUtility.ToJson(checkpoint)));
+        if(!armoryPreviewMode)
+            PlayerPrefs.SetString("nacar_battle_checkpoint",NacarCheckpointCodec.Encode(JsonUtility.ToJson(checkpoint)));
         SaveGame();
     }
 
     private void ClearBattleCheckpoint()
     {
         checkpoint=null;
-        PlayerPrefs.DeleteKey("nacar_battle_checkpoint");
+        if(!armoryPreviewMode) PlayerPrefs.DeleteKey("nacar_battle_checkpoint");
     }
 
     private bool RestoreBattleCheckpoint()
@@ -9430,7 +9431,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         string starKey=NacarCampaignDifficulty.StarsKey(victoryStage,campaignDifficulty);
         int previousBestStars=PlayerPrefs.GetInt(starKey,0);
         victoryStarPearls=huntActive?0:NacarCampaignRewards.NewStarPearls(victoryStars,previousBestStars);
-        if(!huntActive && victoryStars>previousBestStars) PlayerPrefs.SetInt(starKey,victoryStars);
+        if(!armoryPreviewMode && !huntActive && victoryStars>previousBestStars) PlayerPrefs.SetInt(starKey,victoryStars);
         pearls+=victoryStarPearls;
         victoryPending=true;
         victoryDailyContractReward=!JourneyContractCompleteToday();
@@ -9447,7 +9448,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         }
         echoCores+=(huntActive?NacarHuntContracts.Cores(huntTier,huntContract):1)*victoryBatchCount; tideMist+=victoryBatchCount; skillSeals+=victoryBatchCount+(victoryDailyContractReward?1:0);
         if(huntActive)
-            PlayerPrefs.SetInt("nacar_hunt_best_"+huntRegion,Mathf.Max(HuntBest(huntRegion),huntTier));
+            if(!armoryPreviewMode) PlayerPrefs.SetInt("nacar_hunt_best_"+huntRegion,Mathf.Max(HuntBest(huntRegion),huntTier));
         if(!huntActive && campaignDifficulty==0 && NacarCampaignRewards.RelicMilestone(victoryStage,relicMilestoneStage))
         {
             Relic routeRelic=CreateRandomRelic();

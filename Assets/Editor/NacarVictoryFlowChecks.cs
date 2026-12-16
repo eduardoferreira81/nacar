@@ -45,7 +45,7 @@ public static class NacarVictoryFlowChecks
             int paid=(int)Get("shells"), paidPearls=(int)Get("pearls");
             if(!(bool)Get("victoryPending") || (int)Get("victoryStars")!=3 ||
                paid<=shells || paidPearls!=pearls+NacarCampaignRewards.NewStarPearls(3,0) ||
-               PlayerPrefs.GetInt(stars)!=3 || (int)Get("highestUnlockedStage")<2)
+               PlayerPrefs.HasKey(stars) || (int)Get("highestUnlockedStage")<2)
                 throw new Exception("Vitória não concedeu a progressão esperada.");
             Call("WinBattle",false,1);
             if((int)Get("shells")!=paid || (int)Get("pearls")!=paidPearls)
