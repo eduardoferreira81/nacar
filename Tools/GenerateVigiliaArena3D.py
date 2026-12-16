@@ -622,6 +622,24 @@ def build_arena():
             a=math.pi*i/32
             points.append((face-side*.24,y+1.37*math.cos(a),3.85+.64*math.sin(a)))
         curve_line("Portico • arched enamel moulding",points,"AgedBrass",.075)
+        # Carved radial relief on the lintel, facing the route. Batch the
+        # repeated relief facets into one mesh per doorway for export.
+        vertices=[]; faces=[]
+        front=face-side*.46
+        def facet(coords):
+            start=len(vertices)
+            vertices.extend((front-side*depth,y+dy,z) for dy,z,depth in coords)
+            faces.append(tuple(range(start,start+len(coords))))
+        for k in range(9):
+            cy=-1.20+k*.30
+            h=.10 if k%2 else .16
+            facet([(cy-.10,4.58,0),(cy,4.58+h,.025),
+                   (cy+.10,4.58,0),(cy,4.58-h,.025)])
+        mesh=bpy.data.meshes.new("Portico relief")
+        mesh.from_pydata(vertices,[],faces)
+        mesh.materials.append(MATS["GlazedNacre"]); mesh.update()
+        relief=bpy.data.objects.new("Portico • carved nacre lintel relief",mesh)
+        bpy.context.collection.objects.link(relief)
 
     # Sparse compass medallions mark encounter stops, leaving the central
     # surface uninterrupted between them.
