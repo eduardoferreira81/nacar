@@ -12,6 +12,8 @@ e conter animações Idle e a ação escolhida (Attack, Cast ou Guard). O comand
 o controller e o prefab, verifica as animações e valida o catálogo completo.
 As artes de batalha e retrato precisam estar disponíveis nos caminhos do catálogo.
 O comando não sobrescreve controllers ou prefabs existentes.
+Use um único take com Idle no nome e um único take com o nome da ação.
+A validação confere também se o prefab depende do FBX informado.
 
 Para verificar um personagem já importado sem recriá-lo:
 

@@ -21,12 +21,17 @@ public static class NacarEshiraAssetSetup
                !System.Text.RegularExpressions.Regex.IsMatch(file,@"^[a-z0-9]+(-[a-z0-9]+)*$") ||
                (action!="Attack" && action!="Cast" && action!="Guard"))
                 throw new System.ArgumentException("Identificação de personagem inválida.");
+            string source="Assets/Resources/Characters/Models/"+file+"-rigged-v01.fbx";
+            if(!System.IO.File.Exists(source)) throw new System.IO.FileNotFoundException("FBX ausente",source);
             if(!args.Contains("-nacarValidateOnly")) PrepareCharacterFromCommandLine(name,file,action);
             var prefab=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/Characters/Models/"+name+"Rigged.prefab");
             if(prefab==null || prefab.GetComponentInChildren<SkinnedMeshRenderer>(true)==null ||
                prefab.GetComponentInChildren<Animator>(true)?.runtimeAnimatorController==null)
                 throw new System.InvalidOperationException("Prefab rigado inválido para "+name);
             var controller=prefab.GetComponentInChildren<Animator>(true).runtimeAnimatorController as AnimatorController;
+            string prefabPath="Assets/Resources/Characters/Models/"+name+"Rigged.prefab";
+            if(!AssetDatabase.GetDependencies(prefabPath,true).Contains(source))
+                throw new System.InvalidOperationException("Prefab não referencia o FBX informado: "+source);
             if(controller==null || !controller.parameters.Any(p=>p.name==action && p.type==AnimatorControllerParameterType.Trigger) ||
                !controller.layers[0].stateMachine.states.Any(s=>s.state.name=="Idle" && s.state.motion!=null) ||
                !controller.layers[0].stateMachine.states.Any(s=>s.state.name==action && s.state.motion!=null))
@@ -299,6 +304,12 @@ public static class NacarEshiraAssetSetup
         importer.avatarSetup=ModelImporterAvatarSetup.CreateFromThisModel;
         importer.optimizeGameObjects=false;
         var clips=importer.defaultClipAnimations;
+        // Reject ambiguous takes before creating any controller or prefab.
+        int idleCount=clips.Count(c=>c.name.IndexOf("Idle",System.StringComparison.OrdinalIgnoreCase)>=0);
+        int actionCount=clips.Count(c=>c.name.IndexOf(action,System.StringComparison.OrdinalIgnoreCase)>=0);
+        if(idleCount!=1 || actionCount!=1)
+            throw new System.InvalidOperationException(name+" precisa de exatamente um take Idle e um "+action+
+                ". Encontrados: "+idleCount+" / "+actionCount+".");
         foreach(var clip in clips)
         {
             if(clip.name.IndexOf("Idle",System.StringComparison.OrdinalIgnoreCase)>=0)
