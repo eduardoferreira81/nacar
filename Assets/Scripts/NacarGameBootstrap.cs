@@ -1320,6 +1320,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         targetMarker.transform.localScale=new Vector3(pulse,1f,pulse);
     }
 
+    private readonly List<Rect> occupiedNameplates=new List<Rect>();
     private void UpdateBattleNameplates()
     {
         if(canvas==null || gameCamera==null) return;
@@ -1330,6 +1331,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 if(plate.root!=null && plate.root.gameObject.activeSelf) plate.root.gameObject.SetActive(false);
             return;
         }
+        occupiedNameplates.Clear();
         foreach(var actor in actors)
         {
             if(actor.root==null || !actor.root.gameObject.activeInHierarchy) continue;
@@ -1377,12 +1379,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             }
             plate.seen=Time.frameCount;
             if(!plate.root.gameObject.activeSelf) plate.root.gameObject.SetActive(true);
-            plate.root.anchoredPosition=point;
             if(plate.label.text!=name) plate.label.text=name;
             string states=actor.enemy?NacarStatusLabels.Enemy(markedEnemy==actor.id,enemyFractureTurns[actor.id],enemyDragTurns[actor.id]):
                 guarding.Contains(actor.id)?"<color=#80DDF2>EM GUARDA</color>":string.Empty;
             if(plate.status.text!=states) plate.status.text=states;
             plate.status.transform.parent.gameObject.SetActive(states.Length>0);
+            float extra=states.Length>0?17f:0f;
+            Vector2 offset=Vector2.down*(extra*.5f);
+            plate.root.anchoredPosition=NacarNameplateLayout.Place(point+offset,plate.root.sizeDelta+Vector2.up*extra,bounds,occupiedNameplates)-offset;
             bool active=key==activeTurnActor;
             if(plate.active!=active || plate.hp<0)
             {

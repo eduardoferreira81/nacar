@@ -18,6 +18,14 @@ public static class NacarSafeAreaChecks
                 new Rect(80f/2400,24f/1080,2240f/2400,1020f/1080));
             Check(NacarGameBootstrap.SafeAreaAnchors(new Rect(),0,0),new Rect(0,0,1,1));
             Check(NacarGameBootstrap.SafeAreaAnchors(new Rect(-10,-10,210,120),200,100),new Rect(0,0,1,1));
+            var occupied=new System.Collections.Generic.List<Rect>();
+            Rect canvas=new Rect(-400,-200,800,400);
+            Vector2 plateSize=new Vector2(134,32);
+            Vector2 first=NacarNameplateLayout.Place(Vector2.zero,plateSize,canvas,occupied);
+            Vector2 second=NacarNameplateLayout.Place(Vector2.zero,plateSize,canvas,occupied);
+            Vector2 edge=NacarNameplateLayout.Place(new Vector2(900,900),plateSize,canvas,occupied);
+            if(first==second || !canvas.Contains(edge+plateSize*.5f-Vector2.one*.01f) || occupied[0].Overlaps(occupied[1]))
+                throw new Exception("Placas de combate sobrepostas ou fora da tela.");
             if(!NacarBattleLayout.Compact(1024,768) || !NacarBattleLayout.Compact(1280,960) ||
                 NacarBattleLayout.Compact(1920,1080) || NacarBattleLayout.Compact(0,0))
                 throw new Exception("Seleção de layout inválida.");
