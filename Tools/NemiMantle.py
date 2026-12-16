@@ -99,6 +99,19 @@ def add_mantle(arm, source):
         a=2*math.pi*k/8
         tube([surface(r*math.cos(a),.48+r*.48*math.sin(a))
               for r in (.025,.12,.23 if k%2 else .34)],.005)
+    # Fine latitude arcs and a repeating stitched border follow the drape.
+    for t in (.19,.76):
+        tube([surface(-.80+1.60*i/48,t+.025*math.sin(math.pi*i/48))
+              for i in range(49)],.0028)
+    for side in (-1,1):
+        for j in range(8):
+            t=.16+j*.092
+            tube([surface(side*u,t+dt) for u,dt in
+                  ((.86,0),(.91,.018),(.86,.036),(.81,.018),(.86,0))],.0025)
+    for k in range(16):
+        a=math.tau*k/16
+        tube([surface(r*math.cos(a),.48+r*.48*math.sin(a))
+              for r in (.265,.285)],.0025)
     rig_mesh('NemiMantleTrim', verts, faces)
 
     # A fitted shoulder yoke joins the mantle to the cuirass. The neckline
