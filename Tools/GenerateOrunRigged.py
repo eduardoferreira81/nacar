@@ -38,13 +38,20 @@ for row in range(4):
     z=1.18+row*.105
     width=.24+row*.032
     y=-.205-row*.009
-    verts=[(-width,y,z+.065),(0,y-.055,z+.10),(width,y,z+.065),
-           (-width*.88,y-.008,z-.025),(0,y-.065,z-.065),(width*.88,y-.008,z-.025)]
-    g.mesh_object("Orun | overlapping dorsal shell %d"%row,verts,
-                  [(0,1,4,3),(1,2,5,4)],"shell","chest",False)
+    def plate(u,t):
+        x=u*width*(1-.12*t)
+        depth=y-.055*(1-u*u)-.008*t
+        height=z+.065-.09*t + (1-u*u)*(.035-.075*t)
+        return (x,depth,height)
+    verts=[plate(2*i/24-1,j/8) for j in range(9) for i in range(25)]
+    faces=[(j*25+i,j*25+i+1,(j+1)*25+i+1,(j+1)*25+i)
+           for j in range(8) for i in range(24)]
+    g.mesh_object("Orun | curved dorsal shell %d"%row,verts,faces,"shell","chest")
     g.curved_tube("Orun | dorsal brass seam %d"%row,
-                  [(-width*.88,y-.012,z-.025),(0,y-.072,z-.065),(width*.88,y-.012,z-.025)],
-                  .012,"edge","chest",[.5,1,.5])
+                  [plate(2*i/16-1,1) for i in range(17)],.012,"edge","chest")
+    for side in (-1,1):
+        x,depth,h=plate(side*.85,.35)
+        g.sphere("Orun | plate rivet",(x,depth-.009,h),(.020,.012,.020),"edge","chest",12,8)
 g.torus("Orun | dorsal pearl setting",(0,-.29,1.48),.083,.016,"edge","chest","front",32,8)
 g.sphere("Orun | dorsal pearl",(0,-.30,1.48),(.060,.034,.060),"pearl","chest",20,12)
 for side in (-1,1):
