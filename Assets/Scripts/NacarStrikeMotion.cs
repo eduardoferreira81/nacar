@@ -4,6 +4,13 @@ public static class NacarStrikeMotion
 {
     public const float ImpactDelay=.12f;
 
+    // The moving segment exposes only the part of the path already travelled.
+    public static Vector2 WakeInterval(float elapsed)
+    {
+        float head=Mathf.Clamp01(elapsed/ImpactDelay);
+        return new Vector2(Mathf.Max(0f,head-.48f),head);
+    }
+
     public static Vector3 GroundDirection(Vector3 from,Vector3 to,bool enemy)
     {
         Vector3 direction=to-from;

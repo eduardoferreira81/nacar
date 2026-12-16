@@ -9,6 +9,12 @@ public static class NacarStrikeChecks
         try
         {
             Vector3 from=new Vector3(-3,1,-2),to=new Vector3(2,1,4);
+            Vector2 opening=NacarStrikeMotion.WakeInterval(0f);
+            Vector2 middle=NacarStrikeMotion.WakeInterval(NacarStrikeMotion.ImpactDelay*.75f);
+            Vector2 impact=NacarStrikeMotion.WakeInterval(NacarStrikeMotion.ImpactDelay);
+            if(opening!=Vector2.zero || Mathf.Abs(middle.y-.75f)>.001f ||
+               middle.x<=0f || impact.y!=1f || Mathf.Abs(impact.x-.52f)>.001f)
+                throw new System.Exception("Intervalo visual do golpe inválido.");
             if(NacarStrikeMotion.ImpactDelay<=0f || NacarStrikeMotion.ImpactDelay>=NacarFallMotion.Duration)
                 throw new Exception("Tempo de impacto inválido.");
             Vector3 direction=NacarStrikeMotion.GroundDirection(from,to,false);

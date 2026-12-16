@@ -8079,26 +8079,35 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Gradient gradient=new Gradient();
         gradient.SetKeys(new[]{new GradientColorKey(Color.white,0f),new GradientColorKey(tint,.42f),new GradientColorKey(tint,1f)},new[]{new GradientAlphaKey(.96f,0f),new GradientAlphaKey(.78f,.72f),new GradientAlphaKey(.02f,1f)});
         beam.colorGradient=gradient;
-        for(int i=0;i<beam.positionCount;i++)
+        // Reveal the wake from caster to target before the impact resolves.
+        float windup=0f;
+        while(windup<NacarStrikeMotion.ImpactDelay)
         {
-            float u=i/(float)(beam.positionCount-1);
-            Vector3 point=NacarStrikeMotion.Point(from,to,u,style);
-            beam.SetPosition(i,point);
+            if(!IsBattleSession(session)) { Destroy(beamObject); Destroy(beamMaterial); yield break; }
+            Vector2 interval=NacarStrikeMotion.WakeInterval(windup);
+            for(int i=0;i<beam.positionCount;i++)
+            {
+                float u=Mathf.Lerp(interval.x,interval.y,i/(float)(beam.positionCount-1));
+                beam.SetPosition(i,NacarStrikeMotion.Point(from,to,u,style));
+            }
+            windup+=Time.deltaTime;
+            yield return null;
         }
-        if(charged) SpawnStrikeAccent(from,to,tint,style);
-        SpawnGroundRipple(to,tint,charged?1.5f:1f);
-        yield return new WaitForSeconds(NacarStrikeMotion.ImpactDelay);
         if(!IsBattleSession(session))
         {
             Destroy(beamObject); Destroy(beamMaterial); yield break;
         }
         TriggerCameraShake(charged?.14f:.07f);
         if(charged) TriggerBattleFocus(to);
+        if(charged) SpawnStrikeAccent(from,to,tint,style);
+        SpawnGroundRipple(to,tint,charged?1.5f:1f);
         PlaySfx(charged?"combat-glass-hit-v02":"combat-heavy-hit-v02");
         SpawnOrbitHalo(to,tint,charged?1.08f:.78f);
         SpawnImpactShards(to,to-from,tint,style,charged);
         SpawnImpactBurst(to,tint,charged?32:22,charged?1.45f:1.18f);
-        float time=0f; const float duration=.82f;
+        for(int i=0;i<beam.positionCount;i++)
+            beam.SetPosition(i,NacarStrikeMotion.Point(from,to,Mathf.Lerp(.52f,1f,i/(float)(beam.positionCount-1)),style));
+        float time=0f; const float duration=.28f;
         while(time<duration)
         {
             time+=Time.deltaTime;
@@ -8262,7 +8271,6 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         VisualActor target=actors.FirstOrDefault(x=>x.id==heroId && !x.enemy);
         if(target==null || target.root==null) return;
         Vector3 point=target.root.position+Vector3.up*(target.billboard?1.18f:1.35f);
-        SpawnCombatNumber(point,damage,new Color(1f,.55f,.32f));
         int attacker=activeTurnActor<0?-activeTurnActor-1:-1;
         StartCoroutine(IncomingImpactEffect(point,target,damage,attacker));
     }
@@ -8272,6 +8280,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int session=battleSession;
         yield return new WaitForSeconds(NacarStrikeMotion.ImpactDelay);
         if(!IsBattleSession(session)) yield break;
+        SpawnCombatNumber(point,damage,new Color(1f,.55f,.32f));
         if(target!=null && target.root!=null)
         {
             if(heroHp.ContainsKey(target.id) && heroHp[target.id]<=0) BeginFall(target,attacker);
