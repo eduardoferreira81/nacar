@@ -86,6 +86,16 @@ def build_guardian():
             (side*.25,.205,1.73),(side*.66,.18,1.68),.025,"copper_light","chest",.014,10)
         meshlib.segment("Sal guardian | horn "+str(side),
             (side*.50,.01,1.77),(side*.67,.015,2.12),.082,"shell_light","chest",.006,14)
+        # Three overlapping reef scales break the smooth pauldron into armor.
+        for row in range(3):
+            x=side*(.30+row*.11)
+            z=1.785-row*.045
+            scale=meshlib.sphere("Sal guardian | pauldron reef scale %d %d"%(side,row),
+                (x,.126,z),(.082,.085,.052),"shell_light" if row!=1 else "shell","chest",18,10)
+            scale.rotation_euler[1]=side*.18
+            meshlib.curved_tube("Sal guardian | pauldron copper grain %d %d"%(side,row),
+                [(x-side*.045,.196,z+.015),(x,.211,z+.030),(x+side*.040,.194,z+.008)],
+                .008,"copper_light","chest",[.12,1,.12])
         meshlib.sphere("Sal guardian | eye socket "+str(side),(side*.092,.203,2.02),(.046,.018,.025),"deep","head",16,10)
         meshlib.sphere("Sal guardian | amber eye "+str(side),(side*.092,.219,2.02),(.019,.009,.012),"glow","head",14,9)
 
@@ -127,6 +137,21 @@ def build_guardian():
     meshlib.mesh_object("Sal guardian | broken reef shield",verts,faces,"shell_light","hand.L",False)
     meshlib.torus("Sal guardian | shield copper rim",shield_center,.30,.027,"copper_light","hand.L","front",40,8)
     meshlib.sphere("Sal guardian | shield seal",(-.83,.315,1.22),(.060,.024,.072),"glow","hand.L",18,12)
+    # A raised tide compass gives the broad shield a readable, original crest.
+    crest=(-.83,.322,1.22)
+    meshlib.torus("Sal guardian | shield tide compass",crest,.175,.012,"copper_light","hand.L","front",36,7)
+    meshlib.curved_tube("Sal guardian | shield meridian",
+        [(-.83,.324,.81),(-.83,.326,1.04),(-.83,.328,1.22),(-.83,.326,1.40),(-.83,.324,1.55)],
+        .012,"copper","hand.L",[.1,.7,1,.7,.1])
+    meshlib.curved_tube("Sal guardian | shield current left",
+        [(-1.09,.325,1.37),(-.99,.328,1.31),(-.91,.329,1.24),(-.83,.329,1.22)],
+        .011,"copper_light","hand.L",[.1,.7,1,.2])
+    meshlib.curved_tube("Sal guardian | shield current right",
+        [(-.83,.329,1.22),(-.75,.329,1.24),(-.67,.328,1.31),(-.57,.325,1.37)],
+        .011,"copper_light","hand.L",[.2,1,.7,.1])
+    for side in (-1,1):
+        meshlib.sphere("Sal guardian | shield salt pearl "+str(side),
+            (-.83+side*.23,.319,1.22),(.038,.024,.038),"shell","hand.L",14,9)
 
     # Tall saltglass cleaver with a hooked, faceted blade.
     meshlib.segment("Sal guardian | cleaver haft",(.64,.13,.91),(.74,.13,1.91),.045,"copper","hand.R",.035,12)
@@ -141,6 +166,10 @@ def build_guardian():
         blade_faces.append((i,n,7+n,7+i))
     meshlib.mesh_object("Sal guardian | tideglass hook blade",blade_verts,blade_faces,"shell","hand.R",False)
     meshlib.segment("Sal guardian | blade ember channel",(.79,.215,1.53),(.98,.215,1.84),.018,"glow","hand.R",.009,8)
+    meshlib.curved_tube("Sal guardian | blade salt edge",
+        [(.83,.171,1.83),(.99,.171,1.97),(1.095,.171,2.02)],
+        .018,"shell_light","hand.R",[.18,1,.08])
+    meshlib.sphere("Sal guardian | blade crown pearl",(1.095,.17,2.02),(.035,.025,.04),"copper_light","hand.R",14,9)
 
     arm=meshlib.build_armature()
     arm.name="SalineGuardian_Rig"

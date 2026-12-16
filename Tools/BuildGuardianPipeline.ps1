@@ -32,8 +32,10 @@ if ($unity.ExitCode -ne 0) { throw "Unity falhou ($($unity.ExitCode)). Consulte 
 $unityText = Get-Content -LiteralPath $unityLog -Raw
 $deformationMatch = [regex]::Match($unityText, "SALINE_GUARDIAN_ATTACK_STATE True(?: state=(?:True|False))? deformationMean=(?<value>[0-9]+(?:[.,][0-9]+)?(?:[eE][+-]?[0-9]+)?)")
 $deformation = if ($deformationMatch.Success) { [double]::Parse($deformationMatch.Groups["value"].Value.Replace(',', '.'), [cultureinfo]::InvariantCulture) } else { 0.0 }
+$validation = [regex]::Match($unityText, "Conteúdo validado: (?<heroes>\d+) navegantes e (?<regions>\d+) regiões de campanha")
 if ($unityText -notmatch "SALINE_GUARDIAN_PIPELINE_COMPLETE" -or
-    $unityText -notmatch "Conteúdo validado: 15 navegantes e 4 regiões" -or
+    -not $validation.Success -or [int]$validation.Groups["heroes"].Value -lt 18 -or
+    [int]$validation.Groups["regions"].Value -lt 4 -or
     $unityText -notmatch "Regional 3D arena previews written" -or
     -not $deformationMatch.Success -or $deformation -le 0.0001) {
     throw "Pipeline terminou sem confirmar rig, ataque animado e validação de elenco/regiões. Consulte $unityLog"
