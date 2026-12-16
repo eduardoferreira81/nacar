@@ -41,6 +41,15 @@ public static class NacarCombatChecks
         Equal(0,NacarCombatRules.TickCooldown(-1),"Recarga inválida");
         Equal(1,NacarCombatRules.TickCooldown(2),"Primeiro turno do dono");
         Equal(0,NacarCombatRules.TickCooldown(NacarCombatRules.TickCooldown(2)),"Segundo turno do dono");
+        Equal(2,NacarTechniqueRules.Cooldown(2,4),"Recarga antes do grau máximo");
+        Equal(1,NacarTechniqueRules.Cooldown(2,5),"Recarga curta no grau máximo");
+        Equal(2,NacarTechniqueRules.Cooldown(3,5),"Recarga longa no grau máximo");
+        Equal(1,NacarTechniqueRules.Cooldown(1,5),"Recarga mínima");
+        Equal(3,NacarTechniqueRules.BaseCooldown("revive-heal"),"Recarga de resgate");
+        Equal(3,NacarTechniqueRules.BaseCooldown("relay-heal"),"Recarga de retransmissão");
+        Equal(3,NacarTechniqueRules.BaseCooldown("tempo-strike"),"Recarga de ritmo");
+        Equal(3,NacarTechniqueRules.BaseCooldown("ward-strike"),"Recarga de proteção");
+        Equal(2,NacarTechniqueRules.BaseCooldown("strike"),"Recarga comum");
         string[] affinities={"Bruma","Nácar","Aurora","Vento"};
         for(int a=0;a<4;a++)
             for(int d=0;d<4;d++)

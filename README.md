@@ -434,3 +434,9 @@ As peças de `sceneryModules` aceitam `variationSeed`, `yawVariation` em graus e
 O Arsenal sugere conjuntos de Lente, Casco e Selo considerando os atributos,
 a função do navegante e a ressonância por raridade. A comparação permite confirmar
 a troca e preserva as peças equipadas em outros navegantes.
+
+## Graus das técnicas
+
+No grau 5, a técnica reduz sua recarga em um turno do próprio navegante,
+com mínimo de um turno. A ficha e a confirmação de aprimoramento mostram a
+recarga resultante. A regra também se aplica a resgate e técnicas de suporte.

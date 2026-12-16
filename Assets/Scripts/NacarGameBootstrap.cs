@@ -4727,6 +4727,12 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private string SkillEffectPreview(int id,int grade)
     {
+        int cooldown=NacarTechniqueRules.Cooldown(NacarTechniqueRules.BaseCooldown(Roster[id].skillProfile),grade);
+        return SkillEffectDescription(id,grade)+"\nRecarga · "+cooldown+" turno(s) do navegante";
+    }
+
+    private string SkillEffectDescription(int id,int grade)
+    {
         Hero hero=Roster[id];
         int step=Mathf.Clamp(grade,1,5)-1;
         if(hero.role==Role.Guardiao) return "Barreira " +NacarPassiveRules.Ward(hero.passive,24+step*6+hero.barrierBonus)+" por aliado · limite de 60% da vida"+
@@ -7319,7 +7325,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 }
                 notice+=" "+accelerated+" aliado(s) recuperam 1 turno de técnica.";
             }
-            skillCooldown[heroId]=2;
+            SetTechniqueCooldown(heroId);
         }
         else if(special && IsRescueAvailable(heroId))
         {
@@ -7337,7 +7343,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 SpawnHealingSpiral(rescued.root.position+Vector3.up*.9f);
             }
             notice=hero.name+" usa "+hero.skill+" e reanima "+Roster[fallen].name+" com "+heroHp[fallen]+" de vida.";
-            skillCooldown[heroId]=3;
+            SetTechniqueCooldown(heroId);
         }
         else if(special && (hero.skillProfile=="heal-single" || hero.skillProfile=="revive-heal"))
         {
@@ -7348,7 +7354,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int healed=38+(skillRanks[heroId]-1)*5;
             int recovered=lowest>=0?RestoreHeroHealth(lowest,healed,heroId):0;
             notice=hero.name+" entoa "+hero.skill+(recovered>0?" · "+Roster[lowest].name+" recupera "+recovered+" de vida.":" · nenhum aliado precisa de cura.");
-            skillCooldown[heroId]=hero.skillProfile=="revive-heal"?3:2;
+            SetTechniqueCooldown(heroId);
         }
         else if(special && hero.skillProfile=="heal-team")
         {
@@ -7357,7 +7363,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int healed=26+(skillRanks[heroId]-1)*5;
             foreach(int id in crew) RestoreHeroHealth(id,healed,heroId);
             notice=hero.name+" toca "+hero.skill+" e restaura toda a equipe.";
-            skillCooldown[heroId]=2;
+            SetTechniqueCooldown(heroId);
         }
         else if(special && hero.skillProfile=="relay-heal")
         {
@@ -7380,7 +7386,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 advanced++;
             }
             notice=hero.name+" usa "+hero.skill+" · a tripulação recupera "+healed+" de vida e "+advanced+" aliado(s) avançam 24 pontos no Ritmo.";
-            skillCooldown[heroId]=3;
+            SetTechniqueCooldown(heroId);
         }
         else if(hero.role==Role.Tecela && special)
         {
@@ -7389,7 +7395,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             int lowest=HealingTarget();
             if(lowest>=0) RestoreHeroHealth(lowest,38+(skillRanks[heroId]-1)*5,heroId);
             notice=hero.name+" usa "+hero.skill+" e restaura a tripulação.";
-            skillCooldown[heroId]=2;
+            SetTechniqueCooldown(heroId);
         }
         else
         {
@@ -7403,7 +7409,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 int total=0;
                 for(int i=0;i<enemyHp.Length;i++) if(enemyHp[i]>0){QueueStrikeEffect(heroId,i,strikeColor,true);total+=DealHeroDamage(i,Mathf.RoundToInt(damage*SkillDamageMultiplier(hero)));}
                 notice=hero.name+" gira "+hero.skill+" e atinge a linha inimiga · "+total+" de dano.";
-                skillCooldown[heroId]=2;
+                SetTechniqueCooldown(heroId);
             }
             else if(special && hero.skillProfile=="double-strike")
             {
@@ -7417,7 +7423,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     second=DealHeroDamage(secondTarget,Mathf.RoundToInt(damage*SkillDamageMultiplier(hero)));
                 }
                 notice=hero.name+" dispara "+hero.skill+" · "+(secondTarget>=0?"dois impactos":"um impacto")+", "+(first+second)+" de dano.";
-                skillCooldown[heroId]=2;
+                SetTechniqueCooldown(heroId);
             }
             else if(special && hero.skillProfile=="drag-strike")
             {
@@ -7438,7 +7444,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     notice=hero.name+" refrata "+hero.skill+" · "+total+" de dano; Arrasto reduz o Ritmo do alvo.";
                 }
                 else notice=hero.name+" refrata "+hero.skill+" · "+total+" de dano.";
-                skillCooldown[heroId]=2;
+                SetTechniqueCooldown(heroId);
             }
             else if(special && (hero.skillProfile=="tempo-strike" || hero.skillProfile=="ward-strike"))
             {
@@ -7459,7 +7465,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     int granted=GrantWard(ally,heroId,ward);
                     notice=hero.name+" usa "+hero.skill+" · "+dealt+" de dano e concede "+granted+" de barreira a "+Roster[ally].name+".";
                 }
-                skillCooldown[heroId]=3;
+                SetTechniqueCooldown(heroId);
             }
             else if(special && hero.skillProfile=="recoil-strike")
             {
@@ -7477,14 +7483,14 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                     SpawnImpactBurst(point,new Color(.55f,.94f,.78f),12,.82f);
                 }
                 notice=hero.name+" rasga a corrente com "+hero.skill+" e recupera "+restored+" de vida.";
-                skillCooldown[heroId]=2;
+                SetTechniqueCooldown(heroId);
             }
             else
             {
                 float multiplier=special?SkillDamageMultiplier(hero):1f;
                 QueueStrikeEffect(heroId,target,strikeColor,special);
                 int total=DealHeroDamage(target,Mathf.RoundToInt(damage*multiplier));
-                if(special){skillCooldown[heroId]=2; if(hero.skillProfile=="mark-strike" && enemyHp[target]>0) markedEnemy=target;}
+                if(special){SetTechniqueCooldown(heroId); if(hero.skillProfile=="mark-strike" && enemyHp[target]>0) markedEnemy=target;}
                 if(hero.skillProfile=="fracture-strike" && special && enemyHp[target]>0)
                 {
                     PlaySfx("combat-fracture-v01");
@@ -7521,6 +7527,11 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             }
         }
         FinishPlayerAction();
+    }
+
+    private void SetTechniqueCooldown(int id)
+    {
+        skillCooldown[id]=NacarTechniqueRules.Cooldown(NacarTechniqueRules.BaseCooldown(Roster[id].skillProfile),skillRanks[id]);
     }
 
     private void FinishPlayerAction()
