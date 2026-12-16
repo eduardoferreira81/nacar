@@ -38,10 +38,18 @@ public static class NacarRepresentativeBattleChecks
             camera.transform.SetParent(host.transform);
             Set("gameCamera",camera.GetComponent<Camera>());
             Call("CreateWorld");
+            if(Get("sharedArenaFallback")!=null || Get("arenaBackdrop")!=null)
+                throw new Exception("A arena foi construída antes de entrar na batalha.");
             var crew=(System.Collections.Generic.List<int>)Get("crew");
             crew.Clear(); crew.AddRange(new[]{0,1,2});
             Set("enemyHp",new[]{120,135,0});
             type.GetMethod("SetWorldMode",instance).Invoke(game,new object[]{true,false});
+            var fallback=(GameObject)Get("sharedArenaFallback");
+            if(fallback==null) throw new Exception("A arena não foi construída ao entrar.");
+            type.GetMethod("SetWorldMode",instance).Invoke(game,new object[]{false,true});
+            type.GetMethod("SetWorldMode",instance).Invoke(game,new object[]{true,false});
+            if(!ReferenceEquals(fallback,Get("sharedArenaFallback")))
+                throw new Exception("A arena foi reconstruída ao retornar.");
             Call("CreateBattleActors");
             var actors=(IList)Get("actors");
             if(actors.Count!=5) throw new Exception("Formação de cinco atores ausente.");

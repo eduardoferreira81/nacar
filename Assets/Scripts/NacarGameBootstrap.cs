@@ -2314,10 +2314,16 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         CreateHubBackdrop();
         if(Application.isMobilePlatform) yield return null;
         arenaWorld = new GameObject("Arena - first expedition");
+        arenaWorld.SetActive(false);
+        SetWorldMode(false);
+    }
+
+    private void EnsureArenaBuilt()
+    {
+        if(arenaWorld==null || sharedArenaFallback!=null) return;
         BuildArena();
         CreateArenaBackdrop();
-        if(Application.isMobilePlatform) yield return null;
-        SetWorldMode(false);
+        arenaWorld.SetActive(false);
     }
 
     private void BuildHub()
@@ -3138,6 +3144,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
 
     private void SetWorldMode(bool battle,bool harborVisible=true)
     {
+        if(battle) EnsureArenaBuilt();
         RemoveCameraImpact();
         ClearBattleFocus();
         CampaignRegionRecord activeRegion=CurrentBattleRegion();
