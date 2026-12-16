@@ -629,6 +629,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private readonly Dictionary<int,int> skillRanks = new Dictionary<int,int>();
     private int pendingSkillUpgrade=-1;
     private int pendingPromotion=-1;
+    private int pendingAscension=-1;
     private readonly Dictionary<int,int> heroHp = new Dictionary<int,int>();
     private readonly Dictionary<int,int> skillCooldown = new Dictionary<int,int>();
     private readonly Dictionary<int,int> tacticalCooldown = new Dictionary<int,int>();
@@ -1175,7 +1176,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         bool modal=loginCalendarOpen || revealRelicId>=0 || revealHeroId>=0 || summonOddsOpen || pendingSummonAction>=0 || sweepConfirmation ||
             pendingShopOffer>=0 || pendingRecruit>=0 || pendingRelic>=0 || pendingRelicUpgrade>=0 ||
             pendingRelicSalvage>=0 || bulkSalvageOpen || sweepConfirmation || formationPresetsOpen ||
-            pendingTraining>=0 || pendingPromotion>=0 || pendingSkillUpgrade>=0 || comparisonCandidate>=0 || campaignStoryOpen ||
+            pendingTraining>=0 || pendingPromotion>=0 || pendingAscension>=0 || pendingSkillUpgrade>=0 || comparisonCandidate>=0 || campaignStoryOpen ||
             targetPickerOpen || supportPickerOpen || combatHistoryOpen || codexSelected>=0;
         if(!Input.GetKeyDown(KeyCode.Escape))
         {
@@ -1204,7 +1205,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 if(pendingRecruit>=0) { pendingRecruit=-1; RenderPage(); return; }
                 summonOddsOpen=false; pendingSummonAction=-1; pendingShopOffer=-1; pendingRecruit=-1;
                 pendingRelic=-1; pendingRelicUpgrade=-1; pendingRelicSalvage=-1; bulkSalvageOpen=false;
-                sweepConfirmation=false; formationPresetsOpen=false; pendingTraining=-1; pendingPromotion=-1;
+                sweepConfirmation=false; formationPresetsOpen=false; pendingTraining=-1; pendingPromotion=-1; pendingAscension=-1;
                 pendingSkillUpgrade=-1; comparisonCandidate=-1; targetPickerOpen=false; supportPickerOpen=false;
                 supportTarget=-1; combatHistoryOpen=false; codexSelected=-1; campaignStoryOpen=false;
                 RenderPage(); return;
@@ -3324,7 +3325,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             ClearBattleCheckpoint(); SaveGame();
             EndBattleSession();
         }
-        if(next!=Page.Crew) { pendingSkillUpgrade=-1; pendingPromotion=-1; }
+        if(next!=Page.Crew) { pendingSkillUpgrade=-1; pendingPromotion=-1; pendingAscension=-1; }
         if(next!=Page.Crew) formationPresetsOpen=false;
         if(next!=Page.Crew) comparisonCandidate=-1;
         if(next!=Page.Crew) pendingTraining=-1;
@@ -4285,7 +4286,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         for(int i=0;i<visibleOwned.Count;i++)
         {
             int id=visibleOwned[i]; Hero h=Roster[id];
-            var card=MakeButton(listRect,"",selectedHero==id?new Color(.16f,.30f,.29f,.98f):new Color(.06f,.16f,.17f,.95f),ink,13,()=>{pendingSkillUpgrade=-1;pendingPromotion=-1;pendingTraining=-1; selectedHero=id;RenderPage();});
+            var card=MakeButton(listRect,"",selectedHero==id?new Color(.16f,.30f,.29f,.98f):new Color(.06f,.16f,.17f,.95f),ink,13,()=>{pendingSkillUpgrade=-1;pendingPromotion=-1;pendingAscension=-1;pendingTraining=-1; selectedHero=id;RenderPage();});
             float rowTop=-i*rowHeight;
             Position(card.GetComponent<RectTransform>(),new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,rowTop-rowHeight+3),new Vector2(0,rowTop));
             var portrait=card.GetComponentInChildren<Text>();
@@ -4395,7 +4396,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         promote.interactable=ranks[selected.id]<NacarHeroProgression.MaxRank;
         Position(promote.GetComponent<RectTransform>(),new Vector2(.5f,0),new Vector2(1,0),new Vector2(0,0),new Vector2(4,117),new Vector2(-20,165));
         int nextAscension=ascensions[selected.id]+1;
-        var ascend=MakeButton(info.transform,"ASCENDER\n"+nextAscension+" BRUMA · "+(nextAscension*70)+" C",new Color(.20f,.31f,.42f),Color.white,12,()=>AscendHero(selected.id));
+        var ascend=MakeButton(info.transform,"ASCENDER\n"+nextAscension+" BRUMA · "+(nextAscension*70)+" C",new Color(.20f,.31f,.42f),Color.white,12,()=>{pendingAscension=selected.id;RenderPage();});
+        ascend.interactable=ascensions[selected.id]<Math.Min(6,ranks[selected.id]);
         Position(ascend.GetComponent<RectTransform>(),new Vector2(0,0),new Vector2(.5f,0),new Vector2(0,0),new Vector2(20,65),new Vector2(-4,111));
         var skill=MakeButton(info.transform,skillRanks[selected.id]>=5?"TÉCNICA\nMÁXIMO":"TÉCNICA +\n"+(skillRanks[selected.id]*2)+" SELOS · "+(skillRanks[selected.id]*90)+" C",new Color(.33f,.25f,.39f),Color.white,12,()=>{pendingSkillUpgrade=selected.id; RenderPage();});
         skill.interactable=skillRanks[selected.id]<5;
@@ -4410,7 +4412,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         int factionCount=FactionCount(selected.id); int resonance=FactionResonancePercent(selected.id);
         var mlabel=MakeText(content,"Collection note",12,muted,TextAnchor.MiddleLeft,FontStyle.Normal); mlabel.text="RESSONÂNCIA  /  "+selected.faction.ToUpper()+"   ·   "+factionCount+" NA TRIPULAÇÃO   ·   "+(resonance>0?"+"+resonance+"% VIDA E ATAQUE":"ADICIONE 2 PARA +4%, 3 PARA +8%");
         Position(mlabel.rectTransform,new Vector2(.34f,.105f),new Vector2(.95f,.14f),new Vector2(0,.5f),Vector2.zero,Vector2.zero);
-        if(pendingTraining==selected.id) RenderTraining(selected.id);
+        if(pendingAscension==selected.id) RenderAscension(selected.id);
+        else if(pendingTraining==selected.id) RenderTraining(selected.id);
         else if(pendingSkillUpgrade==selected.id) RenderSkillUpgrade(selected.id);
         else if(pendingPromotion==selected.id) RenderPromotion(selected.id);
         else if(formationPresetsOpen) RenderFormationPresets();
@@ -4626,6 +4629,34 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         confirm.interactable=rank<NacarHeroProgression.MaxRank && levels[id]>=cap && echoCores>=rank*2 && shells>=rank*60;
         var cancel=MakeButton(veil.transform,"CANCELAR",new Color(.10f,.18f,.20f),ink,16,()=>{pendingPromotion=-1; RenderPage();});
         Position(cancel.GetComponent<RectTransform>(),new Vector2(.52f,.10f),new Vector2(.8f,.21f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+    }
+
+    private void RenderAscension(int id)
+    {
+        int current=ascensions[id], next=current+1, cost=next*70;
+        bool unlocked=next<=Math.Min(6,ranks[id]) && levels[id]>=5;
+        var veil=MakePanel(content,"Confirmação de ascensão",new Color(.01f,.025f,.03f,.98f));
+        Stretch(veil.rectTransform,0,0,0,0);
+        var title=MakeText(veil.transform,"Título da ascensão",28,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
+        title.text=Roster[id].name+" · Ascensão "+current+" → "+next;
+        Position(title.rectTransform,new Vector2(.10f,.76f),new Vector2(.90f,.90f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        int faction=FactionResonancePercent(id), matching=EquipmentResonanceCount(id);
+        int baseHp=Roster[id].hp+NacarHeroProgression.HealthGrowth(levels[id],ranks[id],next)+RelicHealthBonus()+HeroRelicHealthBonus(id);
+        int baseAtk=Roster[id].attack+NacarHeroProgression.AttackGrowth(levels[id],ranks[id],next)+RelicAttackBonus()+HeroRelicAttackBonus(id);
+        int hp=NacarEquipmentRules.WithBonus(baseHp,faction,NacarEquipmentRules.VitalityResonance(matching));
+        int atk=NacarEquipmentRules.WithBonus(baseAtk,faction,NacarEquipmentRules.AttackResonance(matching));
+        var stats=MakeText(veil.transform,"Atributos após ascensão",21,gold,TextAnchor.MiddleCenter,FontStyle.Normal);
+        stats.text="VIDA  "+HeroMaxHp(id)+" → "+hp+"     ·     ATAQUE  "+HeroAttack(id)+" → "+atk;
+        Position(stats.rectTransform,new Vector2(.10f,.55f),new Vector2(.90f,.74f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var costLabel=MakeText(veil.transform,"Custo da ascensão",17,muted,TextAnchor.MiddleCenter,FontStyle.Normal);
+        costLabel.text="CUSTO  ·  "+next+" Brumas e "+cost+" Conchas\nSALDO  ·  "+tideMist+" Brumas e "+shells+" Conchas"+
+            (levels[id]<5?"\nRequer nível 5.":"");
+        Position(costLabel.rectTransform,new Vector2(.12f,.31f),new Vector2(.88f,.54f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var confirm=MakeButton(veil.transform,"ASCENDER",new Color(.20f,.31f,.42f),ink,16,()=>{pendingAscension=-1;AscendHero(id);});
+        confirm.interactable=unlocked && tideMist>=next && shells>=cost;
+        Position(confirm.GetComponent<RectTransform>(),new Vector2(.20f,.10f),new Vector2(.48f,.22f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
+        var cancel=MakeButton(veil.transform,"CANCELAR",new Color(.10f,.18f,.20f),ink,16,()=>{pendingAscension=-1;RenderPage();});
+        Position(cancel.GetComponent<RectTransform>(),new Vector2(.52f,.10f),new Vector2(.80f,.22f),new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
     }
 
     private void RenderSkillUpgrade(int id)
