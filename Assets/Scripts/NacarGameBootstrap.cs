@@ -777,6 +777,54 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private int revealRelicId = -1;
     private bool revealDuplicate;
     private bool revealFromPearlExchange;
+    [Serializable]
+    private sealed class PendingReveal
+    {
+        public int hero=-1;
+        public int relic=-1;
+        public bool exchange;
+        public bool duplicate;
+        public bool direct;
+        public bool fragments;
+        public int[] batch;
+        public bool[] duplicates;
+    }
+    private PendingReveal savedReveal;
+
+    private void PersistReveal()
+    {
+        if(savedReveal==null) PlayerPrefs.DeleteKey("nacar_pending_reveal");
+        else PlayerPrefs.SetString("nacar_pending_reveal",JsonUtility.ToJson(savedReveal));
+        SaveGame();
+    }
+
+    private void RestoreReveal()
+    {
+        string raw=PlayerPrefs.GetString("nacar_pending_reveal","");
+        if(string.IsNullOrEmpty(raw)) return;
+        try { savedReveal=JsonUtility.FromJson<PendingReveal>(raw); }
+        catch(ArgumentException) { savedReveal=null; }
+        if(savedReveal==null) return;
+        if(savedReveal.relic>=0 && savedReveal.relic<relics.Count)
+        { revealRelicId=savedReveal.relic; page=Page.Summon; }
+        else if(savedReveal.hero>=0 && savedReveal.hero<Roster.Length)
+        {
+            page=Page.Summon;
+            revealHeroId=savedReveal.hero; selectedHero=revealHeroId;
+            revealDuplicate=savedReveal.duplicate; revealFromPearlExchange=savedReveal.exchange;
+            revealDirectRecruit=savedReveal.direct; revealFromFragments=savedReveal.fragments;
+            revealBatchIds.Clear(); revealBatchDuplicates.Clear(); revealBatchSelected=-1;
+            if(savedReveal.batch!=null && savedReveal.duplicates!=null &&
+               savedReveal.batch.Length==savedReveal.duplicates.Length &&
+               savedReveal.batch.All(id=>id>=0 && id<Roster.Length))
+            {
+                revealBatchIds.AddRange(savedReveal.batch);
+                revealBatchDuplicates.AddRange(savedReveal.duplicates);
+                revealBatchSelected=NacarRevealRules.FirstNew(revealBatchDuplicates);
+            }
+        }
+        else savedReveal=null;
+    }
     private readonly List<int> revealBatchIds = new List<int>();
     private readonly List<bool> revealBatchDuplicates = new List<bool>();
     private int revealBatchSelected=-1;
@@ -1104,6 +1152,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         armoryPreviewMode=Environment.GetEnvironmentVariable("NACAR_PREVIEW_ARMORY")=="1" || relicRevealPreview;
 #endif
         LoadGame();
+        if(!armoryPreviewMode) RestoreReveal();
         if(!armoryPreviewMode)
         {
             string saved=PlayerPrefs.GetString("nacar_battle_checkpoint","");
@@ -1927,6 +1976,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         stringKeys.AddRange(new[]{"nacar_energy_tick","nacar_owned","nacar_crew","nacar_relic_attack","nacar_relics_v2","nacar_relics_v3","nacar_relics_v4","nacar_relics_v5","nacar_relics_v6"});
         stringKeys.Add("nacar_favorites");
         stringKeys.Add("nacar_battle_checkpoint");
+        stringKeys.Add("nacar_pending_reveal");
         for(int i=0;i<NacarFormationPresets.Count;i++) stringKeys.Add("nacar_formation_"+i);
     }
 
@@ -5322,7 +5372,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         bool duplicate=owned.Contains(id);
         if(!duplicate) RegisterFragmentDiscovery(id);
         else pearls+=NacarSummonRules.EchoReward;
-        SaveGame();
+        savedReveal=new PendingReveal{hero=id,duplicate=duplicate};
+        PersistReveal();
         notice="";
         selectedHero=id;
         revealHeroId=id;
@@ -5354,7 +5405,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             revealBatchDuplicates.Add(duplicate);
         }
         RecordDailySummons(calls);
-        SaveGame();
+        savedReveal=new PendingReveal{hero=revealBatchIds[0],batch=revealBatchIds.ToArray(),duplicates=revealBatchDuplicates.ToArray()};
+        PersistReveal();
         notice="";
         int firstNew=revealBatchDuplicates.FindIndex(isDuplicate=>!isDuplicate);
         revealBatchSelected=NacarRevealRules.FirstNew(revealBatchDuplicates);
@@ -5377,7 +5429,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         bool duplicate=owned.Contains(id);
         if(!duplicate) RegisterFragmentDiscovery(id);
         else pearls+=NacarSummonRules.EchoReward;
-        SaveGame();
+        savedReveal=new PendingReveal{hero=id,duplicate=duplicate,exchange=true};
+        PersistReveal();
         notice="";
         selectedHero=id;
         revealHeroId=id;
@@ -5680,6 +5733,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private void DismissRelicReveal(bool openArmory)
     {
         revealRelicId=-1;
+        if(savedReveal!=null) { savedReveal=null; PersistReveal(); }
         if(crewRevealRoot!=null) Destroy(crewRevealRoot);
         crewRevealRoot=null;
         notice="";
@@ -5775,6 +5829,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         bool goToCrew=batch?!revealBatchDuplicates[inspected]:!revealDuplicate;
         int id=batch?revealBatchIds[inspected]:revealHeroId;
         revealHeroId=-1;
+        if(savedReveal!=null) { savedReveal=null; PersistReveal(); }
         revealFromPearlExchange=false;
         revealDirectRecruit=false;
         revealFromFragments=false;
@@ -5842,7 +5897,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         shells-=NacarSummonRules.RelicCost;
         var relic=CreateRandomRelic();
         relics.Add(relic);
-        SaveGame();
+        savedReveal=new PendingReveal{relic=relic.id};
+        PersistReveal();
         notice="";
         revealRelicId=relic.id;
         RenderPage();
@@ -6454,7 +6510,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             RegisterFragmentDiscovery(id);
             pendingRecruit=-1; codexSelected=-1; selectedHero=id;
             revealHeroId=id; revealDuplicate=false; revealFromPearlExchange=false; revealDirectRecruit=true; revealFromFragments=true;
-            PlaySfx("ui-recruit-reveal-v01"); SaveGame();
+            savedReveal=new PendingReveal{hero=id,direct=true,fragments=true};
+            PlaySfx("ui-recruit-reveal-v01"); PersistReveal();
             page=Page.Summon; SetWorldMode(true); RenderPage();
             return;
         }
@@ -6471,7 +6528,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         pendingRecruit=-1; codexSelected=-1; selectedHero=id;
         revealHeroId=id; revealDuplicate=false; revealFromPearlExchange=false; revealDirectRecruit=true;
         revealFromFragments=false;
-        PlaySfx("ui-recruit-reveal-v01"); SaveGame();
+        savedReveal=new PendingReveal{hero=id,direct=true};
+        PlaySfx("ui-recruit-reveal-v01"); PersistReveal();
         page=Page.Summon; SetWorldMode(true); RenderPage();
     }
 
