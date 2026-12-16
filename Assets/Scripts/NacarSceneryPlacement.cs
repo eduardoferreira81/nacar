@@ -25,6 +25,17 @@ public static class NacarSceneryPlacement
         return origin;
     }
 
+    // One source for camera, formation and transition offsets. Fixed arenas
+    // always remain at the origin even if unused route data is supplied.
+    public static Vector3 EncounterOffset(bool advances,int encounter,float[] longitudinal,float[] lateral,float defaultStep)
+    {
+        if(!advances || encounter<1 || encounter>3) return Vector3.zero;
+        int index=encounter-1;
+        float z=longitudinal!=null && longitudinal.Length==3?longitudinal[index]:index*defaultStep;
+        float x=lateral!=null && lateral.Length==3?lateral[index]:0f;
+        return new Vector3(x,0f,z);
+    }
+
     public static bool ValidVariation(float yaw,float scale)
     {
         return Finite(yaw) && Finite(scale) && yaw>=0f && yaw<=180f && scale>=0f && scale<=.5f;

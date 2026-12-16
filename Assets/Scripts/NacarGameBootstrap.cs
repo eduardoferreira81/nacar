@@ -2091,19 +2091,19 @@ public sealed class NacarGameBootstrap : MonoBehaviour
     private float WaveAdvanceDistance() { CampaignRegionRecord region=CurrentBattleRegion(); return region==null || region.waveAdvanceDistance<=0f?3.6f:region.waveAdvanceDistance; }
     private float CampaignPathOffset()
     {
-        CampaignRegionRecord region=CurrentBattleRegion();
-        if(region==null || !region.arenaAdvancesBetweenWaves) return 0f;
-        if(region.encounterOffsets!=null && region.encounterOffsets.Length>=3)
-            return region.encounterOffsets[Mathf.Clamp(campaignWave-1,0,2)];
-        return Mathf.Max(0,campaignWave-1)*WaveAdvanceDistance();
+        return CampaignOffset(campaignWave).z;
     }
 
     private float CampaignLateralOffset()
     {
+        return CampaignOffset(campaignWave).x;
+    }
+
+    private Vector3 CampaignOffset(int wave)
+    {
         CampaignRegionRecord region=CurrentBattleRegion();
-        if(region==null || !region.arenaAdvancesBetweenWaves ||
-           region.encounterLateralOffsets==null || region.encounterLateralOffsets.Length!=3) return 0f;
-        return region.encounterLateralOffsets[Mathf.Clamp(campaignWave-1,0,2)];
+        return region==null?Vector3.zero:NacarSceneryPlacement.EncounterOffset(region.arenaAdvancesBetweenWaves,
+            wave,region.encounterOffsets,region.encounterLateralOffsets,WaveAdvanceDistance());
     }
     private string EnemyName(int id)
     {
@@ -2802,7 +2802,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
                 for(int i=0;i<module.repeatCount;i++)
                 {
                     var piece=Instantiate(source,instance.transform,false);
-                    Vector3 origin=NacarSceneryPlacement.EncounterOrigin(module.position,module.encounter,region.encounterOffsets,region.encounterLateralOffsets);
+                    Vector3 origin=module.position+NacarSceneryPlacement.EncounterOffset(region.arenaAdvancesBetweenWaves,
+                        module.encounter,region.encounterOffsets,region.encounterLateralOffsets,
+                        region.waveAdvanceDistance>0f?region.waveAdvanceDistance:3.6f);
                     piece.transform.localPosition=NacarSceneryPlacement.Position(origin,module.repeatOffset,i);
                     piece.transform.localRotation=NacarSceneryPlacement.Rotation(module.rotation,module.variationSeed,i,module.yawVariation);
                     piece.transform.localScale=Vector3.one*NacarSceneryPlacement.Scale(module.scale>0f?module.scale:1f,module.variationSeed,i,module.scaleVariation);
@@ -8967,18 +8969,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             cameraImpactOffset=Vector3.zero;
         }
         CampaignRegionRecord region=CurrentBattleRegion();
-        float travel=0f;
-        if(region!=null && region.arenaAdvancesBetweenWaves)
-        {
-            float next=region.encounterOffsets!=null && region.encounterOffsets.Length>=3
-                ?region.encounterOffsets[Mathf.Clamp(campaignWave,0,2)]
-                :campaignWave*WaveAdvanceDistance();
-            travel=Mathf.Max(0f,next-CampaignPathOffset());
-        }
-        float nextLateral=region!=null && region.arenaAdvancesBetweenWaves &&
-            region.encounterLateralOffsets!=null && region.encounterLateralOffsets.Length==3
-            ?region.encounterLateralOffsets[Mathf.Clamp(campaignWave,0,2)]:0f;
-        Vector3 displacement=Vector3.forward*travel+Vector3.right*(nextLateral-CampaignLateralOffset());
+        Vector3 displacement=CampaignOffset(campaignWave+1)-CampaignOffset(campaignWave);
+        float travel=displacement.magnitude;
         float bend=region!=null && region.arenaAdvancesBetweenWaves && region.travelBends!=null && region.travelBends.Length==2
             ?region.travelBends[Mathf.Clamp(campaignWave-1,0,1)]:0f;
         Vector3 cameraStart=gameCamera==null?Vector3.zero:gameCamera.transform.position;
