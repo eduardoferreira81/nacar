@@ -11,6 +11,25 @@ public static class NacarTravelChecks
         GameObject root=null;
         try
         {
+            root=new GameObject("Teste das velas de Vigília");
+            NacarVigiliaSails.Build(root.transform);
+            var sails=root.GetComponentInChildren<NacarVigiliaSails>();
+            if(sails==null || sails.GetComponentsInChildren<MeshFilter>().Length!=3)
+                throw new Exception("Velas ambientais ausentes.");
+            var cloth=sails.GetComponentsInChildren<MeshFilter>()[0].sharedMesh;
+            var bend=typeof(NacarVigiliaSails).GetMethod("Bend",BindingFlags.Instance|BindingFlags.NonPublic);
+            var clock=typeof(NacarVigiliaSails).GetField("clock",BindingFlags.Instance|BindingFlags.NonPublic);
+            var rest=cloth.vertices; var moved=new Vector3[rest.Length];
+            clock.SetValue(sails,1.2f); bend.Invoke(sails,new object[]{rest,moved});
+            bool motion=false;
+            for(int i=0;i<rest.Length;i++)
+            {
+                if(rest[i].y>3.14f && Vector3.Distance(rest[i],moved[i])>.0001f)
+                    throw new Exception("A borda presa da vela se deslocou.");
+                if(Vector3.Distance(rest[i],moved[i])>.01f) motion=true;
+            }
+            if(!motion) throw new Exception("As velas precisam reagir ao vento.");
+            UnityEngine.Object.DestroyImmediate(root); root=null;
             var skyTexture=Resources.Load<Texture2D>("Environments/Vigilia/vigilia-sky-panorama");
             Material sky=NacarRegionalSky.Create(skyTexture);
             if(sky==null || sky.mainTexture!=skyTexture || !sky.shader.isSupported)

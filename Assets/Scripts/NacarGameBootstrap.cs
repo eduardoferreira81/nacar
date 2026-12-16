@@ -2781,6 +2781,7 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         NacarRegionalInlays.Build(region.key,instance.transform);
         if(region.key=="vigilia")
         {
+            NacarVigiliaSails.Build(instance.transform);
             NacarVigiliaEngraving.Build(instance.transform);
             NacarVigiliaStone.Apply(instance.transform);
         }
