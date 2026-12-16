@@ -4974,10 +4974,8 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         Position(border.rectTransform,new Vector2(0,.90f),Vector2.one,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero);
         var heading=MakeText(border.transform,"Showcase name",23,ink,TextAnchor.MiddleLeft,FontStyle.Bold);
         heading.text=hero.name.ToUpper(); Stretch(heading.rectTransform,14,0,8,0);
-        // Nemi's detailed key art leads the collection presentation while her
-        // existing rig remains available in combat.
-        bool illustrated=hero.id==0 && AddNemiKeyArt(back.transform,new Vector2(.02f,.10f),new Vector2(.98f,.90f));
-        if(!illustrated) illustrated=AddHeroShowcase(back.transform,hero,new Vector2(.02f,.10f),new Vector2(.98f,.90f));
+        bool illustrated=AddHeroShowcase(back.transform,hero,new Vector2(.02f,.10f),new Vector2(.98f,.90f));
+        if(!illustrated && hero.id==0) illustrated=AddNemiKeyArt(back.transform,new Vector2(.02f,.10f),new Vector2(.98f,.90f));
         if(!illustrated) illustrated=AddFullBodyIllustration(back.transform,hero,new Vector2(.02f,.10f),new Vector2(.98f,.90f));
         if(!illustrated) illustrated=AddPortrait(back.transform,hero,new Vector2(.25f,.17f),new Vector2(.75f,.85f));
         if(!illustrated)
@@ -5000,15 +4998,16 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         if(showcaseWorld==null || showcaseHero!=hero.id)
         {
         ReleaseShowcase();
-        if(string.IsNullOrWhiteSpace(hero.riggedModelResource)) return false;
-        var prefab=Resources.Load<GameObject>(hero.riggedModelResource);
+        var prefab=hero.id==0?LoadRepresentativeModel():
+            string.IsNullOrWhiteSpace(hero.riggedModelResource)?null:Resources.Load<GameObject>(hero.riggedModelResource);
         if(prefab==null) return false;
         showcaseWorld=new GameObject("Character studio");
         showcaseWorld.transform.position=new Vector3(1000,0,0);
         var model=Instantiate(prefab,showcaseWorld.transform,false);
         model.transform.localPosition=Vector3.zero;
         model.transform.localRotation=Quaternion.identity;
-        NacarCharacterSurfaces.Apply(model.transform);
+        if(hero.id==0) ApplyRepresentativeSurface(model.transform,hero.color,false);
+        else NacarCharacterSurfaces.Apply(model.transform);
         foreach(var child in model.GetComponentsInChildren<Transform>(true)) child.gameObject.layer=ShowcaseLayer;
         foreach(var animator in model.GetComponentsInChildren<Animator>(true)) animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
         var renderers=model.GetComponentsInChildren<Renderer>(true);
@@ -5025,7 +5024,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
         showcaseCamera.orthographicSize=Mathf.Max(bounds.extents.y*1.14f,bounds.extents.x*1.5f);
         showcaseCamera.aspect=.75f;
         showcaseCamera.nearClipPlane=.1f; showcaseCamera.farClipPlane=50f;
-        Vector3 view=new Vector3(2.2f,.55f,-7f).normalized;
+        // Imported navigator rigs face +Z in Unity. Start on the face and
+        // let the player orbit around to inspect the mantle and equipment.
+        Vector3 view=new Vector3(2.2f,.55f,7f).normalized;
         cameraObject.transform.position=bounds.center+view*10f;
         cameraObject.transform.LookAt(bounds.center);
         showcaseTexture=new RenderTexture(480,640,24,RenderTextureFormat.ARGB32){name="Nácar character studio"};
@@ -5039,9 +5040,9 @@ public sealed class NacarGameBootstrap : MonoBehaviour
             light.color=color; light.intensity=intensity; light.cullingMask=1<<ShowcaseLayer;
             go.layer=ShowcaseLayer;
         }
-        StudioLight("Key",new Vector3(2,3,-4),new Color(1f,.88f,.76f),.85f);
-        StudioLight("Fill",new Vector3(-3,2,-3),new Color(.65f,.79f,1f),.48f);
-        StudioLight("Rim",new Vector3(1,2,3),hero.color,.95f);
+        StudioLight("Key",new Vector3(2,3,4),new Color(1f,.88f,.76f),2.8f);
+        StudioLight("Fill",new Vector3(-3,2,3),new Color(.75f,.85f,1f),1.8f);
+        StudioLight("Rim",new Vector3(1,2,-3),hero.color,2.1f);
         showcaseHero=hero.id;
         var orbit=cameraObject.AddComponent<NacarShowcaseOrbit>();
         orbit.Initialize(bounds.center,view,10f);
